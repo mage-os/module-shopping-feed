@@ -16,25 +16,28 @@ jobs:
       pull-requests: read
 
     steps:
+      # pull_request_target runs with the repository's secrets, and this checkout is the pull request's
+      # code. Keep it in its own directory as data to scan: nothing in it is ever executed, and the
+      # scanner is downloaded outside it so a file in the pull request cannot stand in for the scanner.
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           allow-unsafe-pr-checkout: true
           persist-credentials: false
+          path: scan-target
 
       - name: Download eComscan
-        run: wget https://ecomscan.com/downloads/linux-amd64/ecomscan
-
-      - name: Fix permissions
-        run: chmod +x ecomscan
+        run: |
+          wget --output-document="$RUNNER_TEMP/ecomscan" https://ecomscan.com/downloads/linux-amd64/ecomscan
+          chmod +x "$RUNNER_TEMP/ecomscan"
 
       - name: Run eComscan
         env:
           ECOMSCAN_KEY: ${{ secrets.SANSEC_LICENSE_KEY }}
           ECOMSCAN_SKIP_SERVER_CHECKS: 1
         run: |
-          output=$(./ecomscan --no-auto-update --skip-database --deep --format=csv .)
+          output=$("$RUNNER_TEMP/ecomscan" --no-auto-update --skip-database --deep --format=csv "$GITHUB_WORKSPACE/scan-target")
           if [ -n "$output" ]; then
             echo "Security issues found:"
             echo "$output"

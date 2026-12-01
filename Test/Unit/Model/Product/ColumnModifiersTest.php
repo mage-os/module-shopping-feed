@@ -199,11 +199,7 @@ class ColumnModifiersTest extends TestCase
         $feed->setData('config', $config);
         $config->setData(\MageOS\ShoppingFeed\Model\Product\ModifierChain::CONFIG_KEY, $chains);
         $feed->method('getColumnsMap')->willReturn([['column' => 'title', 'attribute' => 'name']]);
-        $filter = new \MageOS\ShoppingFeed\Model\Product\Filter(
-            new \MageOS\ShoppingFeed\Model\Generator\Cache(),
-            Modifiers::chain(),
-            new \MageOS\ShoppingFeed\Model\Product\Markup()
-        );
+        $filter = Modifiers::filter();
 
         $feed->setData('generation_run_id', 'first');
         $filter->setFeed($feed);

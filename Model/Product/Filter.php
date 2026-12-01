@@ -43,63 +43,37 @@ class Filter
     protected $cache;
 
     /**
-     * @var \MageOS\ShoppingFeed\Model\Product\ModifierChain|null
+     * @var \MageOS\ShoppingFeed\Model\Product\ModifierChain
      */
     private $modifierChain;
 
     /**
-     * @var \MageOS\ShoppingFeed\Model\Product\Markup|null
+     * @var \MageOS\ShoppingFeed\Model\Product\Markup
      */
     private $markup;
 
     /**
      * Product field filter constructor.
      *
+     * The factories are optional so a subclass written for 1.2 still constructs. They come from di.xml, so
+     * preferences and plugins on the collaborators apply at generation as they do at save.
+     *
      * @param \MageOS\ShoppingFeed\Model\Generator\Cache $cache
-     * @param \MageOS\ShoppingFeed\Model\Product\ModifierChain|null $modifierChain
-     * @param \MageOS\ShoppingFeed\Model\Product\Markup|null $markup
+     * @param \MageOS\ShoppingFeed\Model\Product\ModifierChainFactory|null $modifierChainFactory
+     * @param \MageOS\ShoppingFeed\Model\Product\MarkupFactory|null $markupFactory
      */
     public function __construct(
         \MageOS\ShoppingFeed\Model\Generator\Cache $cache,
-        ?\MageOS\ShoppingFeed\Model\Product\ModifierChain $modifierChain = null,
-        ?\MageOS\ShoppingFeed\Model\Product\Markup $markup = null
+        ?\MageOS\ShoppingFeed\Model\Product\ModifierChainFactory $modifierChainFactory = null,
+        ?\MageOS\ShoppingFeed\Model\Product\MarkupFactory $markupFactory = null
     ) {
         $this->cache = $cache;
-        // Injected so plugins and preferences apply at generation as they do at save.
-        $this->markup = $markup;
-        $this->modifierChain = $modifierChain;
-    }
-
-    /**
-     * Injected markup remover. A subclass that calls the 1.2 constructor gets the shared instance.
-     *
-     * @return \MageOS\ShoppingFeed\Model\Product\Markup
-     */
-    private function markup(): \MageOS\ShoppingFeed\Model\Product\Markup
-    {
-        if ($this->markup === null) {
-            /** @var \MageOS\ShoppingFeed\Model\Product\Markup $markup */
-            $markup = \Magento\Framework\App\ObjectManager::getInstance()
-                ->get(\MageOS\ShoppingFeed\Model\Product\Markup::class);
-            $this->markup = $markup;
-        }
-        return $this->markup;
-    }
-
-    /**
-     * Injected modifier engine. A subclass that calls the 1.2 constructor gets the shared instance.
-     *
-     * @return \MageOS\ShoppingFeed\Model\Product\ModifierChain
-     */
-    private function modifierChain(): \MageOS\ShoppingFeed\Model\Product\ModifierChain
-    {
-        if ($this->modifierChain === null) {
-            /** @var \MageOS\ShoppingFeed\Model\Product\ModifierChain $modifierChain */
-            $modifierChain = \Magento\Framework\App\ObjectManager::getInstance()
-                ->get(\MageOS\ShoppingFeed\Model\Product\ModifierChain::class);
-            $this->modifierChain = $modifierChain;
-        }
-        return $this->modifierChain;
+        $modifierChainFactory = $modifierChainFactory ?? \Magento\Framework\App\ObjectManager::getInstance()
+            ->get(\MageOS\ShoppingFeed\Model\Product\ModifierChainFactory::class);
+        $markupFactory = $markupFactory ?? \Magento\Framework\App\ObjectManager::getInstance()
+            ->get(\MageOS\ShoppingFeed\Model\Product\MarkupFactory::class);
+        $this->modifierChain = $modifierChainFactory->create();
+        $this->markup = $markupFactory->create();
     }
 
     /**
@@ -208,7 +182,7 @@ class Filter
         if (!$chains) {
             return $rows;
         }
-        $modifier = $this->modifierChain();
+        $modifier = $this->modifierChain;
         $encoding = $this->feed->getConfig('output_params_format', 'delimited') === 'xml'
             ? 'UTF-8' : (string)$this->feed->getConfig('output_params_encoding', 'UTF-8');
         if (!in_array(strtolower($encoding), array_map('strtolower', mb_list_encodings()), true)) {
@@ -271,7 +245,7 @@ class Filter
      */
     private function getModifierChains(): array
     {
-        return $this->modifierChains ??= $this->modifierChain()->compileForFeed($this->feed);
+        return $this->modifierChains ??= $this->modifierChain->compileForFeed($this->feed);
     }
 
     /**
@@ -282,7 +256,7 @@ class Filter
      */
     private function removeMarkup(string $field): string
     {
-        return $this->markup()->remove($field);
+        return $this->markup->remove($field);
     }
 
     /**

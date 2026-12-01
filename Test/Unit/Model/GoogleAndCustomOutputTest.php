@@ -14,8 +14,6 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class GoogleAndCustomOutputTest extends TestCase
 {
-    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
-
     /**
      * Prepare a generator with captured file writes.
      *
@@ -30,6 +28,7 @@ class GoogleAndCustomOutputTest extends TestCase
     ): Generator {
         $feed = $this->getMockBuilder(Feed::class)->disableOriginalConstructor()
             ->onlyMethods(['getData', 'getConfig', 'getColumnsMap', 'getXmlPreset'])->getMock();
+        Output\WriterFactories::inject($feed);
         $feed->method('getData')->willReturn($type);
         $feed->method('getConfig')->willReturnCallback(fn($key, $default = '') =>
             $settings[$key] ?? ($key === 'output_params_delimiter' ? $delimiter : $default));

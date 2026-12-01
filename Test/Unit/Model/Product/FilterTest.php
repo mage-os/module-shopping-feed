@@ -73,8 +73,8 @@ class FilterTest extends CompatibilityTestCase
             [
                 'cache' => $this->cacheMock,
                 // The helper would otherwise auto-mock these; cleaning must run through the real collaborators.
-                'modifierChain' => Modifiers::chain(),
-                'markup' => new \MageOS\ShoppingFeed\Model\Product\Markup()
+                'modifierChainFactory' => Modifiers::chainFactory(),
+                'markupFactory' => Modifiers::markupFactory()
             ]
         );
     }

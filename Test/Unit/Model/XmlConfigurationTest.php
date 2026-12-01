@@ -10,8 +10,6 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class XmlConfigurationTest extends TestCase
 {
-    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
-
     /**
      * @param array<string,mixed> $settings
      * @dataProvider settings
@@ -20,6 +18,7 @@ class XmlConfigurationTest extends TestCase
     public function testSaveValidation(string $type, array $settings, bool $valid): void
     {
         $feed = $this->getMockBuilder(Feed::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+        Output\WriterFactories::inject($feed);
         $feed->setData(['type' => $type, 'config' => new DataObject($settings + [
             'output_params_format' => 'xml', 'columns_product_columns' => [['column' => 'größe']]
         ])]);

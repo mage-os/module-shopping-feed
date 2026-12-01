@@ -12,8 +12,6 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class RssPresetTest extends TestCase
 {
-    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
-
     /** @return array<string,mixed> */
     public static function presets(): array
     {
@@ -145,6 +143,7 @@ class RssPresetTest extends TestCase
         $config->method('getFeed')->willReturn(self::presets()['google_local_inventory']);
         $feed = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Feed::class)->disableOriginalConstructor()
             ->onlyMethods(['getColumnsMap', 'getStore'])->getMock();
+        Output\WriterFactories::inject($feed);
         (new \ReflectionProperty($feed, 'feedTypesConfig'))->setValue($feed, $config);
         $feed->setData(['type' => 'google_local_inventory', 'name' => 'Store & Co',
             'config' => new \Magento\Framework\DataObject([

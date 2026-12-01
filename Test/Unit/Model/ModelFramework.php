@@ -487,6 +487,7 @@ class ModelFramework extends CompatibilityTestCase
             ['getId', 'getConfig', 'getFile', 'getColumnsMap', 'getData', 'hasData', 'setData', 'saveMessages',
                 'saveStatus', 'getStore', 'getUploadCollection', 'getType', 'getStoreId', 'getSchedules']
         );
+        \MageOS\ShoppingFeed\Test\Unit\Model\Output\WriterFactories::inject($this->feedMock);
 
         $this->feedTypesConfigMock = $this->getModelMock(
             'MageOS\ShoppingFeed\Model\FeedTypes\Config',
@@ -502,6 +503,7 @@ class ModelFramework extends CompatibilityTestCase
             'MageOS\ShoppingFeed\Model\Product\Filter',
             ['findAndReplace', 'cleanField']
         );
+        \MageOS\ShoppingFeed\Test\Unit\Model\Product\Modifiers::inject($this->filterMock);
         $this->expectSelf($this->filterMock, ['findAndReplace']);
         $this->expectAdvencedReturn($this->filterMock, 'cleanField', $this->returnArgument(0));
         $this->expectReturn($this->adapterMock, 'getFilter', $this->filterMock);

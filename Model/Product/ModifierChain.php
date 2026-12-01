@@ -17,32 +17,18 @@ class ModifierChain
     ];
 
     /**
-     * @var \MageOS\ShoppingFeed\Model\Product\Markup|null
+     * @var \MageOS\ShoppingFeed\Model\Product\Markup
      */
     private $markup;
 
     /**
-     * @param \MageOS\ShoppingFeed\Model\Product\Markup|null $markup
+     * @param \MageOS\ShoppingFeed\Model\Product\MarkupFactory|null $markupFactory Optional for 1.2 subclasses
      */
-    public function __construct(?\MageOS\ShoppingFeed\Model\Product\Markup $markup = null)
+    public function __construct(?\MageOS\ShoppingFeed\Model\Product\MarkupFactory $markupFactory = null)
     {
-        $this->markup = $markup;
-    }
-
-    /**
-     * Injected markup remover. A subclass whose constructor skipped the parent gets the shared instance.
-     *
-     * @return \MageOS\ShoppingFeed\Model\Product\Markup
-     */
-    private function markup(): \MageOS\ShoppingFeed\Model\Product\Markup
-    {
-        if ($this->markup === null) {
-            /** @var \MageOS\ShoppingFeed\Model\Product\Markup $markup */
-            $markup = \Magento\Framework\App\ObjectManager::getInstance()
-                ->get(\MageOS\ShoppingFeed\Model\Product\Markup::class);
-            $this->markup = $markup;
-        }
-        return $this->markup;
+        $markupFactory = $markupFactory ?? \Magento\Framework\App\ObjectManager::getInstance()
+            ->get(\MageOS\ShoppingFeed\Model\Product\MarkupFactory::class);
+        $this->markup = $markupFactory->create();
     }
 
     /**
@@ -218,7 +204,7 @@ class ModifierChain
      */
     private function stripTags(string $value): string
     {
-        return trim(preg_replace('/\s\s+/', ' ', $this->markup()->remove($value)) ?? '');
+        return trim(preg_replace('/\s\s+/', ' ', $this->markup->remove($value)) ?? '');
     }
 
     /**

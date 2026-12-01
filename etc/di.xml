@@ -114,6 +114,11 @@
     <plugin name="MageOS_ShoppingFeed::promotionCacheBatch" type="MageOS\ShoppingFeed\Plugin\PromotionCacheBatch"/>
   </type>
   <type name="MageOS\ShoppingFeed\Model\Feed">
+    <!-- Optional in PHP so a subclass written for 1.2 still constructs; injected only when configured. -->
+    <arguments>
+      <argument name="xmlFactory" xsi:type="object">MageOS\ShoppingFeed\Model\Output\XmlFactory</argument>
+      <argument name="rssFactory" xsi:type="object">MageOS\ShoppingFeed\Model\Output\RssFactory</argument>
+    </arguments>
     <plugin name="MageOS_ShoppingFeed::uniqueUseMicrodata" type="MageOS\ShoppingFeed\Plugin\FeedUseMicrodataUniqueByStore" sortOrder="110" disabled="false"/>
   </type>
   <type name="MageOS\ShoppingFeed\Model\Product\Adapter\AdapterAbstract">
@@ -122,16 +127,17 @@
   <type name="MageOS\ShoppingFeed\Ui\Component\Listing\Column\File">
     <plugin name="mageos_shopping_feed_google_promotions_list_promotions_file" type="MageOS\ShoppingFeed\Ui\Component\Listing\Column\File\Plugin" sortOrder="100" disabled="false"/>
   </type>
-  <!-- Generation and save validation share these collaborators, so preferences and plugins apply to both. -->
+  <!-- These constructor arguments are optional in PHP, so a subclass written for 1.2 still constructs.
+       Magento injects an optional argument only when it is configured here. -->
   <type name="MageOS\ShoppingFeed\Model\Product\Filter">
     <arguments>
-      <argument name="modifierChain" xsi:type="object">MageOS\ShoppingFeed\Model\Product\ModifierChain</argument>
-      <argument name="markup" xsi:type="object">MageOS\ShoppingFeed\Model\Product\Markup</argument>
+      <argument name="modifierChainFactory" xsi:type="object">MageOS\ShoppingFeed\Model\Product\ModifierChainFactory</argument>
+      <argument name="markupFactory" xsi:type="object">MageOS\ShoppingFeed\Model\Product\MarkupFactory</argument>
     </arguments>
   </type>
   <type name="MageOS\ShoppingFeed\Model\Product\ModifierChain">
     <arguments>
-      <argument name="markup" xsi:type="object">MageOS\ShoppingFeed\Model\Product\Markup</argument>
+      <argument name="markupFactory" xsi:type="object">MageOS\ShoppingFeed\Model\Product\MarkupFactory</argument>
     </arguments>
   </type>
 </config>

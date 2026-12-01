@@ -11,8 +11,6 @@ use PHPUnit\Framework\TestCase;
 
 class ModifierChainTest extends TestCase
 {
-    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
-
     /** @dataProvider transformations */
     #[DataProvider('transformations')]
     public function testTransformsValues(string $operation, string $argument, string $input, string $expected): void
@@ -114,19 +112,26 @@ class ModifierChainTest extends TestCase
     }
 
     /**
-     * A ModifierChain subclass whose constructor does not call the parent still strips tags, with the
-     * markup remover the object manager shares.
+     * A subclass written for 1.2 calls the parent constructor without arguments. The constructor then
+     * takes the factory from the object manager, the one place that fallback is allowed.
      */
-    public function testModifierChainSubclassWithoutParentConstructorStripsTags(): void
+    public function testConstructorWithoutArgumentsTakesTheFactoryFromTheObjectManager(): void
     {
-        $chain = new class () extends \MageOS\ShoppingFeed\Model\Product\ModifierChain {
-            public function __construct()
-            {
-            }
-        };
+        // The unit suite may run with no object manager at all, so put back exactly what was there.
+        $instance = new \ReflectionProperty(\Magento\Framework\App\ObjectManager::class, '_instance');
+        $previous = $instance->getValue();
+        $objectManager = $this->createMock(\Magento\Framework\ObjectManagerInterface::class);
+        $objectManager->expects(self::once())->method('get')
+            ->with(\MageOS\ShoppingFeed\Model\Product\MarkupFactory::class)
+            ->willReturn(Modifiers::markupFactory());
+        \Magento\Framework\App\ObjectManager::setInstance($objectManager);
+        try {
+            $chain = new ModifierChain();
+        } finally {
+            $instance->setValue(null, $previous);
+        }
         $stripTags = [['column' => 'title', 'operation' => 'strip_tags', 'value' => '']];
-        $result = $chain->apply('<b>Red</b> shirt', $stripTags, 'USD');
 
-        self::assertSame('Red shirt', $result);
+        self::assertSame('Red shirt', $chain->apply('<b>Red</b> shirt', $stripTags, 'USD'));
     }
 }

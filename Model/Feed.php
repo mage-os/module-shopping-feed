@@ -81,12 +81,12 @@ class Feed extends AbstractModel
     protected $uploadFactory;
 
     /**
-     * @var Output\XmlFactory|null
+     * @var Output\XmlFactory
      */
     private $xmlFactory;
 
     /**
-     * @var Output\RssFactory|null
+     * @var Output\RssFactory
      */
     private $rssFactory;
 
@@ -196,8 +196,11 @@ class Feed extends AbstractModel
         ?Output\XmlFactory $xmlFactory = null,
         ?Output\RssFactory $rssFactory = null
     ) {
-        $this->xmlFactory = $xmlFactory;
-        $this->rssFactory = $rssFactory;
+        // Optional so a subclass written for 1.2 still constructs; di.xml supplies both.
+        $this->xmlFactory = $xmlFactory
+            ?? \Magento\Framework\App\ObjectManager::getInstance()->get(Output\XmlFactory::class);
+        $this->rssFactory = $rssFactory
+            ?? \Magento\Framework\App\ObjectManager::getInstance()->get(Output\RssFactory::class);
         $this->scheduleCollectionFactory = $scheduleCollectionFactory;
         $this->uploadCollectionFactory = $uploadCollectionFactory;
         $this->configCollectionFactory = $configCollectionFactory;
@@ -720,36 +723,6 @@ class Feed extends AbstractModel
     }
 
     /**
-     * Injected generic writer factory. A subclass that calls the 1.2 constructor gets the shared instance.
-     *
-     * @return Output\XmlFactory
-     */
-    private function xmlFactory(): Output\XmlFactory
-    {
-        if ($this->xmlFactory === null) {
-            /** @var Output\XmlFactory $xmlFactory */
-            $xmlFactory = \Magento\Framework\App\ObjectManager::getInstance()->get(Output\XmlFactory::class);
-            $this->xmlFactory = $xmlFactory;
-        }
-        return $this->xmlFactory;
-    }
-
-    /**
-     * Injected preset writer factory. A subclass that calls the 1.2 constructor gets the shared instance.
-     *
-     * @return Output\RssFactory
-     */
-    private function rssFactory(): Output\RssFactory
-    {
-        if ($this->rssFactory === null) {
-            /** @var Output\RssFactory $rssFactory */
-            $rssFactory = \Magento\Framework\App\ObjectManager::getInstance()->get(Output\RssFactory::class);
-            $this->rssFactory = $rssFactory;
-        }
-        return $this->rssFactory;
-    }
-
-    /**
      * Build the same XML contract for save-time validation and generation.
      *
      * @return Output\Xml
@@ -763,7 +736,7 @@ class Feed extends AbstractModel
         }
         $preset = $this->getXmlPreset();
         if ($preset !== []) {
-            return $this->rssFactory()->create([
+            return $this->rssFactory->create([
                 'preset' => $preset,
                 'title' => (string)$this->getName(),
                 'link' => (string)$this->getStore()->getBaseUrl(),
@@ -773,7 +746,7 @@ class Feed extends AbstractModel
             'trim',
             explode(',', (string)$this->getConfig('output_params_' . $key, ''))
         ), static fn (string $value): bool => $value !== ''));
-        return $this->xmlFactory()->create([
+        return $this->xmlFactory->create([
             'header' => (string)$this->getConfig(
                 'output_params_xml_header',
                 '<?xml version="1.0" encoding="UTF-8"?><products>'

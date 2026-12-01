@@ -14,8 +14,9 @@ $tagConfig = [
     'enabled' => $block->isDynamicRemarketingEnabled(),
     'destinationId' => $block->getGoogleAdsDestinationId(),
 ];
-$script = sprintf(
-    <<<'SCRIPT'
+// Keep this a heredoc closed by "SCRIPT;". Magento's HTML minifier leaves no other multi-line string
+// intact and turns a nowdoc into a parse error. In the script, write a literal $name as \$name.
+$scriptTemplate = <<<SCRIPT
     require(['jquery', 'mageosShoppingFeedConfigurableSelection'], function ($, ShoppingFeedConfigurable) {
         $(function () {
             var associatedProducts = %s;
@@ -23,7 +24,9 @@ $script = sprintf(
             new ShoppingFeedConfigurable(%s, associatedProducts, %s);
         });
     });
-SCRIPT,
+SCRIPT;
+$script = sprintf(
+    $scriptTemplate,
     json_encode((object) $associatedProducts, $jsonFlags),
     $block->getScriptJsonConfig(),
     json_encode($tagConfig, $jsonFlags)

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented here.
 
+## Unreleased
+
+### Fixed
+
+- Render Luma simple and configurable product pages when **Minify Html** is enabled, instead of failing with a PHP parse error. Since 1.2.4 the two storefront script templates held their scripts in nowdocs, which Magento's template minifier collapses into invalid PHP (#29).
+
 ## 1.2.5 - 2026-10-22
 
 [Release 1.2.5 notes and upgrade requirements](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/releases/1.2.5.md).

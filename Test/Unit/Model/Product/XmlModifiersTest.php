@@ -89,6 +89,6 @@ class XmlModifiersTest extends TestCase
         $feed->setData(['type' => 'generic', 'config' => new DataObject($config + [
             'output_params_format' => 'xml', ModifierChain::CONFIG_KEY => $rows
         ])]);
-        return (new Filter(new Cache()))->setFeed($feed);
+        return Modifiers::filter()->setFeed($feed);
     }
 }

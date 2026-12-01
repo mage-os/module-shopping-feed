@@ -50,4 +50,51 @@ class XmlConfigurationTest extends TestCase
                 'columns_product_columns' => [['column' => 'Product Name']]], true],
         ];
     }
+
+    /**
+     * The writers come from their factories, so a preference or plugin on a writer applies.
+     */
+    public function testGenericWriterIsBuiltByTheInjectedFactory(): void
+    {
+        $writer = new \MageOS\ShoppingFeed\Model\Output\Xml('<catalog>', 'entry', '</catalog>');
+        $factory = $this->createMock(\MageOS\ShoppingFeed\Model\Output\XmlFactory::class);
+        $factory->expects(self::once())->method('create')->with([
+            'header' => '<catalog>',
+            'item' => 'entry',
+            'footer' => '</catalog>',
+            'optional' => ['mpn', 'gtin'],
+            'cdata' => ['description'],
+        ])->willReturn($writer);
+        $feed = $this->getMockBuilder(Feed::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $feed->setData(['type' => 'generic', 'config' => new DataObject([
+            'output_params_xml_header' => '<catalog>',
+            'output_params_xml_item' => 'entry',
+            'output_params_xml_footer' => '</catalog>',
+            'output_params_xml_optional_columns' => 'mpn, gtin',
+            'output_params_xml_cdata_columns' => 'description',
+        ])]);
+        (new \ReflectionProperty(Feed::class, 'xmlFactory'))->setValue($feed, $factory);
+
+        self::assertSame($writer, $feed->createXmlWriter());
+    }
+
+    public function testPresetWriterIsBuiltByTheInjectedFactory(): void
+    {
+        $preset = RssPresetTest::presets()['google_shopping']['default_feed_config']['output_params'];
+        $writer = new \MageOS\ShoppingFeed\Model\Output\Rss($preset, 'Store', 'https://example.com/');
+        $factory = $this->createMock(\MageOS\ShoppingFeed\Model\Output\RssFactory::class);
+        $factory->expects(self::once())->method('create')
+            ->with(['preset' => $preset, 'title' => 'Main feed', 'link' => 'https://example.com/'])
+            ->willReturn($writer);
+        $store = $this->createMock(\Magento\Store\Model\Store::class);
+        $store->method('getBaseUrl')->willReturn('https://example.com/');
+        $feed = $this->getMockBuilder(Feed::class)->disableOriginalConstructor()
+            ->onlyMethods(['getXmlPreset', 'getStore'])->getMock();
+        $feed->method('getXmlPreset')->willReturn($preset);
+        $feed->method('getStore')->willReturn($store);
+        $feed->setData(['type' => 'google_shopping', 'name' => 'Main feed']);
+        (new \ReflectionProperty(Feed::class, 'rssFactory'))->setValue($feed, $factory);
+
+        self::assertSame($writer, $feed->createXmlWriter());
+    }
 }

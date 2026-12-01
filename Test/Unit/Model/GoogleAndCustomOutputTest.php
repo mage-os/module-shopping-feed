@@ -93,7 +93,7 @@ class GoogleAndCustomOutputTest extends TestCase
         $adapter = $this->createMock(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class);
         $adapter->method('getProduct')->willReturn($product);
         $adapter->method('map')->willReturn([
-            ['id' => 'bad-child', 'description' => "bad\x0Btext"],
+            ['id' => 'bad-child', 'description' => "bad\xC3\x28text"],
             ['id' => 'good-child', 'description' => 'good & text'],
         ]);
         $logger = $generator->getLogger();

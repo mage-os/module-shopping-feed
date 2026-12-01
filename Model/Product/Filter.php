@@ -71,23 +71,25 @@ class Filter
     }
 
     /**
-     * Injected markup remover, or a plain one for subclasses and tests that bypass the constructor.
+     * Injected markup remover. A subclass that calls the 1.2 constructor gets the shared instance.
      *
      * @return \MageOS\ShoppingFeed\Model\Product\Markup
      */
     private function markup(): \MageOS\ShoppingFeed\Model\Product\Markup
     {
-        return $this->markup ??= new \MageOS\ShoppingFeed\Model\Product\Markup();
+        return $this->markup ??= \Magento\Framework\App\ObjectManager::getInstance()
+            ->get(\MageOS\ShoppingFeed\Model\Product\Markup::class);
     }
 
     /**
-     * Injected modifier engine, or a plain one for subclasses and tests that bypass the constructor.
+     * Injected modifier engine. A subclass that calls the 1.2 constructor gets the shared instance.
      *
      * @return \MageOS\ShoppingFeed\Model\Product\ModifierChain
      */
     private function modifierChain(): \MageOS\ShoppingFeed\Model\Product\ModifierChain
     {
-        return $this->modifierChain ??= new \MageOS\ShoppingFeed\Model\Product\ModifierChain($this->markup());
+        return $this->modifierChain ??= \Magento\Framework\App\ObjectManager::getInstance()
+            ->get(\MageOS\ShoppingFeed\Model\Product\ModifierChain::class);
     }
 
     /**

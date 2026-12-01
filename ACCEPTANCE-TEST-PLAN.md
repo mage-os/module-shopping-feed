@@ -483,7 +483,7 @@ Compare Meta and Pinterest namespaces against provider samples. Submit represent
 
 ### SHO-1 XML regression scenarios
 
-- Put a single XML-invalid control character in one synthetic product description. Generate and preview: other products publish, skipped count increases, and Log Output identifies the SKU and column. Repeat with a bad product in the last cron batch.
+- Put a single XML-invalid control character (a vertical tab) in one synthetic product description. Generate and preview: the product is published with the character removed. Then store a byte sequence that is not valid UTF-8 in one description: other products publish, skipped count increases, and Log Output identifies the SKU and column. Repeat with a bad product in the last cron batch.
 - Use a shipping service title containing both a comma and colon. Verify one intact nested service value, including persistent-cache reuse and switching formats.
 - Verify that an additional-image URL containing a comma remains one URL in XML.
 - Edit and save multiline XML header/footer fields in Admin. Verify exact stored newlines and successful generation.

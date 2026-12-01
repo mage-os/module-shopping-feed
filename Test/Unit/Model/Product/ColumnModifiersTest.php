@@ -65,7 +65,7 @@ class ColumnModifiersTest extends TestCase
                 ['column' => 'html', 'attribute' => 'description', 'order' => 2]
             ]
         ]);
-        $filter = (new Filter(new Cache()))->setFeed($feed);
+        $filter = Modifiers::filter()->setFeed($feed);
         $row = $filter->modifyRows([['title' => 'Red', 'html' => '<b>A & B</b>']])[0];
         $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
             ->disableOriginalConstructor()->onlyMethods([])->getMock();
@@ -87,7 +87,7 @@ class ColumnModifiersTest extends TestCase
 
     public function testMalformedStoredFalseIsRejectedAtGeneration(): void
     {
-        $filter = (new Filter(new Cache()))->setFeed($this->feed([ModifierChain::CONFIG_KEY => false]));
+        $filter = Modifiers::filter()->setFeed($this->feed([ModifierChain::CONFIG_KEY => false]));
         $this->expectException(\Magento\Framework\Exception\LocalizedException::class);
         $filter->modifyRows([['x' => 'value']]);
     }
@@ -106,7 +106,7 @@ class ColumnModifiersTest extends TestCase
             ['column' => 'title', 'operation' => 'prepend', 'value' => 'prefix '],
             ['column' => 'price', 'operation' => 'price']
         ], 'filters_skip_column_empty' => ['title']]);
-        $filter = (new Filter(new Cache()))->setFeed($feed);
+        $filter = Modifiers::filter()->setFeed($feed);
         $adapter = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class)
             ->disableOriginalConstructor()->onlyMethods(['getAdditionalProcessors', 'filterAndFormatRows'])->getMock();
         $adapter->method('getAdditionalProcessors')->willReturn([]);
@@ -150,7 +150,7 @@ class ColumnModifiersTest extends TestCase
         $observer = new \Magento\Framework\Event\Observer([
             'event' => new \Magento\Framework\Event(['object' => $feed])
         ]);
-        (new \MageOS\ShoppingFeed\Observer\ValidateColumnModifiers(new ModifierChain()))->execute($observer);
+        (new \MageOS\ShoppingFeed\Observer\ValidateColumnModifiers(Modifiers::chain()))->execute($observer);
         self::assertSame([], $feed->getConfig(ModifierChain::CONFIG_KEY, []));
     }
 
@@ -172,7 +172,7 @@ class ColumnModifiersTest extends TestCase
      */
     private function filter(array $rows, array $config = []): Filter
     {
-        return (new Filter(new Cache()))->setFeed($this->feed([ModifierChain::CONFIG_KEY => $rows] + $config));
+        return Modifiers::filter()->setFeed($this->feed([ModifierChain::CONFIG_KEY => $rows] + $config));
     }
 
     /**
@@ -184,5 +184,38 @@ class ColumnModifiersTest extends TestCase
         $feed = $this->getMockBuilder(Feed::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
         $feed->setData(['id' => 1, 'type' => 'generic', 'config' => new DataObject($config)]);
         return $feed;
+    }
+
+    /**
+     * A reused feed object must not keep modifiers compiled for an earlier generation.
+     */
+    public function testFilterRecompilesModifiersForANewGeneration(): void
+    {
+        $chains = [['column' => 'title', 'operation' => 'uppercase', 'value' => '', 'order' => 1]];
+        $feed = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Feed::class)
+            ->disableOriginalConstructor()->onlyMethods(['getConfig', 'getColumnsMap'])->getMock();
+        $feed->method('getConfig')->willReturnCallback(static fn (string $path, $default = null) => $default);
+        $config = new \Magento\Framework\DataObject();
+        $feed->setData('config', $config);
+        $config->setData(\MageOS\ShoppingFeed\Model\Product\ModifierChain::CONFIG_KEY, $chains);
+        $feed->method('getColumnsMap')->willReturn([['column' => 'title', 'attribute' => 'name']]);
+        $filter = new \MageOS\ShoppingFeed\Model\Product\Filter(
+            new \MageOS\ShoppingFeed\Model\Generator\Cache(),
+            Modifiers::chain(),
+            new \MageOS\ShoppingFeed\Model\Product\Markup()
+        );
+
+        $feed->setData('generation_run_id', 'first');
+        $filter->setFeed($feed);
+        self::assertSame('RED', $filter->modifyRows([['title' => 'Red']])[0]['title']);
+
+        $chains[0]['operation'] = 'lowercase';
+        $config->setData(\MageOS\ShoppingFeed\Model\Product\ModifierChain::CONFIG_KEY, $chains);
+        $filter->setFeed($feed);
+        self::assertSame('RED', $filter->modifyRows([['title' => 'Red']])[0]['title'], 'reused within a run');
+
+        $feed->setData('generation_run_id', 'second');
+        $filter->setFeed($feed);
+        self::assertSame('red', $filter->modifyRows([['title' => 'Red']])[0]['title']);
     }
 }

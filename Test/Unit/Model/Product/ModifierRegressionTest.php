@@ -65,7 +65,7 @@ class ModifierRegressionTest extends TestCase
     #[DataProvider('roundings')]
     public function testRoundReturnsPlainDecimalText(string $places, string $input, string $expected): void
     {
-        $modifier = new ModifierChain();
+        $modifier = Modifiers::chain();
         $chain = $modifier->compile([['column' => 'x', 'operation' => 'round', 'value' => $places]])['x'];
         self::assertSame($expected, $modifier->apply($input, $chain, 'USD'));
     }
@@ -91,6 +91,6 @@ class ModifierRegressionTest extends TestCase
         $feed = $this->getMockBuilder(Feed::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
         $feed->setData(['id' => 1, 'type' => 'generic',
             'config' => new DataObject([ModifierChain::CONFIG_KEY => $rows] + $config)]);
-        return (new Filter(new Cache()))->setFeed($feed);
+        return Modifiers::filter()->setFeed($feed);
     }
 }

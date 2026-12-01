@@ -105,13 +105,9 @@ class Xml
                 if ($value !== null && !is_scalar($value)) {
                     throw new LocalizedException(__('XML values must be scalar: %1.', $name));
                 }
-                $value = $value === false ? '0' : (string)$value;
+                $value = $this->cleanText($value === false ? '0' : (string)$value, $name);
                 if ($value === '' && $this->selected($name, $this->optional)) {
                     continue;
-                }
-                $characters = '/^[\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]*$/uD';
-                if (preg_match($characters, $value) !== 1) {
-                    throw new InvalidValueException(__('Invalid UTF-8 or XML character in column %1.', $name));
                 }
                 // phpcs:ignore Magento2.Functions.DiscouragedFunction -- XML requires ENT_XML1, not HTML escaping.
                 $text = htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
@@ -122,6 +118,29 @@ class Xml
             }
         }
         return $xml;
+    }
+
+    /**
+     * Remove the characters XML 1.0 cannot carry, such as a pasted vertical tab, and keep the row.
+     *
+     * Text that is not UTF-8 cannot be repaired without guessing its encoding, so it still fails the row.
+     *
+     * @param string $value
+     * @param string $name Column, for the diagnostic
+     * @return string
+     * @throws InvalidValueException
+     */
+    private function cleanText(string $value, string $name): string
+    {
+        $clean = preg_replace(
+            '/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u',
+            '',
+            $value
+        );
+        if ($clean === null) {
+            throw new InvalidValueException(__('Invalid UTF-8 in column %1.', $name));
+        }
+        return $clean;
     }
 
     /**

@@ -30,13 +30,14 @@ class ModifierChain
     }
 
     /**
-     * Injected markup remover, or a plain one when a subclass constructor skipped the parent.
+     * Injected markup remover. A subclass whose constructor skipped the parent gets the shared instance.
      *
      * @return \MageOS\ShoppingFeed\Model\Product\Markup
      */
     private function markup(): \MageOS\ShoppingFeed\Model\Product\Markup
     {
-        return $this->markup ??= new \MageOS\ShoppingFeed\Model\Product\Markup();
+        return $this->markup ??= \Magento\Framework\App\ObjectManager::getInstance()
+            ->get(\MageOS\ShoppingFeed\Model\Product\Markup::class);
     }
 
     /**

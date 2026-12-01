@@ -13,15 +13,20 @@ All notable changes to this project will be documented here.
 - **Product Selection (SHO-3):** All/Any attribute conditions filter output products, with product/parent scope, SKU wildcards, image presence, visibility and status. Existing exclusions and eligibility checks remain in effect.
 - **Per-column modifiers (SHO-5):** Ordered prepend/append, Unicode case changes, rounding, truncation, decimal padding, date and price formatting, Strip tags, Escape HTML and HTTPS rewriting. Chains run once per final value before output limits, with drag and keyboard ordering.
 
+### Changed
+
+- **Replace Empty Values now treats `0` as a value. This can change the output of existing feeds.** Up to 1.2.5 a replacement rule that produced `0` (a zero quantity, fee or price) was treated as empty: the next rule for that column ran, and a static replacement of `0` was ignored. A rule that produces `0` now ends the chain and `0` is written. Feeds with more than one replacement rule for a column, or with `0` as a static replacement, should be compared before and after the upgrade. Parent value inheritance is unchanged.
+- XML output removes characters that XML 1.0 cannot carry (control characters such as a pasted vertical tab, and the noncharacters U+FFFE and U+FFFF) from product values and keeps the row. Text that is not valid UTF-8 still skips the row, with the SKU and column in the log.
+
 ### Fixed
 
 - Preserve literal condition values, explicit clearing, structured parameters, Unicode wildcards, calendar-day comparisons, and shared parent context. Validate both conditional outputs and reject malformed imported rules.
 - Initialize conditional editors after their data arrives, including switches from existing mappings. New mapping rows default to Static Value.
 - Preserve composite row identifiers and preview diagnostics. Clear preview SKU filters before full generation and keep selection failures in the correct feed log.
-- Skip XML-invalid product rows with SKU/column diagnostics; preserve the prior file on configuration or write failure. Preserve multiline wrappers and structured shipping/image boundaries; omit optional empty fields, and keep zero values.
+- Skip XML rows whose text is not valid UTF-8 or whose compound value is malformed, with SKU/column diagnostics; preserve the prior file on configuration or write failure. Preserve multiline wrappers and structured shipping/image boundaries; omit optional empty fields, and keep zero values.
 - Reject Escape HTML with unsafe unenclosed delimiters, including mixed separators crossing entity boundaries. Strip tags retains word boundaries and removes script/style bodies. Round produces plain decimal text independent of PHP precision settings.
 - **Security:** Escape Admin save, test and grid messages. A column name containing markup could run script in another administrator's session when it appeared in a save error.
-- Evaluate every Conditional Value row in Replace Empty Values. Rows for the same column previously reused the first row's cached result. A mapping without parameters can no longer read the cached results of mappings with parameters, and `0` from an earlier replacement row is kept instead of falling through to the next row.
+- Evaluate every Conditional Value row in Replace Empty Values. Rows for the same column previously reused the first row's cached result. A mapping without parameters can no longer read the cached results of mappings with parameters, and `0` from an earlier replacement row is kept instead of falling through to the next row (see Changed).
 - Accept boolean attributes without a source model (bundle Dynamic Price, SKU and Weight) in conditions, where Yes selects the dynamic bundles, and attribute codes with uppercase letters. A code typed in the wrong case (`SKU`) is evaluated as the attribute's real code (`sku`); the saved rule keeps the spelling that was entered.
 - Rebuild compiled modifiers and validated Conditional Value and Product Selection rules at the start of every generation, so a long-running process picks up changed feeds and attributes.
 - Mass Enable and Disable write only the status column, so one feed with a drifted rule no longer stops the batch or skips queue cleanup, and a running generation's progress is not overwritten.
@@ -42,7 +47,7 @@ All notable changes to this project will be documented here.
 ### Documentation
 
 - Add guides and examples for XML, Conditional Value, Product Selection and modifiers, plus parent-value inheritance instructions, troubleshooting and cumulative upgrade/rollback guidance.
-- Preserve dated independent verification reports and the November 9 competitor comparison as historical evidence.
+- Remove the dated review reports and the November 9 competitor comparison from the repository. The reports for 1.0.0 through 1.2.5 stay readable at the `v1.2.5` tag, and links to them now point there.
 
 ## 1.2.5 - 2026-10-22
 
@@ -123,7 +128,7 @@ All notable changes to this project will be documented here.
 
 ### Compatibility
 
-- Target Mage-OS 3.5.0 explicitly in CI and retain PHPUnit 9 data-provider compatibility. The [hardening review](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/reviews/2026-10-08-hardening-and-mageos-3.5-verification.md) and [native theme follow-up](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/reviews/2026-10-08-remote-ci-and-native-theme-acceptance.md) record the tested source and acceptance limits.
+- Target Mage-OS 3.5.0 explicitly in CI and retain PHPUnit 9 data-provider compatibility. The [hardening review](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-08-hardening-and-mageos-3.5-verification.md) and [native theme follow-up](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-08-remote-ci-and-native-theme-acceptance.md) record the tested source and acceptance limits.
 
 ## 1.2.2 - 2026-10-05
 
@@ -176,25 +181,25 @@ All notable changes to this project will be documented here.
 - Validate preview lookup modes, SKU shapes, and positive product IDs with recoverable errors; preserve numeric SKU identity.
 - Default new non-Google feeds to `use_microdata=0`, preserving existing and explicitly selected values.
 - Preserve null directive parameters through UI initialization and save. Magento's initial value links and base input defaults otherwise changed null to an empty string, removing Generic feeds' default shipping-weight unit. Docker browser/output checks reproduced the failure on Magento 2.4.8 and 2.4.9 and verified the fix.
-- Hide standard-grid mutation controls when the Admin role lacks their save, generate, or delete permission. Read-only users retain Test Feed, View Log, and Export; an empty bulk-action menu is omitted. Six role profiles passed browser checks on Magento 2.4.8 and 2.4.9. See the [permission follow-up](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/reviews/2026-10-02-grid-permission-acceptance.md).
+- Hide standard-grid mutation controls when the Admin role lacks their save, generate, or delete permission. Read-only users retain Test Feed, View Log, and Export; an empty bulk-action menu is omitted. Six role profiles passed browser checks on Magento 2.4.8 and 2.4.9. See the [permission follow-up](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-02-grid-permission-acceptance.md).
 
 - Treat a null product-URL query parameter as an empty query string, avoiding a PHP 8.4 deprecation that Magento CLI turns into a failed preview.
 - Prevent Test Now from also executing Magento's default button navigation. The UI-component preview submission now reaches its controller instead of redirecting to a missing page.
 
-The [deployment report](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/reviews/2026-10-02-mageos-latest-deployment-acceptance.md) records the repaired candidate on `mageos-latest`, including two follow-ups included in this revision found by real CLI and browser checks. All eight presets preserve configuration and normalized generated output through unchanged saves. No data migration recovers already-erased dates. Intentional custom configuration support and retained classes with live callers are preserved.
+The [deployment report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-02-mageos-latest-deployment-acceptance.md) records the repaired candidate on `mageos-latest`, including two follow-ups included in this revision found by real CLI and browser checks. All eight presets preserve configuration and normalized generated output through unchanged saves. No data migration recovers already-erased dates. Intentional custom configuration support and retained classes with live callers are preserved.
 
 ### Fixed: inventory, frontend scope, and currency
 
 - Apply feed stock settings independently of Magento's storefront out-of-stock visibility for simple, configurable, grouped, and bundle collections.
-- Derive configurable Local Inventory parent sources from their children, and require an enabled child source item at the same source before reporting the parent in stock. See the [stock regression report](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/reviews/2026-10-02-stock-acceptance-fixes.md). Custom adapter subclasses overriding constructors must forward the new linked-product collection factory dependency.
-- Honor website and store-view overrides for microdata, native price-schema suppression, Google Ads event enablement, and the optional destination ID. Existing scoped settings now take effect; review overrides and clear applicable caches. See the [frontend scope report](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/reviews/2026-10-03-frontend-scope-fix.md).
-- Preserve an existing feed's effective generation currency when its saved currency is blank, so opening and saving the UI Component form does not substitute a different store default. New feeds still use the store default, and explicit selections remain unchanged. See the [currency correction](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/reviews/2026-10-03-existing-feed-currency-fix.md).
+- Derive configurable Local Inventory parent sources from their children, and require an enabled child source item at the same source before reporting the parent in stock. See the [stock regression report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-02-stock-acceptance-fixes.md). Custom adapter subclasses overriding constructors must forward the new linked-product collection factory dependency.
+- Honor website and store-view overrides for microdata, native price-schema suppression, Google Ads event enablement, and the optional destination ID. Existing scoped settings now take effect; review overrides and clear applicable caches. See the [frontend scope report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-03-frontend-scope-fix.md).
+- Preserve an existing feed's effective generation currency when its saved currency is blank, so opening and saving the UI Component form does not substitute a different store default. New feeds still use the store default, and explicit selections remain unchanged. See the [currency correction](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-03-existing-feed-currency-fix.md).
 
 ### Fixed: validation and security
 
 - Hardened legacy editor escaping, request ID validation, schedule/status/file grid output, malformed URL handling, and log-rotation configuration.
 - Corrected recursive promotion minimum-purchase condition handling and incomplete configuration handling; invalid legacy non-JSON rule conditions produce a recoverable error.
-- Pinned direct CI workflow/action references to full commit hashes. See [the September 30 fix verification](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/reviews/2026-09-30-review-fixes.md) for reproduced defects, accepted limits, and installed-runtime checks. The subsequent editor repairs are recorded separately above.
+- Pinned direct CI workflow/action references to full commit hashes. See [the September 30 fix verification](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-09-30-review-fixes.md) for reproduced defects, accepted limits, and installed-runtime checks. The subsequent editor repairs are recorded separately above.
 
 ### Added: catalog presets
 

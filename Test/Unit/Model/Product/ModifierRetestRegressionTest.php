@@ -42,7 +42,7 @@ class ModifierRetestRegressionTest extends TestCase
         ]);
         try {
             $this->save($feed);
-            $filter = (new Filter(new Cache()))->setFeed($feed);
+            $filter = Modifiers::filter()->setFeed($feed);
             $clean = $filter->cleanField($source, ['column' => 'title']);
             $cell = (string)$filter->modifyRows([['title' => $clean]])[0]['title'];
         } catch (LocalizedException) {
@@ -98,7 +98,7 @@ class ModifierRetestRegressionTest extends TestCase
         foreach ($runtime as $mapping) {
             $row[$mapping['column']] = (string)($mapping['param'] ?? '');
         }
-        $modified = (new Filter(new Cache()))->setFeed($feed)->modifyRows([$row])[0];
+        $modified = Modifiers::filter()->setFeed($feed)->modifyRows([$row])[0];
         self::assertSame('promo1', $modified['promotion_id'] ?? null, 'accepted modifier had no effect on the output');
     }
 
@@ -113,7 +113,7 @@ class ModifierRetestRegressionTest extends TestCase
         $feed = $this->feed([ModifierChain::CONFIG_KEY => [
             ['column' => 'plain', 'operation' => 'strip_tags', 'value' => '']
         ]]);
-        $filter = (new Filter(new Cache()))->setFeed($feed);
+        $filter = Modifiers::filter()->setFeed($feed);
         $default = $filter->cleanField($input, ['column' => 'legacy']);
         $row = ['legacy' => $default, 'plain' => $filter->cleanField($input, ['column' => 'plain'])];
         self::assertSame($default, $filter->modifyRows([$row])[0]['plain']);
@@ -147,7 +147,7 @@ class ModifierRetestRegressionTest extends TestCase
 
     private function save(Feed $feed): void
     {
-        (new ValidateColumnModifiers(new ModifierChain()))->execute(new Observer([
+        (new ValidateColumnModifiers(Modifiers::chain()))->execute(new Observer([
             'event' => new Event(['object' => $feed]),
         ]));
     }

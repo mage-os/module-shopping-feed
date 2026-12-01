@@ -619,7 +619,7 @@ Parent product,Parent product
 "Lower numbers run first.","Lower numbers run first."
 
 XML values must be scalar: %1.,XML values must be scalar: %1.
-Invalid UTF-8 or XML character in column %1.,Invalid UTF-8 or XML character in column %1.
+Invalid UTF-8 in column %1.,Invalid UTF-8 in column %1.
 Invalid XML element name: %1.,Invalid XML element name: %1.
 XML output does not allow DTD or entity declarations.,XML output does not allow DTD or entity declarations.
 XML output must be well-formed XML 1.0 with UTF-8 encoding.,XML output must be well-formed XML 1.0 with UTF-8 encoding.

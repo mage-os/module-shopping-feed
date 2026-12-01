@@ -22,8 +22,7 @@ These guides describe the 1.3.0 release candidate and retain versioned history f
 | Validate a target store | [Acceptance plan](../ACCEPTANCE-TEST-PLAN.md) and [release evidence](wiki/Release-Acceptance.md) |
 | Evaluate Magento 2.4.7-p10 | [Dependency guidance and optional backport](compatibility/magento-2.4.7-p10.md) |
 | Maintain or publish the wiki | [Maintenance workflow](WIKI-MAINTENANCE.md) and [content map](WIKI-CONTENT-MAP.md) |
-| Review this documentation refresh | [October 20 review](reviews/2026-10-20-documentation-review.md) |
-| Compare with paid feed extensions | [Competitive gap analysis](plans/2026-11-09-competitive-gap-analysis.md) |
+| Review this documentation refresh | [October 20 review](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-20-documentation-review.md) |
 
 ## Upgrade requirements and limits
 
@@ -35,7 +34,7 @@ The [OpenAI Google-compatible beta](wiki/OpenAI-ChatGPT.md) differs from OpenAI'
 
 ## Evidence and history
 
-The [October 20 Mage-OS 3.6 verification](reviews/2026-10-20-standards-security-mageos36.md) records local 1.2.4 acceptance. All 37 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/39372608509) passed for the tagged commit. Earlier reports under `reviews/`, the editor acceptance report, and plans under `plans/` are dated snapshots. Their test counts, deployment state, and remaining work describe their recorded revision, not the present state of a store.
+The [October 20 Mage-OS 3.6 verification](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-20-standards-security-mageos36.md) records local 1.2.4 acceptance. All 37 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/39372608509) passed for the tagged commit. Earlier reports under `reviews/`, the editor acceptance report, and plans under `plans/` are dated snapshots. Their test counts, deployment state, and remaining work describe their recorded revision, not the present state of a store.
 
 Historical release notes remain under `releases/`; they do not replace the cumulative current upgrade checklist. Native Nebula UI Bridge rendering, strict Hyvä CSP themes, external recipient ingestion, and production capacity remain separate acceptance targets.
 

@@ -149,7 +149,7 @@ class FeedFormDataTest extends TestCase
         self::assertSame(['append', 'uppercase'], array_column($rows, 'operation'));
         self::assertArrayNotHasKey('position', $rows[0]);
         self::assertArrayNotHasKey('record_id', $rows[0]);
-        $modifiers = new \MageOS\ShoppingFeed\Model\Product\ModifierChain();
+        $modifiers = \MageOS\ShoppingFeed\Test\Unit\Model\Product\Modifiers::chain();
         self::assertSame('XABC', $modifiers->apply('x', $modifiers->compile($rows)['title'], 'USD'));
     }
 

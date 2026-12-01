@@ -15,7 +15,7 @@ class ModifierChainTest extends TestCase
     #[DataProvider('transformations')]
     public function testTransformsValues(string $operation, string $argument, string $input, string $expected): void
     {
-        $modifier = new ModifierChain();
+        $modifier = Modifiers::chain();
         $chain = $modifier->compile([['column' => 'x', 'operation' => $operation, 'value' => $argument]])['x'];
         self::assertSame($expected, $modifier->apply($input, $chain, 'USD'));
     }
@@ -75,7 +75,7 @@ class ModifierChainTest extends TestCase
 
     public function testOrderAndRepeatedValues(): void
     {
-        $modifier = new ModifierChain();
+        $modifier = Modifiers::chain();
         $chain = $modifier->compile([
             ['column' => 'x', 'operation' => 'append', 'value' => ' test'],
             ['column' => 'y', 'operation' => 'append', 'value' => 'untouched'],
@@ -90,7 +90,7 @@ class ModifierChainTest extends TestCase
     public function testRejectsInvalidConfiguration(mixed $rows): void
     {
         $this->expectException(LocalizedException::class);
-        (new ModifierChain())->compile($rows);
+        Modifiers::chain()->compile($rows);
     }
 
     /** @return array<array<mixed>> */
@@ -109,5 +109,22 @@ class ModifierChainTest extends TestCase
             [[['column' => 'x', 'operation' => 'prepend', 'value' => str_repeat('x', 4097)]]],
             [array_fill(0, 201, ['column' => 'x', 'operation' => 'append'])]
         ];
+    }
+
+    /**
+     * A ModifierChain subclass whose constructor does not call the parent still strips tags, with the
+     * markup remover the object manager shares.
+     */
+    public function testModifierChainSubclassWithoutParentConstructorStripsTags(): void
+    {
+        $chain = new class () extends \MageOS\ShoppingFeed\Model\Product\ModifierChain {
+            public function __construct()
+            {
+            }
+        };
+        $stripTags = [['column' => 'title', 'operation' => 'strip_tags', 'value' => '']];
+        $result = $chain->apply('<b>Red</b> shirt', $stripTags, 'USD');
+
+        self::assertSame('Red shirt', $result);
     }
 }

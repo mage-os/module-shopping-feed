@@ -30,7 +30,7 @@ The October 8 browser run uses the supported Magento backend fallback for Nebula
 
 ## 1.2.2 verification
 
-The local core suite passes 863 tests on Mage-OS 3.5/PHPUnit 12, Magento 2.4.8/PHPUnit 10, and Magento 2.4.7-p10/PHPUnit 9; 47 JavaScript checks pass. Seventeen new description cases include the exact #14 report. Nine fail against the earlier runtime and pass with the correction. The merged runtime passed all 25 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/37332361658). See [Release 1.2.2](Release-1-2-2) and the repository's `docs/reviews/2026-10-05-release-1.2.2-preparation.md` for exact baselines and publication boundaries.
+The local core suite passes 863 tests on Mage-OS 3.5/PHPUnit 12, Magento 2.4.8/PHPUnit 10, and Magento 2.4.7-p10/PHPUnit 9; 47 JavaScript checks pass. Seventeen new description cases include the exact #14 report. Nine fail against the earlier runtime and pass with the correction. The merged runtime passed all 25 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/37332361658). See [Release 1.2.2](Release-1-2-2) and the repository's [`docs/reviews/2026-10-05-release-1.2.2-preparation.md`](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-05-release-1.2.2-preparation.md) for exact baselines and publication boundaries.
 
 Users migrating from Rocket Shopping Feeds can install the optional [Rocket Web migration companion](Rocket-Web-Migration). Existing-store migration, recipient acceptance, and explicit activation remain separate checks.
 
@@ -40,7 +40,7 @@ Version 1.2.1 passes 846 local unit tests on both native frameworks and 47 JavaS
 
 ## 1.2.0 acceptance record
 
-The historical 1.2.0 runtime `133af71` was verified on `mageos-latest` and the Magento Open Source 2.4.8/2.4.9 Docker profiles. The original category-generation and promotion-date failures are repaired. Form persistence/output, permissions, previews, stock selection, native configurable MSI, pricing, frontend scope, 5,000-product generation, private receiver delivery, and rollback have recorded local evidence. See [Admin UI Component forms](Admin-UI-Component-Forms) and the repository's `docs/reviews/2026-10-03-local-acceptance.md` for the hourly soak, cleanup state, exact scope, and linked historical results.
+The historical 1.2.0 runtime `133af71` was verified on `mageos-latest` and the Magento Open Source 2.4.8/2.4.9 Docker profiles. The original category-generation and promotion-date failures are repaired. Form persistence/output, permissions, previews, stock selection, native configurable MSI, pricing, frontend scope, 5,000-product generation, private receiver delivery, and rollback have recorded local evidence. See [Admin UI Component forms](Admin-UI-Component-Forms) and the repository's [`docs/reviews/2026-10-03-local-acceptance.md`](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-03-local-acceptance.md) for the hourly soak, cleanup state, exact scope, and linked historical results.
 
 The [1.2.0 release summary](Release-1-2-0) links the release notes and upgrade checklist. Release publication does not establish external provider ingestion, a customer's transfer destination, native Nebula UI Bridge behavior, consent-managed tag delivery, Varnish behavior, or production-catalog capacity. Test the exact release on each intended target and preserve those boundaries in the release record.
 

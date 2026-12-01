@@ -202,4 +202,51 @@ class RssPresetTest extends TestCase
         $this->expectException(\Magento\Framework\Exception\LocalizedException::class);
         (new \ReflectionMethod($generator, 'getXmlWriter'))->invoke($generator);
     }
+
+    /**
+     * Two columns that resolve to one XML element would silently overwrite each other.
+     *
+     * @param list<string> $columns
+     * @dataProvider duplicateXmlColumns
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('duplicateXmlColumns')]
+    public function testXmlColumnsMappingToOneElementAreRejected(array $columns): void
+    {
+        $writer = new \MageOS\ShoppingFeed\Model\Output\Rss(self::googleXmlConfig(), 'Store', 'https://example.com');
+        $this->expectException(\Magento\Framework\Exception\LocalizedException::class);
+        $this->expectExceptionMessage('both map to the element');
+        $writer->validateColumns($columns);
+    }
+
+    /** @return array<string, mixed> Shipped Google Shopping XML defaults */
+    private static function googleXmlConfig(): array
+    {
+        return self::presets()['google_shopping']['default_feed_config']['output_params'];
+    }
+
+    /** @return array<string, array{list<string>}> */
+    public static function duplicateXmlColumns(): array
+    {
+        return [
+            'prefixed twin' => [['id', 'title', 'g:title']],
+            'alias and its element name' => [['id', 'g:price', 'price']],
+        ];
+    }
+
+    /**
+     * Repeating one column is how a repeatable element such as additional_image_link gets several values.
+     */
+    public function testRepeatingOneXmlColumnIsAllowed(): void
+    {
+        $writer = new \MageOS\ShoppingFeed\Model\Output\Rss(self::googleXmlConfig(), 'Store', 'https://example.com');
+        $writer->validateColumns(['id', 'additional_image_link', 'additional_image_link']);
+        $this->addToAssertionCount(1);
+    }
+
+    public function testDistinctXmlColumnsStillValidate(): void
+    {
+        $writer = new \MageOS\ShoppingFeed\Model\Output\Rss(self::googleXmlConfig(), 'Store', 'https://example.com');
+        $writer->validateColumns(['id', 'title', 'price']);
+        $this->addToAssertionCount(1);
+    }
 }

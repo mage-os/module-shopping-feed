@@ -30,7 +30,7 @@ class ModifierValidationTest extends TestCase
                 if ($boundary === 'save') {
                     $this->save($feed);
                 } else {
-                    (new Filter(new Cache()))->setFeed($feed)->modifyRows([['title' => '<b>A & B</b>']]);
+                    Modifiers::filter()->setFeed($feed)->modifyRows([['title' => '<b>A & B</b>']]);
                 }
                 self::fail($boundary . ' accepted an entity-conflicting delimiter.');
             } catch (LocalizedException $exception) {
@@ -49,7 +49,7 @@ class ModifierValidationTest extends TestCase
     {
         $feed = $this->feed('title', ['output_params_delimiter' => ';', 'output_params_enclose_cell' => '"']);
         $this->save($feed);
-        $filter = (new Filter(new Cache()))->setFeed($feed);
+        $filter = Modifiers::filter()->setFeed($feed);
         $value = $filter->cleanField('<b>"Q" &amp; Co</b>', ['column' => 'title']);
         self::assertSame(
             [['title' => '&lt;b&gt;&quot;Q&quot; &amp; Co&lt;/b&gt;']],
@@ -65,7 +65,7 @@ class ModifierValidationTest extends TestCase
             'output_params_delimiter' => $delimiter, 'output_params_enclose_cell' => $enclosure
         ]);
         $this->save($feed);
-        $filter = (new Filter(new Cache()))->setFeed($feed);
+        $filter = Modifiers::filter()->setFeed($feed);
         $source = $filter->cleanField('<b>"Q" &amp; Co</b>', ['column' => 'title']);
         $row = $filter->modifyRows([['title' => $source]])[0];
         $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
@@ -100,7 +100,7 @@ class ModifierValidationTest extends TestCase
         $feed = $this->feed('title', ['output_params_delimiter' => ';']);
         $feed->getConfig()->setData(ModifierChain::CONFIG_KEY, [['column' => 'title', 'operation' => 'uppercase']]);
         $this->save($feed);
-        $filter = (new Filter(new Cache()))->setFeed($feed);
+        $filter = Modifiers::filter()->setFeed($feed);
         self::assertSame([['title' => 'A B']], $filter->modifyRows([['title' => 'a;b']]));
     }
 
@@ -149,7 +149,7 @@ class ModifierValidationTest extends TestCase
         $this->save($feed);
         self::assertSame(
             [['promotion_id' => 'PROMOAb']],
-            (new Filter(new Cache()))->setFeed($feed)->modifyRows([['promotion_id' => 'promo']])
+            Modifiers::filter()->setFeed($feed)->modifyRows([['promotion_id' => 'promo']])
         );
     }
 
@@ -178,7 +178,7 @@ class ModifierValidationTest extends TestCase
         self::assertContains('color', array_column($feed->getColumnsMap(), 'column'));
         self::assertSame(
             [['color' => 'RED']],
-            (new Filter(new Cache()))->setFeed($feed)->modifyRows([['color' => 'red']])
+            Modifiers::filter()->setFeed($feed)->modifyRows([['color' => 'red']])
         );
     }
 
@@ -186,7 +186,7 @@ class ModifierValidationTest extends TestCase
     {
         foreach ([false, true, 0, 'abc', ['key' => []]] as $value) {
             try {
-                (new ModifierChain())->compile($value);
+                Modifiers::chain()->compile($value);
                 self::fail('Expected a list-shape error.');
             } catch (LocalizedException $exception) {
                 self::assertSame('Column modifiers must be a list of rows.', $exception->getMessage());
@@ -198,7 +198,7 @@ class ModifierValidationTest extends TestCase
     {
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('Column modifiers cannot exceed 200 rows.');
-        (new ModifierChain())->compile(array_fill(0, 201, ['column' => 'title', 'operation' => 'escape']));
+        Modifiers::chain()->compile(array_fill(0, 201, ['column' => 'title', 'operation' => 'escape']));
     }
 
     /**
@@ -222,7 +222,7 @@ class ModifierValidationTest extends TestCase
      */
     private function save(Feed $feed): void
     {
-        (new ValidateColumnModifiers(new ModifierChain()))->execute(new Observer([
+        (new ValidateColumnModifiers(Modifiers::chain()))->execute(new Observer([
             'event' => new Event(['object' => $feed])
         ]));
     }

@@ -1,6 +1,6 @@
 # Magento Open Source 2.4.7-p10
 
-This profile uses PHP 8.3 and Magento's standard Admin. It does not require a different Shopping Feed editor or a change to the module's Composer requirements. See the [acceptance record](../reviews/2026-10-03-magento-247-acceptance.md) for the exact tested scope.
+This profile uses PHP 8.3 and Magento's standard Admin. It does not require a different Shopping Feed editor or a change to the module's Composer requirements. See the [acceptance record](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-03-magento-247-acceptance.md) for the exact tested scope.
 
 Local acceptance passes 809 unit tests, 21 native integration tests, production compilation, all eight preset save/output comparisons, category and promotion editing, DynamicRows, preview recovery, and six Admin role profiles. The compatibility correction adds PHPUnit 9 data-provider annotations alongside the existing attributes; it does not change application runtime code. Extended catalog, transfer, and recurring-cron results from other platform profiles remain separate evidence.
 

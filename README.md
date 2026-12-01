@@ -255,7 +255,7 @@ Start with the [documentation index](https://github.com/mage-os-lab/module-shopp
 
 - The [Wiki source](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Home.md) covers each preset, the editor, scheduling, uploads and troubleshooting. The [public GitHub Wiki](https://github.com/mage-os-lab/module-shopping-feed/wiki) is published from it separately.
 - Developer contract for the editor: [UI component editor guide](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/ui-component-editor.md).
-- [CHANGELOG.md](CHANGELOG.md), [release notes](https://github.com/mage-os-lab/module-shopping-feed/tree/main/docs/releases), and dated [review records](https://github.com/mage-os-lab/module-shopping-feed/tree/main/docs/reviews).
+- [CHANGELOG.md](CHANGELOG.md), [release notes](https://github.com/mage-os-lab/module-shopping-feed/tree/main/docs/releases), and dated [review records](https://github.com/mage-os-lab/module-shopping-feed/tree/v1.2.5/docs/reviews).
 - Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 - Contributing and local checks: [CONTRIBUTING.md](CONTRIBUTING.md).
 - For setup and troubleshooting, use the [Shopping Feed support bot on Rocket Web](https://rocketweb.com/mage-os-shopping-feeds). Select **Open support chat** on the product page.

@@ -44,7 +44,38 @@ class XmlOutputTest extends TestCase
     {
         $writer = new Xml('<products>', 'product', '</products>');
         $this->expectException(\MageOS\ShoppingFeed\Model\Output\InvalidValueException::class);
-        $writer->row(['description' => "bad\x0Btext"]);
+        $writer->row(['description' => "bad\xC3\x28text"]);
+    }
+
+    /** @dataProvider illegalCharacters */
+    #[\PHPUnit\Framework\Attributes\DataProvider('illegalCharacters')]
+    public function testCharactersXmlCannotCarryAreRemovedAndTheRowIsKept(string $value, string $expected): void
+    {
+        $writer = new Xml('<products>', 'product', '</products>', [], ['notes']);
+        $row = $writer->row(['description' => $value, 'notes' => $value]);
+
+        self::assertStringContainsString('<description>' . $expected . '</description>', $row);
+        self::assertStringContainsString('<notes><![CDATA[' . $expected . ']]></notes>', $row);
+        self::assertTrue((new \DOMDocument())->loadXML($writer->header() . $row . $writer->footer()));
+    }
+
+    /** @return array<string,array{string,string}> */
+    public static function illegalCharacters(): array
+    {
+        return [
+            'vertical tab' => ["bad\x0Btext", 'badtext'],
+            'null and escape' => ["a\x00b\x1Bc", 'abc'],
+            'noncharacters' => ["a\u{FFFE}b\u{FFFF}c", 'abc'],
+            'tab, newline and return stay' => ["a\tb\nc\rd", "a\tb\nc\rd"],
+            'other scripts and emoji stay' => ["gr\u{F6}\u{DF}e \u{1F600}", "gr\u{F6}\u{DF}e \u{1F600}"],
+        ];
+    }
+
+    public function testAnOptionalColumnLeftEmptyByTheCleanupIsOmitted(): void
+    {
+        $writer = new Xml('<products>', 'product', '</products>', ['mpn']);
+
+        self::assertSame("<product><id>1</id></product>\n", $writer->row(['id' => '1', 'mpn' => "\x0B"]));
     }
 
     /** @dataProvider invalidColumns */
@@ -87,10 +118,10 @@ class XmlOutputTest extends TestCase
         $writer->row(['g:id' => '1']);
     }
 
-    public function testRejectsInvalidXmlCharacters(): void
+    public function testRejectsTextThatIsNotUtf8(): void
     {
         $writer = new Xml('<products>', 'product', '</products>');
         $this->expectException(\Magento\Framework\Exception\LocalizedException::class);
-        $writer->row(['id' => "bad\x00value"]);
+        $writer->row(['id' => "bad\xFFvalue"]);
     }
 }

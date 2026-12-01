@@ -81,6 +81,16 @@ class Feed extends AbstractModel
     protected $uploadFactory;
 
     /**
+     * @var Output\XmlFactory|null
+     */
+    private $xmlFactory;
+
+    /**
+     * @var Output\RssFactory|null
+     */
+    private $rssFactory;
+
+    /**
      * @var \MageOS\ShoppingFeed\Model\FeedTypes\Config
      */
     protected $feedTypesConfig;
@@ -158,6 +168,8 @@ class Feed extends AbstractModel
      * @param \Magento\Framework\Data\Collection\AbstractDb|null $resourceCollection
      * @param string $feedType
      * @param array $data
+     * @param Output\XmlFactory|null $xmlFactory
+     * @param Output\RssFactory|null $rssFactory
      */
     public function __construct(
         \Magento\Framework\Model\Context $context,
@@ -180,8 +192,12 @@ class Feed extends AbstractModel
         ?\Magento\Framework\Model\ResourceModel\AbstractResource $resource = null,
         ?\Magento\Framework\Data\Collection\AbstractDb $resourceCollection = null,
         $feedType = '',
-        array $data = []
+        array $data = [],
+        ?Output\XmlFactory $xmlFactory = null,
+        ?Output\RssFactory $rssFactory = null
     ) {
+        $this->xmlFactory = $xmlFactory;
+        $this->rssFactory = $rssFactory;
         $this->scheduleCollectionFactory = $scheduleCollectionFactory;
         $this->uploadCollectionFactory = $uploadCollectionFactory;
         $this->configCollectionFactory = $configCollectionFactory;
@@ -717,19 +733,28 @@ class Feed extends AbstractModel
         }
         $preset = $this->getXmlPreset();
         if ($preset !== []) {
-            return new Output\Rss($preset, (string)$this->getName(), (string)$this->getStore()->getBaseUrl());
+            $this->rssFactory ??= \Magento\Framework\App\ObjectManager::getInstance()->get(Output\RssFactory::class);
+            return $this->rssFactory->create([
+                'preset' => $preset,
+                'title' => (string)$this->getName(),
+                'link' => (string)$this->getStore()->getBaseUrl(),
+            ]);
         }
         $columns = fn (string $key): array => array_values(array_filter(array_map(
             'trim',
             explode(',', (string)$this->getConfig('output_params_' . $key, ''))
         ), static fn (string $value): bool => $value !== ''));
-        return new Output\Xml(
-            (string)$this->getConfig('output_params_xml_header', '<?xml version="1.0" encoding="UTF-8"?><products>'),
-            (string)$this->getConfig('output_params_xml_item', 'product'),
-            (string)$this->getConfig('output_params_xml_footer', '</products>'),
-            $columns('xml_optional_columns'),
-            $columns('xml_cdata_columns')
-        );
+        $this->xmlFactory ??= \Magento\Framework\App\ObjectManager::getInstance()->get(Output\XmlFactory::class);
+        return $this->xmlFactory->create([
+            'header' => (string)$this->getConfig(
+                'output_params_xml_header',
+                '<?xml version="1.0" encoding="UTF-8"?><products>'
+            ),
+            'item' => (string)$this->getConfig('output_params_xml_item', 'product'),
+            'footer' => (string)$this->getConfig('output_params_xml_footer', '</products>'),
+            'optional' => $columns('xml_optional_columns'),
+            'cdata' => $columns('xml_cdata_columns'),
+        ]);
     }
 
     /**

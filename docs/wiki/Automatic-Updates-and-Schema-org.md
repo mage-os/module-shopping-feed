@@ -33,7 +33,7 @@ It also disables Magento's default price microdata in the affected renderer to a
 
 Only one feed per store can be marked for microdata. If another feed already owns that role, the module refuses the second selection and shows a warning.
 
-**Store scope in 1.2.0:** microdata enablement and native price-schema suppression now honor the current store view, including website and global inheritance. Earlier code read only the global setting despite exposing scoped controls. Existing overrides take effect after upgrade; review them and clear caches. Native rendering and enable/disable overrides pass on Magento Open Source 2.4.8 and 2.4.9. See the repository's `docs/reviews/2026-10-03-frontend-scope-fix.md` for evidence and cache-testing limits.
+**Store scope in 1.2.0:** microdata enablement and native price-schema suppression now honor the current store view, including website and global inheritance. Earlier code read only the global setting despite exposing scoped controls. Existing overrides take effect after upgrade; review them and clear caches. Native rendering and enable/disable overrides pass on Magento Open Source 2.4.8 and 2.4.9. See the repository's [`docs/reviews/2026-10-03-frontend-scope-fix.md`](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-03-frontend-scope-fix.md) for evidence and cache-testing limits.
 
 ## Mapping behavior
 

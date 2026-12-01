@@ -37,3 +37,7 @@ spl_autoload_register(static function (string $class) use ($moduleRoot): void {
 }, true, true);
 
 require_once __DIR__ . '/Model/_files/global_mock_functions.php';
+
+// Feed, Filter and ModifierChain resolve a collaborator through the ObjectManager when a subclass or
+// a test double bypassed their constructor. Give those lookups the wiring di.xml declares.
+\Magento\Framework\App\ObjectManager::setInstance(new \MageOS\ShoppingFeed\Test\Unit\ModuleObjectManager());

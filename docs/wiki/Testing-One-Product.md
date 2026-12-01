@@ -53,4 +53,4 @@ A Google row skipped for a missing or invalid availability date is explained in 
 
 ## XML preview (1.3.0)
 
-For XML feeds, Test Feed displays mapped column values and validates their XML serialization. It does not show the complete XML document. Check the preview log for invalid product characters or malformed compound fields; these can skip an affected row. Generate a complete test file to inspect namespaces, repeated or nested elements, empty-tag omission, CDATA, and the single document header/footer. See [XML Output](XML-Output).
+For XML feeds, Test Feed displays mapped column values and validates their XML serialization. It does not show the complete XML document. Check the preview log for text that is not valid UTF-8 or malformed compound fields; these can skip an affected row. Generate a complete test file to inspect namespaces, repeated or nested elements, empty-tag omission, CDATA, and the single document header/footer. See [XML Output](XML-Output).

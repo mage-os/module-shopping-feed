@@ -32,6 +32,8 @@ Fills an empty output column from a configured value or another source. The targ
 
 Replacement rules can be ordered and nested. Test the first successful source and the all-empty case.
 
+The first rule that produces a value ends the chain. From 1.3.0, `0` is a value: a rule that produces `0` ends the chain, and a static replacement of `0` is written. Up to 1.2.5 both were treated as empty and the next rule ran, so compare the output of existing feeds that rely on that after upgrading.
+
 ### Find And Replace
 
 Applies string replacement at column output. Large rule sets add work to every applicable row, so measure their effect on large catalogs.

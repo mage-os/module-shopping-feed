@@ -12,6 +12,8 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class RssPresetTest extends TestCase
 {
+    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
+
     /** @return array<string,mixed> */
     public static function presets(): array
     {

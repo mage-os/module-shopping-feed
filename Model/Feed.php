@@ -720,6 +720,36 @@ class Feed extends AbstractModel
     }
 
     /**
+     * Injected generic writer factory. A subclass that calls the 1.2 constructor gets the shared instance.
+     *
+     * @return Output\XmlFactory
+     */
+    private function xmlFactory(): Output\XmlFactory
+    {
+        if ($this->xmlFactory === null) {
+            /** @var Output\XmlFactory $xmlFactory */
+            $xmlFactory = \Magento\Framework\App\ObjectManager::getInstance()->get(Output\XmlFactory::class);
+            $this->xmlFactory = $xmlFactory;
+        }
+        return $this->xmlFactory;
+    }
+
+    /**
+     * Injected preset writer factory. A subclass that calls the 1.2 constructor gets the shared instance.
+     *
+     * @return Output\RssFactory
+     */
+    private function rssFactory(): Output\RssFactory
+    {
+        if ($this->rssFactory === null) {
+            /** @var Output\RssFactory $rssFactory */
+            $rssFactory = \Magento\Framework\App\ObjectManager::getInstance()->get(Output\RssFactory::class);
+            $this->rssFactory = $rssFactory;
+        }
+        return $this->rssFactory;
+    }
+
+    /**
      * Build the same XML contract for save-time validation and generation.
      *
      * @return Output\Xml
@@ -733,8 +763,7 @@ class Feed extends AbstractModel
         }
         $preset = $this->getXmlPreset();
         if ($preset !== []) {
-            $this->rssFactory ??= \Magento\Framework\App\ObjectManager::getInstance()->get(Output\RssFactory::class);
-            return $this->rssFactory->create([
+            return $this->rssFactory()->create([
                 'preset' => $preset,
                 'title' => (string)$this->getName(),
                 'link' => (string)$this->getStore()->getBaseUrl(),
@@ -744,8 +773,7 @@ class Feed extends AbstractModel
             'trim',
             explode(',', (string)$this->getConfig('output_params_' . $key, ''))
         ), static fn (string $value): bool => $value !== ''));
-        $this->xmlFactory ??= \Magento\Framework\App\ObjectManager::getInstance()->get(Output\XmlFactory::class);
-        return $this->xmlFactory->create([
+        return $this->xmlFactory()->create([
             'header' => (string)$this->getConfig(
                 'output_params_xml_header',
                 '<?xml version="1.0" encoding="UTF-8"?><products>'

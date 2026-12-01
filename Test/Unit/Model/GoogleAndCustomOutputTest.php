@@ -14,6 +14,8 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class GoogleAndCustomOutputTest extends TestCase
 {
+    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
+
     /**
      * Prepare a generator with captured file writes.
      *

@@ -10,6 +10,8 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class XmlConfigurationTest extends TestCase
 {
+    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
+
     /**
      * @param array<string,mixed> $settings
      * @dataProvider settings

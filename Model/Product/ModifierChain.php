@@ -36,8 +36,13 @@ class ModifierChain
      */
     private function markup(): \MageOS\ShoppingFeed\Model\Product\Markup
     {
-        return $this->markup ??= \Magento\Framework\App\ObjectManager::getInstance()
-            ->get(\MageOS\ShoppingFeed\Model\Product\Markup::class);
+        if ($this->markup === null) {
+            /** @var \MageOS\ShoppingFeed\Model\Product\Markup $markup */
+            $markup = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\MageOS\ShoppingFeed\Model\Product\Markup::class);
+            $this->markup = $markup;
+        }
+        return $this->markup;
     }
 
     /**

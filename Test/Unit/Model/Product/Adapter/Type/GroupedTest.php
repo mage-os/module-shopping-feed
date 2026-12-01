@@ -29,6 +29,8 @@ use MageOS\ShoppingFeed\Test\Unit\Model\ModelFramework;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class GroupedTest extends ModelFramework
 {
+    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
+
     /**
      * @var \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Grouped
      */

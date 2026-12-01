@@ -27,6 +27,8 @@ use Magento\Framework\TestFramework\Unit\Helper\ObjectManager as ObjectManagerHe
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class GeneratorTest extends ModelFramework
 {
+    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
+
     /**
      * @var \MageOS\ShoppingFeed\Model\Generator|null
      */

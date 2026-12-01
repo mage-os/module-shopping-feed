@@ -11,6 +11,8 @@ use PHPUnit\Framework\TestCase;
 
 class ModifierChainTest extends TestCase
 {
+    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
+
     /** @dataProvider transformations */
     #[DataProvider('transformations')]
     public function testTransformsValues(string $operation, string $argument, string $input, string $expected): void

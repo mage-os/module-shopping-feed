@@ -77,8 +77,13 @@ class Filter
      */
     private function markup(): \MageOS\ShoppingFeed\Model\Product\Markup
     {
-        return $this->markup ??= \Magento\Framework\App\ObjectManager::getInstance()
-            ->get(\MageOS\ShoppingFeed\Model\Product\Markup::class);
+        if ($this->markup === null) {
+            /** @var \MageOS\ShoppingFeed\Model\Product\Markup $markup */
+            $markup = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\MageOS\ShoppingFeed\Model\Product\Markup::class);
+            $this->markup = $markup;
+        }
+        return $this->markup;
     }
 
     /**
@@ -88,8 +93,13 @@ class Filter
      */
     private function modifierChain(): \MageOS\ShoppingFeed\Model\Product\ModifierChain
     {
-        return $this->modifierChain ??= \Magento\Framework\App\ObjectManager::getInstance()
-            ->get(\MageOS\ShoppingFeed\Model\Product\ModifierChain::class);
+        if ($this->modifierChain === null) {
+            /** @var \MageOS\ShoppingFeed\Model\Product\ModifierChain $modifierChain */
+            $modifierChain = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\MageOS\ShoppingFeed\Model\Product\ModifierChain::class);
+            $this->modifierChain = $modifierChain;
+        }
+        return $this->modifierChain;
     }
 
     /**

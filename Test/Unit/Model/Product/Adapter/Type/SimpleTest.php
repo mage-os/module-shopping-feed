@@ -29,6 +29,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class SimpleTest extends ModelFramework
 {
+    use \MageOS\ShoppingFeed\Test\Unit\UsesModuleObjectManager;
+
     /**
      * @var \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple
      */

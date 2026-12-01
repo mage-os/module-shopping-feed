@@ -21,7 +21,11 @@ class ModuleObjectManager implements ObjectManagerInterface
     private array $shared = [];
 
     /**
-     * @inheritDoc
+     * Create one of the module's own collaborators.
+     *
+     * @param string $type
+     * @param array<string,mixed> $arguments
+     * @return object
      */
     public function create($type, array $arguments = [])
     {
@@ -63,13 +67,16 @@ class ModuleObjectManager implements ObjectManagerInterface
             return new Markup();
         }
         if ($type === ModifierChain::class) {
-            return new ModifierChain($this->get(Markup::class));
+            return new ModifierChain(new Markup());
         }
         throw new \RuntimeException("ObjectManager isn't initialized");
     }
 
     /**
-     * @inheritDoc
+     * Shared instance of one of the module's own collaborators.
+     *
+     * @param string $type
+     * @return object
      */
     public function get($type)
     {
@@ -78,7 +85,10 @@ class ModuleObjectManager implements ObjectManagerInterface
     }
 
     /**
-     * @inheritDoc
+     * Nothing to configure.
+     *
+     * @param array<string,mixed> $configuration
+     * @return void
      */
     public function configure(array $configuration)
     {

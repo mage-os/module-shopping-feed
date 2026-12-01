@@ -197,10 +197,18 @@ class Feed extends AbstractModel
         ?Output\RssFactory $rssFactory = null
     ) {
         // Optional so a subclass written for 1.2 still constructs; di.xml supplies both.
-        $this->xmlFactory = $xmlFactory
-            ?? \Magento\Framework\App\ObjectManager::getInstance()->get(Output\XmlFactory::class);
-        $this->rssFactory = $rssFactory
-            ?? \Magento\Framework\App\ObjectManager::getInstance()->get(Output\RssFactory::class);
+        if ($xmlFactory === null) {
+            /** @var Output\XmlFactory $xmlFactory */
+            $xmlFactory = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(Output\XmlFactory::class);
+        }
+        if ($rssFactory === null) {
+            /** @var Output\RssFactory $rssFactory */
+            $rssFactory = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(Output\RssFactory::class);
+        }
+        $this->xmlFactory = $xmlFactory;
+        $this->rssFactory = $rssFactory;
         $this->scheduleCollectionFactory = $scheduleCollectionFactory;
         $this->uploadCollectionFactory = $uploadCollectionFactory;
         $this->configCollectionFactory = $configCollectionFactory;

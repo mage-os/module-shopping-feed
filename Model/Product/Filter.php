@@ -68,10 +68,16 @@ class Filter
         ?\MageOS\ShoppingFeed\Model\Product\MarkupFactory $markupFactory = null
     ) {
         $this->cache = $cache;
-        $modifierChainFactory = $modifierChainFactory ?? \Magento\Framework\App\ObjectManager::getInstance()
-            ->get(\MageOS\ShoppingFeed\Model\Product\ModifierChainFactory::class);
-        $markupFactory = $markupFactory ?? \Magento\Framework\App\ObjectManager::getInstance()
-            ->get(\MageOS\ShoppingFeed\Model\Product\MarkupFactory::class);
+        if ($modifierChainFactory === null) {
+            /** @var \MageOS\ShoppingFeed\Model\Product\ModifierChainFactory $modifierChainFactory */
+            $modifierChainFactory = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\MageOS\ShoppingFeed\Model\Product\ModifierChainFactory::class);
+        }
+        if ($markupFactory === null) {
+            /** @var \MageOS\ShoppingFeed\Model\Product\MarkupFactory $markupFactory */
+            $markupFactory = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\MageOS\ShoppingFeed\Model\Product\MarkupFactory::class);
+        }
         $this->modifierChain = $modifierChainFactory->create();
         $this->markup = $markupFactory->create();
     }

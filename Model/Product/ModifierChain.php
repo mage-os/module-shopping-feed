@@ -26,8 +26,11 @@ class ModifierChain
      */
     public function __construct(?\MageOS\ShoppingFeed\Model\Product\MarkupFactory $markupFactory = null)
     {
-        $markupFactory = $markupFactory ?? \Magento\Framework\App\ObjectManager::getInstance()
-            ->get(\MageOS\ShoppingFeed\Model\Product\MarkupFactory::class);
+        if ($markupFactory === null) {
+            /** @var \MageOS\ShoppingFeed\Model\Product\MarkupFactory $markupFactory */
+            $markupFactory = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\MageOS\ShoppingFeed\Model\Product\MarkupFactory::class);
+        }
         $this->markup = $markupFactory->create();
     }
 

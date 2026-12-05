@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/graycoreio/github-actions-magento2/4de1565d1732187111b6d2eeb23c0ee3a9fc23b7/resolve-check-config/check-extension.schema.json",
+  "$schema": "https://raw.githubusercontent.com/graycoreio/github-actions-magento2/25def119d7a0f0aa5164e4780a604fb42b259d04/resolve-check-config/check-extension.schema.json",
   "jobs": {
     "phpstan": true
   }

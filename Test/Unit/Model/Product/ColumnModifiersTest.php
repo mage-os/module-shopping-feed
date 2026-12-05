@@ -214,4 +214,62 @@ class ColumnModifiersTest extends TestCase
         $filter->setFeed($feed);
         self::assertSame('red', $filter->modifyRows([['title' => 'Red']])[0]['title']);
     }
+
+    /**
+     * A store override written for 1.2 declares limitOutput(&$string, $column). PHP refuses to load it if
+     * the parent method takes a third parameter, even an optional one.
+     */
+    public function testLimitOutputKeepsTheSignatureOfRelease12(): void
+    {
+        $method = new \ReflectionMethod(Filter::class, 'limitOutput');
+        self::assertSame(2, $method->getNumberOfParameters());
+        self::assertTrue($method->getParameters()[0]->isPassedByReference());
+    }
+
+    public function testAnOverrideWrittenForRelease12LoadsAndRunsAfterModifiers(): void
+    {
+        $filter = new class (new Cache(), Modifiers::chainFactory(), Modifiers::markupFactory()) extends Filter {
+            /** @var string[] */
+            public array $columns = [];
+
+            public function limitOutput(&$string, $column)
+            {
+                $this->columns[] = (string)$column;
+                parent::limitOutput($string, $column);
+            }
+        };
+        $filter->setFeed($this->feed([
+            ModifierChain::CONFIG_KEY => [
+                ['column' => 'title', 'operation' => 'uppercase', 'value' => '', 'order' => 1],
+            ],
+            'filters_output_limit' => [['column' => 'title', 'limit' => 3]],
+            'columns_product_columns' => [['column' => 'title', 'attribute' => 'name']],
+        ]));
+
+        self::assertSame('ÉTÉ', $filter->modifyRows([['title' => 'été chaud']])[0]['title']);
+        self::assertSame(['title'], $filter->columns);
+    }
+
+    public function testLimitOutputCountsCharactersInTheFeedOutputEncoding(): void
+    {
+        $limit = ['filters_output_limit' => [['column' => 'title', 'limit' => 2]]];
+        $filter = Modifiers::filter();
+
+        $filter->setFeed($this->feed($limit + ['output_params_encoding' => 'ISO-8859-1']));
+        $latin1 = "\xE9\xE9\xE9";
+        $filter->limitOutput($latin1, 'title');
+        self::assertSame("\xE9\xE9", $latin1, 'two ISO-8859-1 characters are two bytes');
+
+        $filter->setFeed($this->feed(
+            $limit + ['output_params_encoding' => 'ISO-8859-1', 'output_params_format' => 'xml']
+        ));
+        $utf8 = 'ééé';
+        $filter->limitOutput($utf8, 'title');
+        self::assertSame('éé', $utf8, 'XML is always written in UTF-8');
+
+        $filter->setFeed($this->feed($limit + ['output_params_encoding' => 'no-such-encoding']));
+        $fallback = 'ééé';
+        $filter->limitOutput($fallback, 'title');
+        self::assertSame('éé', $fallback, 'an unsupported setting counts in UTF-8');
+    }
 }

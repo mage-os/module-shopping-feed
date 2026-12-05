@@ -53,6 +53,11 @@ class Filter
     private $markup;
 
     /**
+     * @var string[]|null Lowercase names of the encodings mbstring supports
+     */
+    private static ?array $supportedEncodings = null;
+
+    /**
      * Product field filter constructor.
      *
      * The factories are optional so a subclass written for 1.2 still constructs. They come from di.xml, so
@@ -189,11 +194,7 @@ class Filter
             return $rows;
         }
         $modifier = $this->modifierChain;
-        $encoding = $this->feed->getConfig('output_params_format', 'delimited') === 'xml'
-            ? 'UTF-8' : (string)$this->feed->getConfig('output_params_encoding', 'UTF-8');
-        if (!in_array(strtolower($encoding), array_map('strtolower', mb_list_encodings()), true)) {
-            $encoding = 'UTF-8';
-        }
+        $encoding = $this->outputEncoding();
         foreach ($rows as &$row) {
             foreach ($chains as $column => $chain) {
                 if (array_key_exists($column, $row)) {
@@ -240,7 +241,7 @@ class Filter
             $replacements[$delimiter] = ' ';
         }
         $value = strtr($value, $replacements);
-        $this->limitOutput($value, $column, $encoding);
+        $this->limitOutput($value, $column);
         return $value;
     }
 
@@ -311,15 +312,18 @@ class Filter
     /**
      * Truncate $string by column limit
      *
+     * The signature is the 1.2 one, so a store override of this method keeps loading. The length is
+     * counted in the bound feed's output encoding, the encoding the cell is written in.
+     *
      * @param mixed $string Cell value, truncated in place
      * @param string|null $column Column name whose output limit applies
-     * @param string $encoding Character encoding for the output length
      * @return void
      */
-    public function limitOutput(&$string, $column, string $encoding = 'UTF-8')
+    public function limitOutput(&$string, $column)
     {
         $limitData = $this->feed->getConfig('filters_output_limit');
         if ($limitData !== null) {
+            $encoding = $this->outputEncoding();
             foreach ($limitData as $data) {
                 $limit = (int) $data['limit'];
                 if ($data['column'] == $column) {
@@ -330,6 +334,24 @@ class Filter
                 }
             }
         }
+    }
+
+    /**
+     * Encoding cells are written in: always UTF-8 for XML, otherwise the feed's supported setting.
+     *
+     * @return string
+     */
+    private function outputEncoding(): string
+    {
+        if ($this->feed->getConfig('output_params_format', 'delimited') === 'xml') {
+            return 'UTF-8';
+        }
+        $encoding = $this->feed->getConfig('output_params_encoding', 'UTF-8');
+        if (!is_string($encoding)) {
+            return 'UTF-8';
+        }
+        self::$supportedEncodings ??= array_map('strtolower', mb_list_encodings());
+        return in_array(strtolower($encoding), self::$supportedEncodings, true) ? $encoding : 'UTF-8';
     }
 
     /**

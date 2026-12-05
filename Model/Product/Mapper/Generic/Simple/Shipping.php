@@ -141,7 +141,7 @@ class Shipping extends MapperAbstract
             if (($value = $this->cache->getCache($secondCacheKey, false)) === false) {
                 $request = $shipping->setRequest($this->getAdapter()->getProduct());
                 $shipping->collectRates($request);
-                $value = $shipping->getFormatedValue($xml);
+                $value = $xml ? $shipping->getStructuredValue() : $shipping->getFormatedValue();
             }
 
             $this->cache->setCache($secondCacheKey, $value);

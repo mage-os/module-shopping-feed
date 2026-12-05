@@ -210,7 +210,10 @@ class FilterTest extends CompatibilityTestCase
 
     public function testColumnLimitsCountUtf8CharactersInsteadOfBytes(): void
     {
-        $this->feedMock->method('getConfig')->willReturn([['column' => 'title', 'limit' => 3]]);
+        $this->feedMock->method('getConfig')->willReturnCallback(
+            static fn ($key, $default = null) => $key === 'filters_output_limit'
+                ? [['column' => 'title', 'limit' => 3]] : $default
+        );
         $this->model->setFeed($this->feedMock);
         foreach (['é漢😀end' => 'é漢😀', '漢字' => '漢字', 'abcdef' => 'abc'] as $input => $expected) {
             $this->model->limitOutput($input, 'title');

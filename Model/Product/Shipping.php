@@ -270,14 +270,51 @@ class Shipping
     /**
      * Collected rates as the feed's "country:region:title:price" shipping value.
      *
-     * @param bool $structured Preserve field boundaries for XML output
+     * Delimited feeds call this, as in 1.2, so a store override of it stays in use there.
+     *
+     * @return string
+     */
+    public function getFormatedValue()
+    {
+        return $this->implodeShippingValues($this->collectShippingValues());
+    }
+
+    /**
+     * Collected rates with their field boundaries kept, for XML output.
+     *
+     * The text form is the same string getFormatedValue() returns, so previews and validators see the
+     * delimited representation. Without rates the result is that text, an empty string.
+     *
      * @return string|\MageOS\ShoppingFeed\Model\Output\MappedValue
      */
+    public function getStructuredValue()
+    {
+        $values = $this->collectShippingValues();
+        $text = $this->implodeShippingValues($values);
+        return $values !== [] ? new \MageOS\ShoppingFeed\Model\Output\MappedValue($values, $text) : $text;
+    }
+
+    /**
+     * Join shipping groups as "country:region:service:price", groups separated by commas.
+     *
+     * @param array<int,array<string,string>> $values
+     * @return string
+     */
+    private function implodeShippingValues(array $values): string
+    {
+        return implode(',', array_map(static fn (array $group): string => implode(':', $group), $values));
+    }
+
+    /**
+     * One shipping group per country, region and method of the collected rates.
+     *
+     * @return list<array{country: string, region: string, service: string, price: string}>
+     */
     // phpcs:ignore Generic.Metrics.NestingLevel.TooHigh -- legacy feed logic; refactor deferred to keep output identical
-    public function getFormatedValue(bool $structured = false)
+    private function collectShippingValues(): array
     {
         if (!is_array($this->rates) || count($this->rates) == 0) {
-            return '';
+            return [];
         }
 
         $this->rates = $this->minimiseData($this->rates);
@@ -326,9 +363,7 @@ class Shipping
                 }
             }
         }
-        $text = implode(',', array_map(static fn (array $group): string => implode(':', $group), $values));
-        return $structured && $values !== []
-            ? new \MageOS\ShoppingFeed\Model\Output\MappedValue($values, $text) : $text;
+        return $values;
     }
 
     /**

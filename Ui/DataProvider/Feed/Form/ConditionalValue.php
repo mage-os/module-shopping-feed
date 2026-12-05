@@ -28,7 +28,9 @@ class ConditionalValue
         $result = [];
         $prototype = $this->conditionFactory->create();
         foreach ($prototype->getAttributeOption() as $code => $label) {
-            $condition = $this->conditionFactory->create();
+            // A clone keeps the attribute list the prototype loaded; a new condition would scan and
+            // sort every product attribute again, once per attribute in the editor.
+            $condition = clone $prototype;
             $condition->setAttribute($code);
             $result[$code] = [
                 'label' => $label,

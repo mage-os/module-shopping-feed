@@ -75,10 +75,12 @@ class ShippingTest extends ModelFramework
 
         $shippingMock = $this->getModelMock(
             'MageOS\ShoppingFeed\Model\Product\Shipping',
-            ['setRequest', 'collectRates', 'getFormatedValue', 'getProductWeight']
+            ['setRequest', 'collectRates', 'getFormatedValue', 'getStructuredValue', 'getProductWeight']
         );
 
+        // Delimited feeds keep calling the 1.2 entry point; XML asks for the structured rates.
         $this->expectReturn($shippingMock, 'getFormatedValue', 'shipping value');
+        $this->expectReturn($shippingMock, 'getStructuredValue', 'structured value');
         $this->expectReturn(
             $shippingMock,
             'setRequest',
@@ -131,7 +133,7 @@ class ShippingTest extends ModelFramework
         self::assertInstanceOf(\PHPUnit\Framework\MockObject\MockObject::class, $this->shippingProviderMock);
         $this->expectReturn($this->cacheMock, 'getCache', false);
         $this->expectReturn($this->shippingProviderMock, 'getCache', 'US::ambiguous, value:5 USD');
-        self::assertSame('shipping value', $this->model->map());
+        self::assertSame('structured value', $this->model->map());
     }
 
     public function testMapInterfaceCache()

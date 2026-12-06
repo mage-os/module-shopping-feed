@@ -34,6 +34,7 @@ try {
             }
         }
         echo "PHP 8.1 tools resolve the exact Magento 2.4.7-p10 compatibility dependency set.\n";
+        $platformAdvisoryProfile = 'php-8.1-tools:magento/magento2-base:2.4.7-p10';
         require __DIR__ . '/check-magento-247-audit.php';
     } else {
         $argv[2] = 'extension and tools on PHP ' . $profile;

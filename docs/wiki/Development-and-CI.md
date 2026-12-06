@@ -91,7 +91,7 @@ The `.github/workflows/check-extension.yaml` workflow runs on pushes to `main` a
 * Hyva and Luma storefront auto-selection checks and the CI-policy script tests
 * The pinned Magento coding standard, PHPStan level 8 with the reviewed baseline, and a check that the baseline did not grow compared with the base commit
 * Graycore's reusable check-extension workflow for the supported Magento Open Source releases and for Mage-OS 3.5.0 and 3.6.0: installation, unit and integration tests, DI compilation, the coding standard and PHPStan (enabled in `.github/check-extension.json`)
-* A locked `composer audit` of each normal platform project with the module installed, and of the module's own runtime and development dependencies on PHP 8.1 and 8.5. Any advisory, ignored advisory or filter-list match fails the job; abandoned packages are reported
+* A locked `composer audit` of each normal platform project with the module installed, and of the module's own runtime and development dependencies on PHP 8.1 and 8.5. Any advisory, ignored advisory or filter-list match fails the job, except the two upstream `web-token/jwt-framework` advisories on Magento 2.4.8-p5, which have no fix in the 3.x line Magento requires: they are named in the output, and the job fails if either disappears; abandoned packages are reported
 * The dedicated Magento 2.4.7-p10 profile described below
 
 Dependabot proposes weekly Composer and GitHub Actions updates.
@@ -120,6 +120,6 @@ Passing local checks is not evidence that a wiki was published or that an extern
 
 ## Magento 2.4.7-p10 test profile
 
-The dedicated PHP 8.3 job tests this exact platform without changing other platform jobs. Its temporary root project permits resolution of one Flysystem advisory while retaining it in `composer audit`; additional advisories fail the job. It also tests the optional security backport in an isolated library copy. See [Status and compatibility](Status-and-Compatibility) for the dependency guidance and acceptance record. The extension package does not distribute a Composer audit exception.
+The dedicated PHP 8.3 job tests this exact platform without changing other platform jobs. Its temporary root project permits resolution of one Flysystem advisory and two jwt-framework advisories while retaining them in `composer audit`; additional advisories fail the job. It also tests the optional security backport in an isolated library copy. See [Status and compatibility](Status-and-Compatibility) for the dependency guidance and acceptance record. The extension package does not distribute a Composer audit exception.
 
 Magento 2.4.7 uses PHPUnit 9. Keep `@dataProvider` annotations alongside `DataProvider` attributes so parameterized tests run on both older and newer frameworks. Run the CI-policy checks with `node --test dev/tests/ci/*.test.cjs`; run actual-framework form checks with `MAGENTO_ROOT=/path/to/magento node --test dev/tests/magento-ui-form.test.cjs`.

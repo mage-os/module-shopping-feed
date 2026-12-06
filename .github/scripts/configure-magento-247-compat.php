@@ -11,36 +11,39 @@ try {
         throw new RuntimeException('The exception is restricted to the Magento 2.4.7-p10 test project.');
     }
 
-    $id = 'PKSA-w9tt-7782-78jx';
+    $ids = array_merge(...array_values(
+        (require __DIR__ . '/platform-advisories.php')['magento/project-community-edition:2.4.7-p10']
+    ));
     $config = $project['config'] ?? [];
     $audit = $config['audit'] ?? [];
     $ignore = $audit['ignore'] ?? [];
+    // setup-magento already ignores the same advisories for blocking only. Accept exactly that, and
+    // refuse any other advisory, a broader override or an exception that would also hide the finding.
+    $blockingOnly = static fn ($rule): bool => is_array($rule) && ($rule['apply'] ?? '') === 'block';
     if (array_key_exists('policy', $config)
         || !is_array($audit)
         || !is_array($ignore)
         || ($audit['block-insecure'] ?? true) !== true
         || array_diff(array_keys($audit), ['ignore', 'block-insecure']) !== []
-        || array_diff(array_keys($ignore), [$id]) !== []
-        || (isset($ignore[$id]) && ($ignore[$id]['apply'] ?? '') !== 'block')
+        || array_diff(array_keys($ignore), $ids) !== []
+        || count(array_filter($ignore, $blockingOnly)) !== count($ignore)
     ) {
         throw new RuntimeException('Refusing to combine this exception with other audit overrides.');
     }
 
     $project['config']['audit'] = [
         'block-insecure' => true,
-        'ignore' => [
-            $id => [
-                'apply' => 'block',
-                'reason' => 'Disposable Magento 2.4.7-p10 compatibility tests; Flysystem 2.x has no fixed release. '
-                    . 'Keep the advisory in the audit and fail on every other advisory.'
-            ]
-        ]
+        'ignore' => array_fill_keys($ids, [
+            'apply' => 'block',
+            'reason' => 'Disposable Magento 2.4.7-p10 compatibility tests; no fixed release in the version '
+                . 'Magento requires. Keep the advisory in the audit and fail on every other advisory.'
+        ])
     ];
     $json = json_encode($project, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
     if (file_put_contents($path, $json) === false) {
         throw new RuntimeException('Unable to write the disposable project configuration.');
     }
-    echo "Configured one blocking-only exception for Magento 2.4.7-p10; audit reporting remains enabled.\n";
+    printf("Configured %d blocking-only exceptions for Magento 2.4.7-p10; audit reporting remains enabled.\n", count($ids));
 } catch (Throwable $exception) {
     fwrite(STDERR, $exception->getMessage() . "\n");
     exit(1);

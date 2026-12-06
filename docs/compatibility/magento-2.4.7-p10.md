@@ -10,16 +10,19 @@ As checked on October 3, 2026, Magento 2.4.7-p10 requires `league/flysystem ^2.4
 
 The advisory concerns malformed UTF-8 bypassing the default path normalizer's control-character check. The extension does not directly depend on Flysystem. Compatibility with the platform does not resolve this upstream security issue.
 
+As checked on December 5, 2026, Magento 2.4.7-p10 also requires `web-token/jwt-framework ^3.1`, and Magento 2.4.8-p5 requires `^3.4`. Every 3.x release is affected by `PKSA-nw7t-jkd4-nbqj` ([GHSA-47cp-rxmj-fwr5](https://github.com/web-token/jwt-framework/security/advisories/GHSA-47cp-rxmj-fwr5)) and `PKSA-v91r-5yvq-6fb3` ([GHSA-9wrh-rc32-f9pr](https://github.com/web-token/jwt-framework/security/advisories/GHSA-9wrh-rc32-f9pr)), both denial-of-service issues in token processing. The fixes are only in 4.2.10 and 4.3.1, outside both Magento constraints; Magento 2.4.9 requires `^4.0` and is not affected. The extension does not depend on jwt-framework. From the graycoreio workflows v9.3.0, `setup-magento` ignores both advisories for blocking only on 2.4.7 and 2.4.8.
+
 ## Disposable CI profile
 
-The dedicated `Magento 2.4.7-p10 compatibility` job retains the platform's coverage while leaving the other Magento and Mage-OS jobs unchanged. It applies one exception to the temporary Magento project's root `composer.json`, never the extension package:
+The dedicated `Magento 2.4.7-p10 compatibility` job retains the platform's coverage while leaving the other Magento and Mage-OS jobs unchanged. It applies exceptions for the three advisories above to the temporary Magento project's root `composer.json`, never the extension package:
 
 * `config.audit.block-insecure` remains enabled.
-* The exact advisory uses `apply: block`, permitting resolution while retaining the audit finding. See [Composer audit configuration](https://getcomposer.org/doc/06-config.md#audit).
-* The job prints the locked dependency audit and fails on any additional advisory, hidden advisory, or malformed report. It also fails if the expected finding disappears, prompting removal or review of the exception.
+* Each exact advisory uses `apply: block`, permitting resolution while retaining the audit finding. See [Composer audit configuration](https://getcomposer.org/doc/06-config.md#audit).
+* The job prints the locked dependency audit and fails on any additional advisory, hidden advisory, or malformed report. It also fails if an expected finding disappears, prompting removal or review of the exception.
+* The advisories are listed once, per platform profile, in `.github/scripts/platform-advisories.php`. The locked dependency audit of the 2.4.8-p5 profile accepts its two jwt-framework advisories from the same list, names them in the job output, and fails on any other finding or if either disappears. Every other profile keeps the strict audit.
 * Unit tests, integration tests, and DI compilation use the original platform dependency. The optional backport is tested in a separate library copy.
 
-The test-configuration helper rejects other project versions, unrelated exceptions, and broad policy overrides. It is not a production installation script. Do not disable Composer security blocking globally or copy the test exception into a store as a substitute for mitigation.
+The test-configuration helper accepts the same blocking-only exceptions written by `setup-magento` and rejects other project versions, unrelated exceptions, exceptions that would also hide a finding, and broad policy overrides. It is not a production installation script. Do not disable Composer security blocking globally or copy the test exception into a store as a substitute for mitigation.
 
 The PHP 8.1 development-tool audit also resolves `magento/magento2-base` 2.4.7-p10, `magento/framework` 103.0.7-p10, and Flysystem 2.5.0, as verified in the October 20 release CI. Only that exact locked dependency set uses the same visible-advisory compatibility check. A different version or PHP profile retains strict auditing; duplicate packages, hidden findings, unavailable repositories, and additional advisories fail. This checks the declared PHP floor's tool dependencies, not a running Magento 2.4.6 store or platform security approval.
 

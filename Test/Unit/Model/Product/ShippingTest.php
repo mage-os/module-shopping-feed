@@ -80,6 +80,10 @@ class ShippingTest extends TestCase
                 return 'custom:' . parent::getFormatedValue();
             }
 
+            /**
+             * @param array<mixed> $rates
+             * @return array<mixed>
+             */
             public function minimiseData($rates)
             {
                 return $rates;

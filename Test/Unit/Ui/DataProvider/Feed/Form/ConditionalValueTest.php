@@ -26,8 +26,18 @@ class ConditionalValueTest extends TestCase
         $result = (new ConditionalValue($factory))->get();
 
         self::assertSame([
-            'color' => ['label' => 'Color', 'input' => 'select', 'operators' => ['color'], 'options' => ['color']],
-            'sku' => ['label' => 'SKU', 'input' => 'string', 'operators' => ['sku'], 'options' => ['sku']],
+            'color' => [
+                'label' => 'Color',
+                'input' => 'select',
+                'operators' => [['value' => '==', 'label' => 'color']],
+                'options' => [['value' => 'color', 'label' => 'color']],
+            ],
+            'sku' => [
+                'label' => 'SKU',
+                'input' => 'string',
+                'operators' => [['value' => '==', 'label' => 'sku']],
+                'options' => [['value' => 'sku', 'label' => 'sku']],
+            ],
         ], $result);
         self::assertNull($prototype->getAttribute(), 'the prototype itself is never changed');
     }

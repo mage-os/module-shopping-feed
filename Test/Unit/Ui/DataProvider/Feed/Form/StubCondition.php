@@ -17,18 +17,18 @@ class StubCondition extends Condition
     }
 
     /**
-     * @return array<string>
+     * @return array<array<string, mixed>>
      */
     public function getOperatorSelectOptions()
     {
-        return [(string)$this->getAttribute()];
+        return [['value' => '==', 'label' => (string)$this->getAttribute()]];
     }
 
     /**
-     * @return array<string>
+     * @return array<array<string, mixed>>
      */
     public function getValueSelectOptions()
     {
-        return [(string)$this->getAttribute()];
+        return [['value' => (string)$this->getAttribute(), 'label' => (string)$this->getAttribute()]];
     }
 }

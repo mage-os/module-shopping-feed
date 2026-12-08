@@ -46,7 +46,7 @@
     },
     "require-dev": {
         "bitexpert/phpstan-magento": "0.44.0",
-        "magento/magento-coding-standard": "41",
+        "magento/magento-coding-standard": "42",
         "magento/magento2-base": "^2.4.6-p15",
         "magento/module-fedex": ">=100.0 <200.0",
         "magento/module-inventory-api": "^1.2",

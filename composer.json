@@ -52,7 +52,7 @@
         "magento/module-inventory-api": "^1.2",
         "magento/module-inventory-sales-api": "^1.2",
         "magento/module-offline-shipping": ">=100.0 <200.0",
-        "phpstan/phpstan": "2.3.1",
+        "phpstan/phpstan": "2.4.0",
         "phpunit/phpunit": "^10.5 || ^12.5"
     },
     "suggest": {

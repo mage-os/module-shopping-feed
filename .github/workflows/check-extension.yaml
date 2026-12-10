@@ -122,6 +122,9 @@ jobs:
       magento_repository: https://mirror.mage-os.org/
       matrix: ${{ needs.compute-platform-matrix.outputs.magento_matrix }}
       fail-fast: false
+      # cache-backend-file 1.4.9 raises a silenced warning that Magento 2.4.8's integration test framework
+      # turns into a fatal error. Remove once colinmollenhour/Cm_Cache_Backend_File#43 is fixed in a release.
+      extra_requirements: colinmollenhour/cache-backend-file:1.4.8
     secrets:
       composer_auth: ${{ secrets.COMPOSER_AUTH }}
 

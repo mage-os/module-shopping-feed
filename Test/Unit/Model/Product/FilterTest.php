@@ -71,7 +71,10 @@ class FilterTest extends CompatibilityTestCase
         $this->model = $this->objectManagerHelper->getObject(
             'MageOS\ShoppingFeed\Model\Product\Filter',
             [
-                'cache' => $this->cacheMock
+                'cache' => $this->cacheMock,
+                // The helper would otherwise auto-mock these; cleaning must run through the real collaborators.
+                'modifierChainFactory' => Modifiers::chainFactory(),
+                'markupFactory' => Modifiers::markupFactory()
             ]
         );
     }
@@ -84,6 +87,18 @@ class FilterTest extends CompatibilityTestCase
         );
         $this->model->setFeed($this->feedMock);
         $this->assertSame('"Quoted", café, 東京', $this->model->cleanField('&quot;Quoted&quot;, café&#44; 東京'));
+    }
+
+    public function testXmlPreservesDelimiterAndUsesUtf8(): void
+    {
+        $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
+        $settings = ['output_params_format' => 'xml', 'output_params_delimiter' => '|',
+            'output_params_encoding' => 'ASCII'];
+        $feed->method('getConfig')->willReturnCallback(
+            static fn ($key, $default = null) => $settings[$key] ?? $default
+        );
+        $this->model->setFeed($feed);
+        self::assertSame('café|東京', $this->model->cleanField('café|東京'));
     }
 
     /** @dataProvider unclosedMarkup */
@@ -195,7 +210,10 @@ class FilterTest extends CompatibilityTestCase
 
     public function testColumnLimitsCountUtf8CharactersInsteadOfBytes(): void
     {
-        $this->feedMock->method('getConfig')->willReturn([['column' => 'title', 'limit' => 3]]);
+        $this->feedMock->method('getConfig')->willReturnCallback(
+            static fn ($key, $default = null) => $key === 'filters_output_limit'
+                ? [['column' => 'title', 'limit' => 3]] : $default
+        );
         $this->model->setFeed($this->feedMock);
         foreach (['é漢😀end' => 'é漢😀', '漢字' => '漢字', 'abcdef' => 'abc'] as $input => $expected) {
             $this->model->limitOutput($input, 'title');

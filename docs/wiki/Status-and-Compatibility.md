@@ -1,6 +1,6 @@
 # Status and compatibility
 
-Mage-OS Shopping Feed 1.2.5 is the current stable release. See [Release 1.2.5](Release-1-2-5) for changes and recorded verification. Users migrating from Rocket Shopping Feeds can install the separate [Rocket Web migration companion](Rocket-Web-Migration); installation alone does not import data.
+This branch prepares Mage-OS Shopping Feed 1.3.0; it is not yet published. The preceding stable release is 1.2.5. See [Release 1.3.0](Release-1-3-0) for the candidate scope. See [Release 1.2.5](Release-1-2-5) for changes and recorded verification. Users migrating from Rocket Shopping Feeds can install the separate [Rocket Web migration companion](Rocket-Web-Migration); installation alone does not import data.
 
 > Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-10-22.
 
@@ -14,7 +14,7 @@ Version 1.2.2 removes tags with stray attribute quotes without losing following 
 
 Version 1.2.1 fixes required-option pricing, inherited/configurable backorders, and Page Builder description cleanup, and adds optional Rocket Web migration discovery. Its local suite passes 846 tests on Mage-OS 3.5 and Magento 2.4.8, plus 47 JavaScript checks. The [1.2.1 release summary](Release-1-2-1) distinguishes these checks from the earlier store acceptance below.
 
-The [UI Component editor](Admin-UI-Component-Forms) in 1.2.0 keeps the Composer requirements. The historical 1.2.0 runtime `133af71` was verified on `mageos-latest` and both Magento Open Source 2.4.8/2.4.9 Docker installations. The 1.2.0 suite passes 809 unit tests on each framework and 21 official integration tests per Docker version, plus production compilation. Earlier eight-preset browser/output and six-role permission checks cover the unchanged controls; the final currency provider also passes an unchanged browser save/output comparison. The repository's `docs/reviews/2026-10-03-local-acceptance.md` records that historical product, MSI, pricing, operations, frontend, and cleanup evidence. Native Nebula bridge rendering and external recipients remain separate acceptance targets.
+The [UI Component editor](Admin-UI-Component-Forms) in 1.2.0 keeps the Composer requirements. The historical 1.2.0 runtime `133af71` was verified on `mageos-latest` and both Magento Open Source 2.4.8/2.4.9 Docker installations. The 1.2.0 suite passes 809 unit tests on each framework and 21 official integration tests per Docker version, plus production compilation. Earlier eight-preset browser/output and six-role permission checks cover the unchanged controls; the final currency provider also passes an unchanged browser save/output comparison. The repository's [`docs/reviews/2026-10-03-local-acceptance.md`](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-03-local-acceptance.md) records that historical product, MSI, pricing, operations, frontend, and cleanup evidence. Native Nebula bridge rendering and external recipients remain separate acceptance targets.
 
 For the 1.2.0 scope and upgrade requirements, see [Release 1.2.0](Release-1-2-0). Platform requirements remain unchanged; custom editor integrations and explicit constructor overrides require review.
 

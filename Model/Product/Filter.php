@@ -20,6 +20,16 @@ namespace MageOS\ShoppingFeed\Model\Product;
 
 class Filter
 {
+    /** @var array<string, list<array{column: string, operation: string, value: string}>>|null */
+    private ?array $modifierChains = null;
+
+    /**
+     * Generation the compiled modifier chains belong to.
+     *
+     * @var mixed
+     */
+    private $compiledGeneration = null;
+
     /**
      * Feed object
      *
@@ -33,15 +43,48 @@ class Filter
     protected $cache;
 
     /**
+     * @var \MageOS\ShoppingFeed\Model\Product\ModifierChain
+     */
+    private $modifierChain;
+
+    /**
+     * @var \MageOS\ShoppingFeed\Model\Product\Markup
+     */
+    private $markup;
+
+    /**
+     * @var string[]|null Lowercase names of the encodings mbstring supports
+     */
+    private static ?array $supportedEncodings = null;
+
+    /**
      * Product field filter constructor.
      *
+     * The factories are optional so a subclass written for 1.2 still constructs. They come from di.xml, so
+     * preferences and plugins on the collaborators apply at generation as they do at save.
+     *
      * @param \MageOS\ShoppingFeed\Model\Generator\Cache $cache
+     * @param \MageOS\ShoppingFeed\Model\Product\ModifierChainFactory|null $modifierChainFactory
+     * @param \MageOS\ShoppingFeed\Model\Product\MarkupFactory|null $markupFactory
      */
     public function __construct(
-        \MageOS\ShoppingFeed\Model\Generator\Cache $cache
+        \MageOS\ShoppingFeed\Model\Generator\Cache $cache,
+        ?\MageOS\ShoppingFeed\Model\Product\ModifierChainFactory $modifierChainFactory = null,
+        ?\MageOS\ShoppingFeed\Model\Product\MarkupFactory $markupFactory = null
     ) {
-
         $this->cache = $cache;
+        if ($modifierChainFactory === null) {
+            /** @var \MageOS\ShoppingFeed\Model\Product\ModifierChainFactory $modifierChainFactory */
+            $modifierChainFactory = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\MageOS\ShoppingFeed\Model\Product\ModifierChainFactory::class);
+        }
+        if ($markupFactory === null) {
+            /** @var \MageOS\ShoppingFeed\Model\Product\MarkupFactory $markupFactory */
+            $markupFactory = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\MageOS\ShoppingFeed\Model\Product\MarkupFactory::class);
+        }
+        $this->modifierChain = $modifierChainFactory->create();
+        $this->markup = $markupFactory->create();
     }
 
     /**
@@ -52,6 +95,13 @@ class Filter
      */
     public function setFeed(\MageOS\ShoppingFeed\Model\Feed $feed)
     {
+        // Every product adapter calls this with the same feed. Compile the modifier chains once per
+        // generation, and again when the feed object or the generation changes.
+        $generation = $feed->getData('generation_run_id');
+        if ($this->feed !== $feed || $this->compiledGeneration !== $generation) {
+            $this->modifierChains = null;
+            $this->compiledGeneration = $generation;
+        }
         $this->feed = $feed;
         return $this;
     }
@@ -69,7 +119,8 @@ class Filter
             $this->findAndReplace($field, $params['column']);
         }
 
-        $charset = $this->feed->getConfig('output_params_encoding', "UTF-8");
+        $isXml = $this->feed->getConfig('output_params_format', 'delimited') === 'xml';
+        $charset = $isXml ? 'UTF-8' : $this->feed->getConfig('output_params_encoding', "UTF-8");
         if (extension_loaded('mbstring')) {
             $supportedEncodings = array_map('strtolower', mb_list_encodings());
             if (!is_string($charset) || !in_array(strtolower($charset), $supportedEncodings, true)) {
@@ -89,24 +140,29 @@ class Filter
         ];
         $activeDelimiter = $delimiter == 'other' ? $delimiter_other : ($delimiter == '\t' ? "\t" : $delimiter);
         $isCustomCsv = $this->feed->getData('type') === 'generic' && $activeDelimiter === ',';
-        $hasEnclosure = $isCustomCsv || (string)$this->feed->getConfig('output_params_enclose_cell', '') !== '';
+        $hasEnclosure = $isXml || $isCustomCsv
+            || (string)$this->feed->getConfig('output_params_enclose_cell', '') !== '';
         if ($activeDelimiter !== '' && !$hasEnclosure) {
             $replacements[$activeDelimiter] = ' ';
         }
         $field = strtr($field, $replacements);
 
-        // Page Builder HTML Code content can contain escaped tags and double-encoded entities.
-        for ($pass = 0; $pass < 2; $pass++) {
-            $field = $this->removeMarkup($field);
-            if (extension_loaded('mbstring')) {
-                $field = preg_replace_callback(
-                    "/(&#?[a-z0-9]{1,8};)/i",
-                    [$this, 'htmlEntitiesToUtf8Callback'],
-                    $field
-                );
+        $chain = $this->getModifierChains()[$params['column'] ?? ''] ?? [];
+        $explicitMarkup = array_intersect(['strip_tags', 'escape'], array_column($chain, 'operation'));
+        if (!$explicitMarkup) {
+            // Page Builder HTML Code content can contain escaped tags and double-encoded entities.
+            for ($pass = 0; $pass < 2; $pass++) {
+                $field = $this->removeMarkup($field);
+                if (extension_loaded('mbstring')) {
+                    $field = preg_replace_callback(
+                        "/(&#?[a-z0-9]{1,8};)/i",
+                        [$this, 'htmlEntitiesToUtf8Callback'],
+                        $field
+                    );
+                }
             }
+            $field = $this->removeMarkup($field);
         }
-        $field = $this->removeMarkup($field);
         /** Decoding can reintroduce separators that were absent from the source text. */
         $separators = ["\n" => ' ', "\r" => ' '];
         if ($activeDelimiter !== '' && !$hasEnclosure) {
@@ -116,11 +172,87 @@ class Filter
         $field = preg_replace('/\s\s+/', ' ', $field);
         $field = str_replace(PHP_EOL, "", $field);
         $field = trim($field);
-        if ($params !== null && array_key_exists('column', $params)) {
+        if (!$chain && $params !== null && array_key_exists('column', $params)) {
             $this->limitOutput($field, $params['column']);
         }
 
         return $field;
+    }
+
+    /**
+     * Apply modifiers once to assembled rows, after directive formatting and before empty checks.
+     *
+     * @param array $rows
+     * @phpstan-param array<array<string, mixed>> $rows
+     * @param string $currency Effective store currency supplied by the adapter
+     * @return array<array<string, mixed>>
+     */
+    public function modifyRows(array $rows, string $currency = ''): array
+    {
+        $chains = $this->getModifierChains();
+        if (!$chains) {
+            return $rows;
+        }
+        $modifier = $this->modifierChain;
+        $encoding = $this->outputEncoding();
+        foreach ($rows as &$row) {
+            foreach ($chains as $column => $chain) {
+                if (array_key_exists($column, $row)) {
+                    $row[$column] = $modifier->apply(
+                        $row[$column],
+                        $chain,
+                        $currency !== '' ? $currency : (string)$this->feed->getConfig('general_currency', ''),
+                        $encoding
+                    );
+                    $row[$column] = $this->finishModifiedValue($row[$column], (string)$column, $encoding);
+                }
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * Recheck output separators added by modifiers and apply the column limit last.
+     *
+     * @param mixed $value
+     * @param string $column
+     * @param string $encoding
+     * @return mixed
+     */
+    private function finishModifiedValue($value, string $column, string $encoding)
+    {
+        if ($value instanceof \MageOS\ShoppingFeed\Model\Output\MappedValue) {
+            return $value->map(
+                fn (string $item): string => (string)$this->finishModifiedValue($item, $column, $encoding)
+            );
+        }
+        if (is_array($value)) {
+            return array_map(fn ($item) => $this->finishModifiedValue($item, $column, $encoding), $value);
+        }
+        $delimiter = (string)$this->feed->getConfig('output_params_delimiter', "\t");
+        $delimiter = $delimiter === 'other'
+            ? (string)$this->feed->getConfig('output_params_delimiter_other', "\t")
+            : ($delimiter === '\t' ? "\t" : $delimiter);
+        $replacements = ["\r" => ' ', "\n" => ' '];
+        $enclosed = $this->feed->getConfig('output_params_format', 'delimited') === 'xml'
+            || ($this->feed->getData('type') === 'generic' && $delimiter === ',')
+            || (string)$this->feed->getConfig('output_params_enclose_cell', '') !== '';
+        if ($delimiter !== '' && !$enclosed) {
+            $replacements[$delimiter] = ' ';
+        }
+        $value = strtr($value, $replacements);
+        $this->limitOutput($value, $column);
+        return $value;
+    }
+
+    /**
+     * Compile once per feed binding, also rejecting invalid stored/imported configuration at runtime.
+     *
+     * @return array<string, list<array{column: string, operation: string, value: string}>>
+     */
+    private function getModifierChains(): array
+    {
+        return $this->modifierChains ??= $this->modifierChain->compileForFeed($this->feed);
     }
 
     /**
@@ -131,27 +263,7 @@ class Filter
      */
     private function removeMarkup(string $field): string
     {
-        // Discard unfinished tags before stripping later complete tags, preserving their text.
-        $field = preg_replace(
-            '~</?[a-z][a-z0-9:-]*(?=[\s/>]|$)[^<>]*(?=</?[a-z][a-z0-9:-]*(?=[\s/>]|$)|$)~i',
-            ' ',
-            $field
-        );
-        $field = preg_replace('~<(script|style)\b[^>]*>.*?(?:</\1\s*>|$)~is', ' ', $field);
-        $tags = <<<'REGEX'
-~
-    <!--.*?(?:-->|$)
-    | <![a-z][^>]*>
-    | </?[a-z][a-z0-9:-]*(?=[\s/>])
-      (?:
-          [^>"']
-          | "(?:[^"<]|<(?!/?[a-z][a-z0-9:-]*(?=[\s/>])|[!?]))*"
-          | '(?:[^'<]|<(?!/?[a-z][a-z0-9:-]*(?=[\s/>])|[!?]))*'
-      )*>
-~isx
-REGEX;
-        $field = preg_replace($tags, ' ', $field);
-        return preg_replace('~</?[a-z][a-z0-9:-]*(?=[\s/>])[^<>]*>~i', ' ', $field);
+        return $this->markup->remove($field);
     }
 
     /**
@@ -173,14 +285,14 @@ REGEX;
             if (is_array($filterData) && count($filterData) > 0) {
                 foreach ($filterData as $item) {
                     if (empty($item['column'])) {
-                        array_push($findAndReplace['-all-']['find'], $item['find']);
-                        array_push($findAndReplace['-all-']['replace'], $item['replace']);
+                        $findAndReplace['-all-']['find'][] = $item['find'];
+                        $findAndReplace['-all-']['replace'][] = $item['replace'];
                     } else {
                         if (!array_key_exists($item['column'], $findAndReplace)) {
                             $findAndReplace[$item['column']] = $def;
                         }
-                        array_push($findAndReplace[$item['column']]['find'], $item['find']);
-                        array_push($findAndReplace[$item['column']]['replace'], $item['replace']);
+                        $findAndReplace[$item['column']]['find'][] = $item['find'];
+                        $findAndReplace[$item['column']]['replace'][] = $item['replace'];
                     }
                 }
             }
@@ -188,7 +300,8 @@ REGEX;
         }
         $findAndReplace = $this->cache->getCache($cacheKey, []);
 
-        if (array_key_exists((string)$column, $findAndReplace)) {
+        $column = (string)$column;
+        if (array_key_exists($column, $findAndReplace)) {
             $string = str_replace($findAndReplace[$column]['find'], $findAndReplace[$column]['replace'], $string);
         }
         if (!empty($findAndReplace['-all-']['find'])) {
@@ -199,6 +312,9 @@ REGEX;
     /**
      * Truncate $string by column limit
      *
+     * The signature is the 1.2 one, so a store override of this method keeps loading. The length is
+     * counted in the bound feed's output encoding, the encoding the cell is written in.
+     *
      * @param mixed $string Cell value, truncated in place
      * @param string|null $column Column name whose output limit applies
      * @return void
@@ -207,16 +323,35 @@ REGEX;
     {
         $limitData = $this->feed->getConfig('filters_output_limit');
         if ($limitData !== null) {
+            $encoding = $this->outputEncoding();
             foreach ($limitData as $data) {
                 $limit = (int) $data['limit'];
                 if ($data['column'] == $column) {
-                    if (mb_strlen($string, 'UTF-8') > $limit) {
-                        $string = mb_substr($string, 0, $limit, 'UTF-8');
+                    if (mb_strlen($string, $encoding) > $limit) {
+                        $string = mb_substr($string, 0, $limit, $encoding);
                     }
                     continue;
                 }
             }
         }
+    }
+
+    /**
+     * Encoding cells are written in: always UTF-8 for XML, otherwise the feed's supported setting.
+     *
+     * @return string
+     */
+    private function outputEncoding(): string
+    {
+        if ($this->feed->getConfig('output_params_format', 'delimited') === 'xml') {
+            return 'UTF-8';
+        }
+        $encoding = $this->feed->getConfig('output_params_encoding', 'UTF-8');
+        if (!is_string($encoding)) {
+            return 'UTF-8';
+        }
+        self::$supportedEncodings ??= array_map('strtolower', mb_list_encodings());
+        return in_array(strtolower($encoding), self::$supportedEncodings, true) ? $encoding : 'UTF-8';
     }
 
     /**

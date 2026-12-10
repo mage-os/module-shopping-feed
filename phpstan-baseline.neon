@@ -1531,12 +1531,6 @@ parameters:
 			path: Model/FeedTypes/Config/Converter.php
 
 		-
-			message: '#^Offset ''default_feed_config'' might not exist on array\{name\: string\|false\|null, taxonomyProvider\: string\|false\|null, default_feed_config\?\: array, directives\?\: array\<0\|string, array\{mappers\: array, allow_output_limit\: string\|false\|null, formatters\?\: array\}\|array\{mappers\: array\{\}, allow_output_limit\: string\|false\|null, param\?\: string\|null, label\?\: string\|null\}\|array\{mappers\: array\{\}, allow_output_limit\: string\|false\|null, renderer\: string\|false\|null\}\>, description\?\: string\|null, label\?\: string\|null\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: Model/FeedTypes/Config/Converter.php
-
-		-
 			message: '#^Parameter \#2 \$string of function explode expects string, string\|false\|null given\.$#'
 			identifier: argument.type
 			count: 2

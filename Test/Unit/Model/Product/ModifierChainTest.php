@@ -85,6 +85,16 @@ class ModifierChainTest extends TestCase
         self::assertSame(['prefix ONE TEST', 'prefix TWO TEST'], $modifier->apply(['one', 'two'], $chain, 'USD'));
     }
 
+    public function testAcceptsIntegerAndMissingValues(): void
+    {
+        $compiled = Modifiers::chain()->compile([
+            ['column' => 'x', 'operation' => 'round', 'value' => 2],
+            ['column' => 'x', 'operation' => 'uppercase'],
+            ['column' => 'x', 'operation' => 'prepend', 'value' => 'Brand: ']
+        ]);
+        self::assertSame(['2', '', 'Brand: '], array_column($compiled['x'], 'value'));
+    }
+
     /** @dataProvider invalidConfiguration */
     #[DataProvider('invalidConfiguration')]
     public function testRejectsInvalidConfiguration(mixed $rows): void
@@ -101,6 +111,8 @@ class ModifierChainTest extends TestCase
             [[['column' => '', 'operation' => 'append']]],
             [[['column' => 'x', 'operation' => 'system', 'value' => 'anything']]],
             [[['column' => 'x', 'operation' => 'append', 'value' => []]]],
+            [[['column' => 'x', 'operation' => 'append', 'value' => 1.5]]],
+            [['not a row']],
             [[['column' => 'x', 'operation' => 'round', 'value' => '-1']]],
             [[['column' => 'x', 'operation' => 'decimal', 'value' => '13']]],
             [[['column' => 'x', 'operation' => 'round', 'value' => '1.5']]],

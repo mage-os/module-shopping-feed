@@ -285,14 +285,14 @@ class Filter
             if (is_array($filterData) && count($filterData) > 0) {
                 foreach ($filterData as $item) {
                     if (empty($item['column'])) {
-                        array_push($findAndReplace['-all-']['find'], $item['find']);
-                        array_push($findAndReplace['-all-']['replace'], $item['replace']);
+                        $findAndReplace['-all-']['find'][] = $item['find'];
+                        $findAndReplace['-all-']['replace'][] = $item['replace'];
                     } else {
                         if (!array_key_exists($item['column'], $findAndReplace)) {
                             $findAndReplace[$item['column']] = $def;
                         }
-                        array_push($findAndReplace[$item['column']]['find'], $item['find']);
-                        array_push($findAndReplace[$item['column']]['replace'], $item['replace']);
+                        $findAndReplace[$item['column']]['find'][] = $item['find'];
+                        $findAndReplace[$item['column']]['replace'][] = $item['replace'];
                     }
                 }
             }

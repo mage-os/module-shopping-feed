@@ -55,14 +55,15 @@ class ModifierChain
         }
         $result = [];
         foreach ($rows as $row) {
+            $rawValue = is_array($row) ? ($row['value'] ?? '') : null;
             if (!is_array($row) || !is_string($row['column'] ?? null) || trim($row['column']) === ''
                 || !in_array($row['operation'] ?? null, self::OPERATIONS, true)
-                || (!is_string($row['value'] ?? '') && !is_int($row['value'] ?? ''))
+                || (!is_string($rawValue) && !is_int($rawValue))
             ) {
                 throw new LocalizedException(__('Each column modifier requires a column, operation and text value.'));
             }
             $operation = $row['operation'];
-            $value = (string)($row['value'] ?? '');
+            $value = (string)$rawValue;
             if (strlen($value) > 4096 || strlen($row['column']) > 255) {
                 throw new LocalizedException(__('Column modifier text is too long.'));
             }

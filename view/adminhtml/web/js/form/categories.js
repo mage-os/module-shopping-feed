@@ -8,6 +8,10 @@ define(['Magento_Ui/js/form/element/abstract', 'ko', 'mage/translate'], function
         initialize: function () {
             this._super();
             var self = this, saved = this.value() || {};
+            // The taxonomy provider lists {id, label} entries; the datalist suggests the labels the input saves.
+            this.taxonomyOptions = (this.taxonomyOptions || []).map(function (option) {
+                return option !== null && typeof option === 'object' ? option.label : option;
+            });
             this.rows = this.categories.map(function (category) {
                 var entry = saved[category.id] || {}, row = Object.assign({}, category, {
                     store_active: String(category.store_active) === '1',

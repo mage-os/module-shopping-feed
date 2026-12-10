@@ -45,14 +45,14 @@
         "symfony/console": "^5.4 || ^6.0 || ^7.0"
     },
     "require-dev": {
-        "bitexpert/phpstan-magento": "0.44.0",
-        "magento/magento-coding-standard": "41",
+        "bitexpert/phpstan-magento": "0.45.0",
+        "magento/magento-coding-standard": "42",
         "magento/magento2-base": "^2.4.6-p15",
         "magento/module-fedex": ">=100.0 <200.0",
         "magento/module-inventory-api": "^1.2",
         "magento/module-inventory-sales-api": "^1.2",
         "magento/module-offline-shipping": ">=100.0 <200.0",
-        "phpstan/phpstan": "2.3.1",
+        "phpstan/phpstan": "2.4.0",
         "phpunit/phpunit": "^10.5 || ^12.5"
     },
     "suggest": {

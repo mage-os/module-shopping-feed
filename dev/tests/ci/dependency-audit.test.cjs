@@ -80,6 +80,38 @@ for (const [name, edit, profile] of [
     });
 }
 
+const predisAdvisories = ['PKSA-b567-hr8h-6y87', 'PKSA-f9j7-4qg7-xnh7'];
+const withPredis = () => ({
+    ...clean(),
+    advisories: {'predis/predis': predisAdvisories.map(advisoryId => ({advisoryId}))}
+});
+
+for (const profile of [
+    'magento/project-community-edition:2.4.9',
+    'mage-os/project-community-edition:3.5.0',
+    'mage-os/project-community-edition:3.6.0'
+]) {
+    test(`${profile} passes with exactly its known predis advisories and names them`, () => {
+        const result = runWith(withPredis(), profile);
+        assert.equal(result.status, 0, result.stderr);
+        for (const id of predisAdvisories) {
+            assert.match(result.stdout, new RegExp(id));
+        }
+    });
+
+    test(`${profile} fails when a predis advisory is resolved`, () => {
+        const fixture = withPredis();
+        fixture.advisories['predis/predis'].pop();
+        assert.notEqual(runWith(fixture, profile).status, 0);
+    });
+}
+
+test('the predis advisories fail on 2.4.8-p5, which does not list them', () => {
+    const fixture = withJwt();
+    fixture.advisories['predis/predis'] = predisAdvisories.map(advisoryId => ({advisoryId}));
+    assert.notEqual(runWith(fixture, magento248).status, 0);
+});
+
 test('a profile with known advisories still fails on a clean report', () => {
     const result = runWith(clean(), magento248);
     assert.notEqual(result.status, 0);

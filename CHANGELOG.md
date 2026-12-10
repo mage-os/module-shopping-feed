@@ -42,6 +42,7 @@ All notable changes to this project will be documented here.
 - Admin: contain Test Feed progress and results in panels, show Completed in green and the feed file by name, align modifier rows, give every mapping table one width, shorten parameter lists, space the Categories Map buttons, and explain `%s` in File Name.
 - New feeds no longer put the platform name in the public file name: defaults are now `shopping_feed_%s.txt`, `meta_catalog_%s.tsv` and so on, without the `mageos_` prefix. Saved feeds keep their stored File Name. The default folder and log names are unchanged.
 - Resolve Google legacy and runtime-added column names consistently for modifiers. XML modifier processing uses UTF-8, ignores inactive delimiter settings and preserves repeated images and compound shipping values.
+- Suggest Google category names in the **Taxonomy by Magento Category** inputs, instead of a list of `[object Object]` entries. The taxonomy provider lists `{id, label}` entries, which the datalist printed as they were.
 - Render Luma simple and configurable product pages when **Minify Html** is enabled, instead of failing with a PHP parse error. Since 1.2.4 the two storefront script templates held their scripts in nowdocs, which Magento's template minifier collapses into invalid PHP (#29).
 
 ### Documentation

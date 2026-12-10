@@ -167,6 +167,16 @@ test('category edits preserve zero priorities, inactive and unknown mappings, an
     assert.equal(field.rows[1].shown(), false);
 });
 
+test('category taxonomy suggestions are the provider labels, not its entries', () => {
+    const component = load('categories', [base, {observable}, translate]);
+    const field = Object.assign({}, component, {
+        _super: () => {}, disabled: observable(false), categories: [], value: observable({}),
+        taxonomyOptions: [{id: 1, label: 'Animals & Pet Supplies'}, {id: 2, label: 'Office > Paper'}, 'Saved text']
+    });
+    field.initialize();
+    assert.deepEqual(plain(field.taxonomyOptions), ['Animals & Pet Supplies', 'Office > Paper', 'Saved text']);
+});
+
 test('admin form messages and category labels pass through mage/translate', () => {
     const parameter = load('parameter', [base, load('preserve-options'), translate]);
     const field = Object.assign({}, parameter, {

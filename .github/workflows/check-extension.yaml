@@ -122,6 +122,9 @@ jobs:
       magento_repository: https://mirror.mage-os.org/
       matrix: ${{ needs.compute-platform-matrix.outputs.magento_matrix }}
       fail-fast: false
+      # cache-backend-file 1.4.9 raises a silenced warning that Magento 2.4.8's integration test framework
+      # turns into a fatal error. Remove once colinmollenhour/Cm_Cache_Backend_File#43 is fixed in a release.
+      extra_requirements: colinmollenhour/cache-backend-file:1.4.8
     secrets:
       composer_auth: ${{ secrets.COMPOSER_AUTH }}
 
@@ -255,7 +258,9 @@ jobs:
           EXTENSION_ROOT: ${{ github.workspace }}
         run: |
           composer config repositories.local path "$EXTENSION_ROOT"
-          composer require 'mage-os/module-shopping-feed:@dev' --no-interaction
+          # Same cache-backend-file 1.4.8 pin as the Magento Open Source jobs: 1.4.9 breaks the 2.4.7
+          # integration test framework. Remove once colinmollenhour/Cm_Cache_Backend_File#43 is fixed in a release.
+          composer require 'mage-os/module-shopping-feed:@dev' 'colinmollenhour/cache-backend-file:1.4.8' --no-interaction
       - name: Report and check platform advisories
         working-directory: ${{ steps.magento.outputs.path }}
         env:

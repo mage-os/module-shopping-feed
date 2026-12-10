@@ -7,12 +7,12 @@ const {test} = require('node:test');
 
 const check = resolve(__dirname, '../../../.github/scripts/check-audit-report.php');
 
-function runWith(value) {
+function runWith(value, profile = 'test profile') {
     const directory = mkdtempSync(join(tmpdir(), 'shopping-feed-audit-'));
     const path = join(directory, 'audit.json');
     writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value));
     try {
-        return spawnSync('php', [check, path, 'test profile'], {encoding: 'utf8'});
+        return spawnSync('php', [check, path, profile], {encoding: 'utf8'});
     } finally {
         rmSync(directory, {recursive: true});
     }
@@ -45,4 +45,75 @@ for (const [name, edit] of [
 
 test('the audit check rejects a report that is not JSON', () => {
     assert.notEqual(runWith('Found 1 security vulnerability advisory').status, 0);
+});
+
+const magento248 = 'magento/project-community-edition:2.4.8-p5';
+const jwtAdvisories = ['PKSA-nw7t-jkd4-nbqj', 'PKSA-v91r-5yvq-6fb3'];
+const withJwt = () => ({
+    ...clean(),
+    advisories: {'web-token/jwt-framework': jwtAdvisories.map(advisoryId => ({advisoryId}))}
+});
+
+test('2.4.8-p5 passes with exactly its known jwt-framework advisories and names them', () => {
+    const result = runWith(withJwt(), magento248);
+    assert.equal(result.status, 0, result.stderr);
+    for (const id of jwtAdvisories) {
+        assert.match(result.stdout, new RegExp(id));
+    }
+    assert.match(result.stdout, /not platform security approval/);
+});
+
+for (const [name, edit, profile] of [
+    ['another advisory next to the known ones', r => { r.advisories['vendor/package'] = [{advisoryId: 'PKSA-test'}]; }, magento248],
+    ['another jwt-framework advisory', r => { r.advisories['web-token/jwt-framework'].push({advisoryId: 'PKSA-test'}); }, magento248],
+    ['a known ID on another package', r => {
+        r.advisories = {'vendor/package': r.advisories['web-token/jwt-framework']};
+    }, magento248],
+    ['a resolved known advisory, so the exception is reviewed', r => { r.advisories['web-token/jwt-framework'].pop(); }, magento248],
+    ['the same advisories on a profile without the exception', () => {}, 'magento/project-community-edition:2.4.9'],
+    ['the same advisories on a Mage-OS profile', () => {}, 'mage-os/project-community-edition:3.6.0']
+]) {
+    test(`the audit check fails for ${name}`, () => {
+        const fixture = withJwt();
+        edit(fixture);
+        assert.notEqual(runWith(fixture, profile).status, 0);
+    });
+}
+
+const predisAdvisories = ['PKSA-b567-hr8h-6y87', 'PKSA-f9j7-4qg7-xnh7'];
+const withPredis = () => ({
+    ...clean(),
+    advisories: {'predis/predis': predisAdvisories.map(advisoryId => ({advisoryId}))}
+});
+
+for (const profile of [
+    'magento/project-community-edition:2.4.9',
+    'mage-os/project-community-edition:3.5.0',
+    'mage-os/project-community-edition:3.6.0'
+]) {
+    test(`${profile} passes with exactly its known predis advisories and names them`, () => {
+        const result = runWith(withPredis(), profile);
+        assert.equal(result.status, 0, result.stderr);
+        for (const id of predisAdvisories) {
+            assert.match(result.stdout, new RegExp(id));
+        }
+    });
+
+    test(`${profile} fails when a predis advisory is resolved`, () => {
+        const fixture = withPredis();
+        fixture.advisories['predis/predis'].pop();
+        assert.notEqual(runWith(fixture, profile).status, 0);
+    });
+}
+
+test('the predis advisories fail on 2.4.8-p5, which does not list them', () => {
+    const fixture = withJwt();
+    fixture.advisories['predis/predis'] = predisAdvisories.map(advisoryId => ({advisoryId}));
+    assert.notEqual(runWith(fixture, magento248).status, 0);
+});
+
+test('a profile with known advisories still fails on a clean report', () => {
+    const result = runWith(clean(), magento248);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /absent/);
 });

@@ -10,8 +10,8 @@ The module consolidates four Rocket Web modules (generic, Google Shopping, Googl
 
 | Area | Support |
 | --- | --- |
-| Mage-OS | 3.5.0 and 3.6.0 are CI targets. |
-| Magento Open Source | 2.4.8-p5 and 2.4.9 are CI targets. 2.4.7-p10 runs in a dedicated CI profile because its Flysystem dependency carries an upstream advisory; see the [2.4.7-p10 guidance](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/compatibility/magento-2.4.7-p10.md). |
+| Mage-OS | 3.5.0 and 3.6.0 are CI targets. Both require a `predis/predis` 2.x release with two upstream advisories that have no 2.x fix; CI reports them and fails on any other finding. |
+| Magento Open Source | 2.4.8-p5 and 2.4.9 are CI targets. 2.4.7-p10 runs in a dedicated CI profile because its Flysystem dependency carries an upstream advisory. Magento 2.4.7-p10 and 2.4.8-p5 also require a `web-token/jwt-framework` 3.x release with two upstream advisories that have no 3.x fix; CI reports them and fails on any other finding. Magento 2.4.9 requires a `predis/predis` 2.x release with two upstream advisories that have no 2.x fix, reported the same way. See the [2.4.7-p10 guidance](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/compatibility/magento-2.4.7-p10.md). |
 | Declared floor | `magento/framework` 103.0.6-p15 (Magento Open Source 2.4.6-p15) and PHP 8.1. Dependency resolution, a locked dependency audit and PHP 8.1 syntax are checked in CI. No 2.4.6 store is installed or tested. The PHP 8.1 tool graph retains the same visible Flysystem advisory as the dedicated 2.4.7-p10 compatibility profile. |
 | PHP | 8.1 through 8.5, limited to what the chosen platform release supports. |
 | Luma | Microdata, configurable and custom-option deep links, and Google Ads `view_item` events. Selection scripts use Magento's secure renderer for CSP support; verify the store's actual policy and theme overrides. |

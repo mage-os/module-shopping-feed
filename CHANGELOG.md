@@ -7,6 +7,7 @@ All notable changes to this project will be documented here.
 ### Fixed
 
 - Read default feed configuration when a custom feed type omits the optional product columns.
+- Read `allow_output_limit="false"` and `filter="false"` in `mageos_shopping_feed.xml` as false. Both attributes were kept as text, so `"false"` counted as true and a custom directive using it was offered in the output limit list and had its mapper filter turned on (#39).
 - Suggest Google category names in the **Taxonomy by Magento Category** inputs, instead of a list of `[object Object]` entries. The taxonomy provider lists `{id, label}` entries, which the datalist printed as they were.
 - Render Luma simple and configurable product pages when **Minify Html** is enabled, instead of failing with a PHP parse error. Since 1.2.4 the two storefront script templates held their scripts in nowdocs, which Magento's template minifier collapses into invalid PHP (#29).
 

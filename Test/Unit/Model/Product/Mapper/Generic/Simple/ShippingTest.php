@@ -157,6 +157,36 @@ class ShippingTest extends ModelFramework
         $this->assertEquals('cache value', $this->model->map());
     }
 
+    public function testEachGenerationReadsItsOwnPersistentRate(): void
+    {
+        // Two previews in one process: the second must not reuse the first feed's in-memory value.
+        $model = $this->objectManagerHelper->getObject(
+            'MageOS\ShoppingFeed\Model\Product\Mapper\Generic\Simple\Shipping',
+            [
+                'cache' => new \MageOS\ShoppingFeed\Model\Generator\Cache(),
+                'shippingProvider' => $this->shippingProviderMock,
+                'scopeConfig' => $this->scopeConfigMock
+            ]
+        );
+        $model->addAdapter($this->adapterMock);
+        $provider = $this->shippingProviderMock;
+        self::assertInstanceOf(\PHPUnit\Framework\MockObject\MockObject::class, $provider);
+        $provider->method('getCache')->willReturnOnConsecutiveCalls('US:::5 USD', 'US:::12 USD');
+        $feed = $this->feedMock;
+        self::assertInstanceOf(\PHPUnit\Framework\MockObject\MockObject::class, $feed);
+        $run = 'run-a';
+        $feed->method('getData')->willReturnCallback(
+            static function ($key = '') use (&$run) {
+                return $key === 'generation_run_id' ? $run : null;
+            }
+        );
+
+        self::assertSame('US:::5 USD', $model->map());
+        self::assertSame('US:::5 USD', $model->map());
+        $run = 'run-b';
+        self::assertSame('US:::12 USD', $model->map());
+    }
+
     public function testMapCache()
     {
         $this->expectReturn($this->cacheMock, 'getCache', 'cache value');

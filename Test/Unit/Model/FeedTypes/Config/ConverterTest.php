@@ -47,6 +47,7 @@ class ConverterTest extends TestCase
         ];
     }
 
+    /** @dataProvider booleanAttributes */
     #[DataProvider('booleanAttributes')]
     public function testBooleanAttributesAreBooleans(string $attribute, bool $expected): void
     {

@@ -106,6 +106,8 @@ class Availability extends MapperStock
                     }
                 }
             } else {
+                // load() keeps the previous product's data when this product has no stock status row, so clear it.
+                $this->status->unsetData();
                 $status = $this->status->load($product->getId());
                 $isInStock = (bool)$status->getStockStatus();
                 if ($isInStock && $status->getQty() > 0) {

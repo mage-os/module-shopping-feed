@@ -85,6 +85,18 @@ class ModifierChainTest extends TestCase
         self::assertSame(['prefix ONE TEST', 'prefix TWO TEST'], $modifier->apply(['one', 'two'], $chain, 'USD'));
     }
 
+    public function testInvalidUtf8StillReachesTheXmlRowDiagnostic(): void
+    {
+        $modifier = Modifiers::chain();
+        $chain = $modifier->compile([['column' => 'description', 'operation' => 'uppercase']])['description'];
+        $value = $modifier->apply("bad\xC3\x28text", $chain, 'USD');
+        // Unchanged, so the writer rejects the row as it does without modifiers instead of publishing "BAD?(TEXT".
+        self::assertSame("bad\xC3\x28text", $value);
+        $this->expectException(\MageOS\ShoppingFeed\Model\Output\InvalidValueException::class);
+        (new \MageOS\ShoppingFeed\Model\Output\Xml('<products>', 'product', '</products>'))
+            ->row(['description' => $value]);
+    }
+
     public function testAcceptsIntegerAndMissingValues(): void
     {
         $compiled = Modifiers::chain()->compile([

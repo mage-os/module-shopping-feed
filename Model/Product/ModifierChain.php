@@ -140,7 +140,14 @@ class ModifierChain
         if (is_array($value)) {
             return array_map(fn ($item) => $this->apply($item, $chain, $currency, $encoding), $value);
         }
-        $value = mb_convert_encoding((string)$value, 'UTF-8', $encoding);
+        $value = (string)$value;
+        // Text that is not valid in its own encoding stays as it is: converting it would replace the bad
+        // bytes, and the XML writer would publish the altered text instead of skipping the row with its
+        // invalid-text diagnostic, as it does for the same value without modifiers.
+        if (!mb_check_encoding($value, $encoding)) {
+            return $value;
+        }
+        $value = mb_convert_encoding($value, 'UTF-8', $encoding);
         if ($value === false) {
             throw new LocalizedException(__('Column modifier encoding conversion failed.'));
         }

@@ -2,9 +2,9 @@
 
 Install the module on staging first. Feed generation writes files and records queue, schedule, upload, and status data. A saved upload can also transfer completed files to an external system.
 
-> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-10-22.
+> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-12-15.
 
-Magento Open Source 2.4.7-p10 has a separate compatibility profile and upstream Flysystem advisory. Review [Status and compatibility](Status-and-Compatibility) before installing on that version; the tested optional backport is not applied automatically.
+Review the [known upstream findings for your platform](Development-and-CI#dependency-audits) and audit the store’s own lock file. The optional [Magento 2.4.7-p10 Flysystem backport](Status-and-Compatibility#platform-requirements) requires a separate installation step.
 
 Upgrade checklists are cumulative. If skipping releases, review every section between the installed and target versions. Historical Composer constraints such as `^1.2.1` also allow later 1.x versions; check the resolved lock file and follow the requirements of the version actually installed. New installations should use the current 1.2.5 instructions below.
 

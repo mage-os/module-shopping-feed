@@ -226,6 +226,48 @@ class GeneratorTest extends ModelFramework
         ];
     }
 
+    /** @dataProvider batchResumeCases */
+    #[\PHPUnit\Framework\Attributes\DataProvider('batchResumeCases')]
+    public function testBatchResumeRestartsWhenThePartialFileNoLongerMatches(
+        bool $sameSettings,
+        bool $partialFileExists,
+        int $expectedOffset
+    ): void {
+        $settings = ['output_params_format' => 'xml', 'xml_root' => 'products'];
+        $this->feedMock->method('getConfig')->willReturnCallback(
+            static function ($key = null, $default = null) use (&$settings) {
+                return $key === null ? $settings : ($settings[$key] ?? $default);
+            }
+        );
+        $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(['enabled' => true, 'offset' => 100]);
+        $this->objectData['batch'] = $batch;
+        $this->fileDriverMock->method('isExists')->with('/tmp/feed.xml.tmp')->willReturn($partialFileExists);
+        // The published file is only replaced after a complete run.
+        $this->fileDriverMock->expects($this->never())->method('rename');
+        $this->createModel();
+        $this->model->setData('feed_file', '/tmp/feed.xml');
+        $batch->setData(
+            'output_signature',
+            (new \ReflectionMethod($this->model, 'getOutputSignature'))->invoke($this->model)
+        );
+        if (!$sameSettings) {
+            $settings['xml_root'] = 'catalog';
+        }
+
+        (new \ReflectionMethod($this->model, 'prepareBatchResume'))->invoke($this->model);
+
+        self::assertSame($expectedOffset, $batch->getOffset());
+    }
+
+    public static function batchResumeCases(): array
+    {
+        return [
+            'unchanged settings' => [true, true, 100],
+            'XML root changed' => [false, true, 0],
+            'partial file missing' => [true, false, 0],
+        ];
+    }
+
     public function testConfiguredEnclosureEscapeAndDefaultValueAreUsed(): void
     {
         $settings = [
@@ -891,9 +933,12 @@ class GeneratorTest extends ModelFramework
         $driver = $this->fileDriverMock;
         $feed->method('getId')->willReturn(1);
         $feed->method('getUploadCollection')->willReturn([]);
-        $this->objectData['batch'] = new \MageOS\ShoppingFeed\Model\Generator\Batch([
+        $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch([
             'enabled' => $enabled, 'offset' => $offset,
         ]);
+        $this->objectData['batch'] = $batch;
+        // Later batches resume a checkpoint written with the same settings and partial file.
+        $driver->method('isExists')->willReturn(true);
         $writes = [];
         $driver->method('fileWrite')->willReturnCallback(
             function ($handle, $value) use (&$writes) {
@@ -905,6 +950,10 @@ class GeneratorTest extends ModelFramework
         $this->createModel();
         self::assertNotNull($this->model);
         $this->model->setData('total_items', $total);
+        $batch->setData(
+            'output_signature',
+            (new \ReflectionMethod($this->model, 'getOutputSignature'))->invoke($this->model)
+        );
         (new \ReflectionProperty($this->model, 'currentIteration'))->setValue($this->model, $offset);
         $this->model->run();
         self::assertSame($expected, implode('', $writes));

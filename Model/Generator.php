@@ -374,6 +374,7 @@ class Generator extends DataObject
         }
 
         $logger->notice(sprintf('START %s FEED #%s', strtoupper($this->feed->getType()), $this->feed->getId()));
+        $this->prepareBatchResume();
 
         // Run any custom pre-generation processes
         //$this->runPreHook();
@@ -1219,6 +1220,7 @@ class Generator extends DataObject
         // Flush output before making the next offset available to another worker.
         $this->closeTemporaryHandle();
         $this->batch->setOffset($this->currentIteration);
+        $this->batch->setData('output_signature', $this->getOutputSignature());
 
         if ($this->queue !== null && $this->queue->getId()) {
             $this->queue->setBatch($this->batch);
@@ -1228,6 +1230,51 @@ class Generator extends DataObject
             return true;
         }
         return false;
+    }
+
+    /**
+     * Restart a resumed batch from the first product when its partial file no longer matches the feed.
+     *
+     * Appending to a partial file written with other settings, such as a different XML root, would
+     * publish a malformed document. The last published file stays in place until a full run completes.
+     *
+     * @return void
+     */
+    protected function prepareBatchResume(): void
+    {
+        if ($this->isTestMode() || !$this->batch->isEnabled() || $this->batch->isNew()) {
+            return;
+        }
+        $reason = null;
+        if ($this->batch->getData('output_signature') !== $this->getOutputSignature()) {
+            $reason = 'the feed settings or file name changed';
+        } elseif (!$this->fileDriver->isExists($this->getFeedFile() . '.tmp')) {
+            $reason = 'its partial file is missing';
+        }
+        if ($reason === null) {
+            return;
+        }
+        $this->getLogger()->warning(sprintf(
+            'Restarting batch generation from the first product because %s since the previous batch.',
+            $reason
+        ));
+        $this->batch->setData('offset', 0);
+        $this->currentIteration = 0;
+        $this->countProductsExported = 0;
+        $this->countProductsSkipped = 0;
+    }
+
+    /**
+     * Fingerprint of everything that shapes the partial file: its path, the feed type and its settings.
+     *
+     * @return string
+     */
+    private function getOutputSignature(): string
+    {
+        return hash('sha256', (string)json_encode(
+            [$this->getFeedFile(), $this->feed->getData('type'), $this->feed->getConfig()],
+            JSON_PARTIAL_OUTPUT_ON_ERROR
+        ));
     }
 
     /**

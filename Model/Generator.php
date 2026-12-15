@@ -608,13 +608,14 @@ class Generator extends DataObject
                     || $productAdapter->getParentAdapter()
                         instanceof \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Configurable);
             try {
-                if (is_array($row) && isset($row[Product\Filter::REJECTED_ROW])) {
-                    throw new Output\InvalidValueException(__((string)$row[Product\Filter::REJECTED_ROW]));
+                if ($row instanceof Output\RejectedRow) {
+                    throw new Output\InvalidValueException(__($row->reason));
                 }
                 $this->writeFeed($row, true, $requiresItemGroupId);
             } catch (Output\InvalidValueException $exception) {
                 $this->updateCountSkip();
-                $identifier = $row['id'] ?? $row['sku_id'] ?? '';
+                $values = $row instanceof Output\RejectedRow ? $row->row : $row;
+                $identifier = $values['id'] ?? $values['sku_id'] ?? '';
                 $this->getLogger()->warning(sprintf(
                     'Skipped row %s for product SKU %s: %s Review Columns Map and product data.',
                     is_scalar($identifier) ? (string)$identifier : '(no id)',
@@ -1295,9 +1296,11 @@ class Generator extends DataObject
             $config = $config->getData();
         }
         $parts = [$this->getFeedFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config];
-        // RSS presets write the feed name and store URL into the channel header.
+        // RSS presets build the document from the preset itself and write the feed name and store URL.
         $parts[] = (string)$this->feed->getData('name');
-        if ($this->isXmlOutput() && $this->feed->getXmlPreset() !== []) {
+        $preset = $this->isXmlOutput() ? $this->feed->getXmlPreset() : [];
+        if ($preset !== []) {
+            $parts[] = $preset;
             $parts[] = (string)$this->feed->getStore()->getBaseUrl();
         }
         return hash('sha256', (string)json_encode($parts, JSON_PARTIAL_OUTPUT_ON_ERROR));

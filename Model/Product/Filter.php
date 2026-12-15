@@ -20,8 +20,8 @@ namespace MageOS\ShoppingFeed\Model\Product;
 
 class Filter
 {
-    /** Row key holding the reason a modifier rejected one of the row's values. */
-    public const REJECTED_ROW = '__mageos_rejected_row';
+    /** @var array<int|string, string> Rows the last modifyRows() call rejected, with the reason */
+    private array $rejections = [];
 
     /** @var array<string, list<array{column: string, operation: string, value: string}>>|null */
     private ?array $modifierChains = null;
@@ -188,17 +188,18 @@ class Filter
      * @param array $rows
      * @phpstan-param array<array<string, mixed>> $rows
      * @param string $currency Effective store currency supplied by the adapter
-     * @return array<array<string, mixed>>
+     * @return array<array<string, mixed>> a rejected row is returned unmodified; see takeRejections()
      */
     public function modifyRows(array $rows, string $currency = ''): array
     {
+        $this->rejections = [];
         $chains = $this->getModifierChains();
         if (!$chains) {
             return $rows;
         }
         $modifier = $this->modifierChain;
         $encoding = $this->outputEncoding();
-        foreach ($rows as &$row) {
+        foreach ($rows as $index => $row) {
             try {
                 foreach ($chains as $column => $chain) {
                     if (array_key_exists($column, $row)) {
@@ -211,13 +212,25 @@ class Filter
                         $row[$column] = $this->finishModifiedValue($row[$column], (string)$column, $encoding);
                     }
                 }
+                $rows[$index] = $row;
             } catch (\MageOS\ShoppingFeed\Model\Output\InvalidValueException $exception) {
-                // Mark only this row: a composite product's other variants stay exportable.
-                $row[self::REJECTED_ROW] = $exception->getMessage();
+                // Reject only this row: a composite product's other variants stay exportable.
+                $this->rejections[$index] = $exception->getMessage();
             }
         }
-        unset($row);
         return $rows;
+    }
+
+    /**
+     * Reasons for the rows the last modifyRows() call rejected, keyed like its rows; clears them.
+     *
+     * @return array<int|string, string>
+     */
+    public function takeRejections(): array
+    {
+        $rejections = $this->rejections;
+        $this->rejections = [];
+        return $rejections;
     }
 
     /**

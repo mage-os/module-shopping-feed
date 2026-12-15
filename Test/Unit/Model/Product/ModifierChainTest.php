@@ -95,6 +95,15 @@ class ModifierChainTest extends TestCase
         $modifier->apply("<b>bad\xC3\x28text</b>", $chain, 'USD');
     }
 
+    public function testOtherOutputEncodingsKeepTheirConversion(): void
+    {
+        $modifier = Modifiers::chain();
+        $chain = $modifier->compile([['column' => 'title', 'operation' => 'uppercase']])['title'];
+        // Byte-level cleanup before the chain can split a UTF-16 character in valid text; that is not a rejection.
+        $value = substr((string)mb_convert_encoding('jacket', 'UTF-16', 'UTF-8'), 0, -1);
+        self::assertIsString($modifier->apply($value, $chain, 'USD', 'UTF-16'));
+    }
+
     public function testAcceptsIntegerAndMissingValues(): void
     {
         $compiled = Modifiers::chain()->compile([

@@ -141,9 +141,11 @@ class ModifierChain
             return array_map(fn ($item) => $this->apply($item, $chain, $currency, $encoding), $value);
         }
         $value = (string)$value;
-        // Converting invalid text would replace the bad bytes, so a modifier would publish altered text.
-        // Reject it instead: the generator skips the product and logs the column, for every output format.
-        if (!mb_check_encoding($value, $encoding)) {
+        // Converting invalid UTF-8 would replace the bad bytes, so a modifier would publish altered text.
+        // Reject it instead, as the XML writer does: the generator skips and logs that row. Other output
+        // encodings keep their conversion, because byte-level cleanup before this point can split their
+        // characters in valid text.
+        if (strcasecmp($encoding, 'UTF-8') === 0 && !mb_check_encoding($value, 'UTF-8')) {
             throw new \MageOS\ShoppingFeed\Model\Output\InvalidValueException(__(
                 'Invalid %1 text in column %2.',
                 $encoding,

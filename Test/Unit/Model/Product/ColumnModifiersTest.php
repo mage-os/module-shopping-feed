@@ -137,9 +137,29 @@ class ColumnModifiersTest extends TestCase
             ['id' => 'good-variant', 'title' => 'jacket m'],
         ]);
         self::assertSame(['id' => 'parent', 'title' => 'JACKET'], $rows[0]);
-        self::assertSame('Invalid UTF-8 text in column title.', $rows[1][Filter::REJECTED_ROW]);
-        self::assertSame("bad\xC3\x28text", $rows[1]['title']);
+        self::assertSame(['id' => 'bad-variant', 'title' => "bad\xC3\x28text"], $rows[1]);
+        self::assertSame([1 => 'Invalid UTF-8 text in column title.'], $filter->takeRejections());
+        self::assertSame([], $filter->takeRejections());
         self::assertSame(['id' => 'good-variant', 'title' => 'JACKET M'], $rows[2]);
+    }
+
+    public function testAdapterWrapsOnlyTheRejectedRow(): void
+    {
+        $feed = $this->feed([ModifierChain::CONFIG_KEY => [['column' => 'title', 'operation' => 'uppercase']]]);
+        $filter = Modifiers::filter()->setFeed($feed);
+        $adapter = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class)
+            ->disableOriginalConstructor()->onlyMethods(['getAdditionalProcessors', 'filterAndFormatRows'])->getMock();
+        $adapter->method('getAdditionalProcessors')->willReturn([]);
+        $adapter->method('filterAndFormatRows')->willReturnArgument(0);
+        foreach (['feed' => $feed, 'filter' => $filter, 'cache' => new Cache()] as $name => $value) {
+            (new \ReflectionProperty($adapter, $name))->setValue($adapter, $value);
+        }
+        $result = (new \ReflectionMethod($adapter, 'afterMap'))->invoke($adapter, [
+            ['title' => 'jacket'], ['title' => "bad\xC3\x28text"],
+        ]);
+        self::assertSame(['title' => 'JACKET'], $result[0]);
+        self::assertInstanceOf(\MageOS\ShoppingFeed\Model\Output\RejectedRow::class, $result[1]);
+        self::assertSame('Invalid UTF-8 text in column title.', $result[1]->reason);
     }
 
     public function testMappingFailureStillClearsTheRowCache(): void

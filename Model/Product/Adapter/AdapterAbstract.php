@@ -1202,12 +1202,15 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             // Format rows (add currency to prices, ...)
             $rows = $this->filterAndFormatRows($rows);
             $rows = $this->getFilter()->modifyRows($rows, (string)$this->getData('store_currency_code'));
+            $rejections = $this->getFilter()->takeRejections();
 
             foreach ($rows as $k => $row) {
-                // A rejected row stays so the generator can report it.
-                if (!isset($row[\MageOS\ShoppingFeed\Model\Product\Filter::REJECTED_ROW])
-                    && !$this->checkEmptyColumns($row)
-                ) {
+                if (isset($rejections[$k])) {
+                    // Kept apart from column data, so the generator can report it and no column can mimic it.
+                    $rows[$k] = new \MageOS\ShoppingFeed\Model\Output\RejectedRow($row, $rejections[$k]);
+                    continue;
+                }
+                if (!$this->checkEmptyColumns($row)) {
                     unset($rows[$k]);
                 }
             }

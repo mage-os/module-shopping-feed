@@ -310,13 +310,15 @@ class GeneratorTest extends ModelFramework
             ->disableOriginalConstructor()->onlyMethods(['isSkipped', 'map', 'getProduct'])->getMock();
         $adapter->method('isSkipped')->willReturn(false);
         $adapter->method('getProduct')->willReturn($product);
+        // A merchant column may carry any name, including the one an earlier draft used as a marker.
+        $merchantColumns = ['id' => 'other', '__mageos_rejected_row' => 'merchant value'];
         $adapter->method('map')->willReturn([
             ['id' => 'good', 'title' => 'JACKET'],
-            [
-                'id' => 'bad',
-                'title' => 'x',
-                \MageOS\ShoppingFeed\Model\Product\Filter::REJECTED_ROW => 'Invalid UTF-8 text in column title.',
-            ],
+            new \MageOS\ShoppingFeed\Model\Output\RejectedRow(
+                ['id' => 'bad', 'title' => 'x'],
+                'Invalid UTF-8 text in column title.'
+            ),
+            $merchantColumns,
         ]);
         $logger = $this->createMock(\MageOS\ShoppingFeed\Model\Logger::class);
         $logger->expects(self::once())->method('warning')
@@ -329,11 +331,43 @@ class GeneratorTest extends ModelFramework
             ->disableOriginalConstructor()->onlyMethods([])->getMock();
         $feed->setData('type', 'google_shopping');
         (new \ReflectionProperty($generator, 'feed'))->setValue($generator, $feed);
-        $generator->expects(self::once())->method('writeFeed')->with(['id' => 'good', 'title' => 'JACKET']);
+        $written = [];
+        $generator->expects(self::exactly(2))->method('writeFeed')->willReturnCallback(
+            function (array $row) use (&$written, $generator) {
+                $written[] = $row;
+                return $generator;
+            }
+        );
 
         (new \ReflectionMethod($generator, 'addProductToFeed'))->invoke($generator, $adapter);
 
+        self::assertSame([['id' => 'good', 'title' => 'JACKET'], $merchantColumns], $written);
         self::assertSame(1, (new \ReflectionProperty($generator, 'countProductsSkipped'))->getValue($generator));
+    }
+
+    public function testRssPresetContentIsPartOfTheBatchSignature(): void
+    {
+        $preset = ['header' => '<rss><channel>', 'item' => 'item', 'footer' => '</channel></rss>'];
+        $store = $this->createMock(\Magento\Store\Model\Store::class);
+        $store->method('getBaseUrl')->willReturn('https://store.test/');
+        $feed = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Feed::class)
+            ->disableOriginalConstructor()->onlyMethods(['getXmlPreset', 'getStore'])->getMock();
+        $feed->setData('config', new \Magento\Framework\DataObject(['output_params_format' => 'xml']));
+        $feed->method('getStore')->willReturn($store);
+        $feed->method('getXmlPreset')->willReturnCallback(static function () use (&$preset) {
+            return $preset;
+        });
+        $generator = (new \ReflectionClass(\MageOS\ShoppingFeed\Model\Generator::class))
+            ->newInstanceWithoutConstructor();
+        (new \ReflectionProperty($generator, 'feed'))->setValue($generator, $feed);
+        $generator->setData('feed_file', '/tmp/feed.xml');
+        $signature = new \ReflectionMethod($generator, 'getOutputSignature');
+
+        $before = $signature->invoke($generator);
+        // A module update can change the canonical preset without touching saved settings.
+        $preset['footer'] = '</channel></rss><!-- v2 -->';
+
+        self::assertNotSame($before, $signature->invoke($generator));
     }
 
     public function testValueRejectedWhileMappingSkipsOnlyThatProduct(): void

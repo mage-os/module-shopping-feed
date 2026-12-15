@@ -9,9 +9,15 @@ const script = resolve(__dirname, '../../../.github/scripts/check-development-au
 const legacyLock = () => ({packages: [], 'packages-dev': [
     {name: 'magento/magento2-base', version: '2.4.7-p10'},
     {name: 'magento/framework', version: '103.0.7-p10'},
-    {name: 'league/flysystem', version: '2.5.0'}
+    {name: 'league/flysystem', version: '2.5.0'},
+    {name: 'laminas/laminas-db', version: '2.21.0'},
+    {name: 'laminas/laminas-filter', version: '2.41.0'}
 ]});
-const advisory = () => ({advisories: {'league/flysystem': [{advisoryId: 'PKSA-w9tt-7782-78jx'}]}});
+const advisory = () => ({advisories: {
+    'league/flysystem': [{advisoryId: 'PKSA-w9tt-7782-78jx'}],
+    'laminas/laminas-db': [{advisoryId: 'PKSA-zmjp-cr5p-m9p4'}],
+    'laminas/laminas-filter': [{advisoryId: 'PKSA-xn7j-m1zk-v6f1'}]
+}});
 
 function run(report, lock = legacyLock(), profile = '8.1') {
     const directory = mkdtempSync(join(tmpdir(), 'shopping-feed-development-audit-'));
@@ -26,14 +32,16 @@ function run(report, lock = legacyLock(), profile = '8.1') {
     }
 }
 
-test('the exact PHP 8.1 legacy tool graph retains its known advisory', () => {
+test('the exact PHP 8.1 legacy tool graph retains its known advisories', () => {
     const result = run(advisory());
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /Known upstream advisory remains visible/);
-    assert.match(result.stdout, /Compatibility testing is not platform security approval/);
+    for (const [name, [finding]] of Object.entries(advisory().advisories)) {
+        assert.ok(result.stdout.includes(name));
+        assert.ok(result.stdout.includes(finding.advisoryId));
+    }
 });
 
-for (const packageName of ['magento/magento2-base', 'magento/framework', 'league/flysystem']) {
+for (const {name: packageName} of legacyLock()['packages-dev']) {
     for (const change of ['version', 'missing', 'duplicate']) {
         test(`the exception rejects ${change} ${packageName}`, () => {
             const lock = legacyLock();
@@ -58,7 +66,10 @@ for (const [name, edit] of [
     ['filter matches', r => {r.filter = ['bad'];}],
     ['unreachable repositories', r => {r['unreachable-repositories'] = ['offline'];}],
     ['a malformed advisory group', r => {r.advisories.other = 'invalid';}],
-    ['an absent advisory', r => {r.advisories = {};}]
+    ['an absent advisory', r => {delete r.advisories['laminas/laminas-filter'];}],
+    ['a platform-only advisory', r => {
+        r.advisories['web-token/jwt-framework'] = [{advisoryId: 'PKSA-nw7t-jkd4-nbqj'}];
+    }]
 ]) {
     test(`the legacy profile fails closed for ${name}`, () => {
         const report = advisory(); edit(report);

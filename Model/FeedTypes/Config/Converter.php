@@ -135,7 +135,7 @@ class Converter implements \Magento\Framework\Config\ConverterInterface
                         // phpcs:ignore Magento2.Performance.ForeachArrayMerge -- legacy feed logic; refactor deferred to keep output identical
                         $data['default_feed_config'] = array_merge(
                             $this->getDefaultConfig($childNode),
-                            $data['default_feed_config']
+                            $data['default_feed_config'] ?? []
                         );
                         break;
                 }

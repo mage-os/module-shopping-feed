@@ -165,23 +165,15 @@ REGEX;
     {
         $cacheKey = ['feed', $this->feed->getId(), 'find_and_replace'];
         if ($this->cache->getCache($cacheKey, true)) {
-            $def = ['find' => [], 'replace' => []];
-            $findAndReplace = ['-all-' => $def];
+            $findAndReplace = ['-all-' => ['find' => [], 'replace' => []]];
 
             $filterData = $this->feed->getConfig('filters_find_and_replace');
 
-            if (is_array($filterData) && count($filterData) > 0) {
+            if (is_array($filterData)) {
                 foreach ($filterData as $item) {
-                    if (empty($item['column'])) {
-                        array_push($findAndReplace['-all-']['find'], $item['find']);
-                        array_push($findAndReplace['-all-']['replace'], $item['replace']);
-                    } else {
-                        if (!array_key_exists($item['column'], $findAndReplace)) {
-                            $findAndReplace[$item['column']] = $def;
-                        }
-                        array_push($findAndReplace[$item['column']]['find'], $item['find']);
-                        array_push($findAndReplace[$item['column']]['replace'], $item['replace']);
-                    }
+                    $key = empty($item['column']) ? '-all-' : $item['column'];
+                    $findAndReplace[$key]['find'][] = $item['find'];
+                    $findAndReplace[$key]['replace'][] = $item['replace'];
                 }
             }
             $this->cache->setCache($cacheKey, $findAndReplace);

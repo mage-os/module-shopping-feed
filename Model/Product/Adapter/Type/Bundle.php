@@ -129,7 +129,7 @@ class Bundle extends Composite implements AdapterInterface
                 $start = $dates['start'];
                 $end = $dates['end'];
 
-                if ($start <= $cDate && $end >= $cDate && ($specialPrice < $price || $price == 0)) {
+                if ($start <= $cDate && $end >= $cDate) {
                     $has = true;
                 }
             }

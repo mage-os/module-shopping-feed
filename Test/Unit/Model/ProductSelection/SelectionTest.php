@@ -99,7 +99,17 @@ class SelectionTest extends CompatibilityTestCase
             ['scope' => 'parent', 'attribute' => 'sku', 'operator' => 'glob', 'value' => '*'],
             ['attribute' => 'price', 'operator' => '>', 'value' => '10']
         ]);
-        $this->parents->expects(self::once())->method('reset')->with(['image', 'sku']);
+        $this->parents->expects(self::once())->method('reset')->with(['image', 'sku'], false);
+        $this->selection->beginRun($this->feed->getData('config', Selection::CONFIG_KEY));
+    }
+
+    public function testParentCategoryRuleAsksForCategoryIdsInsteadOfAnAttribute(): void
+    {
+        $this->rules([
+            ['scope' => 'parent', 'attribute' => 'category_ids', 'operator' => '()', 'value' => '3'],
+            ['scope' => 'parent', 'attribute' => 'status', 'operator' => '==', 'value' => '1'],
+        ]);
+        $this->parents->expects(self::once())->method('reset')->with(['status'], true);
         $this->selection->beginRun($this->feed->getData('config', Selection::CONFIG_KEY));
     }
 

@@ -17,6 +17,8 @@ class Parents
     private const CACHE = 256;
     /** @var list<string> */
     private array $attributes = ['*'];
+    /** Whether a parent rule reads category_ids, which product collections load separately. */
+    private bool $categories = false;
     /** @var array<int, list<int>> Relations for a bounded range of 500 child IDs. */
     private array $relations = [];
     /** @var int|null */
@@ -30,11 +32,13 @@ class Parents
      * Start a generation with only the attributes its parent predicates need.
      *
      * @param list<string> $attributes
+     * @param bool $categories whether a parent predicate reads category IDs
      * @return void
      */
-    public function reset(array $attributes): void
+    public function reset(array $attributes, bool $categories = false): void
     {
         $this->attributes = $attributes;
+        $this->categories = $categories;
         $this->relations = [];
         $this->products = [];
         $this->window = null;
@@ -145,6 +149,11 @@ class Parents
             ->addAttributeToSelect($this->attributes)->addIdFilter($ids);
         foreach ($ids as $id) {
             $this->products[$id] = null;
+        }
+        $collection->load();
+        if ($this->categories) {
+            // One query for the batch; otherwise getCategoryIds() reads each parent's categories separately.
+            $collection->addCategoryIds();
         }
         foreach ($collection as $parent) {
             $this->products[(int)$parent->getId()] = $parent;

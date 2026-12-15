@@ -101,6 +101,65 @@ class ParentsTest extends CompatibilityTestCase
         self::assertSame([128, 128, 45], $loads);
     }
 
+    /** @dataProvider categoryRules */
+    #[\PHPUnit\Framework\Attributes\DataProvider('categoryRules')]
+    public function testCategoryIdsLoadOncePerBatchOnlyForCategoryRules(bool $categories): void
+    {
+        $connection = $this->createMock(AdapterInterface::class);
+        $select = $this->createMock(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+        $connection->method('select')->willReturn($select);
+        $rows = [];
+        for ($child = 1; $child <= 200; $child++) {
+            $rows[] = ['child_id' => $child, 'parent_id' => 1000 + $child];
+        }
+        $connection->method('fetchAll')->willReturn($rows);
+        $relation = $this->createMock(Relation::class);
+        $relation->method('getConnection')->willReturn($connection);
+        $relation->method('getMainTable')->willReturn('catalog_product_relation');
+        $categoryLoads = 0;
+        $factory = $this->createMock(CollectionFactory::class);
+        $factory->method('create')->willReturnCallback(function () use (&$categoryLoads) {
+            $ids = [];
+            $collection = $this->createMock(Collection::class);
+            foreach (['setStoreId', 'addStoreFilter', 'addAttributeToSelect'] as $method) {
+                $collection->method($method)->willReturnSelf();
+            }
+            $collection->method('addIdFilter')->willReturnCallback(
+                function (array $filter) use (&$ids, $collection) {
+                    $ids = $filter;
+                    return $collection;
+                }
+            );
+            $collection->method('addCategoryIds')->willReturnCallback(
+                function () use (&$categoryLoads, $collection) {
+                    $categoryLoads++;
+                    return $collection;
+                }
+            );
+            $collection->method('getIterator')->willReturnCallback(function () use (&$ids) {
+                return new \ArrayIterator(array_map(fn (int $id): Product => $this->product($id), $ids));
+            });
+            return $collection;
+        });
+        $parents = new Parents($relation, $factory);
+        $parents->reset(['status'], $categories);
+        $child = $this->getMockBuilder(Product::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+        for ($id = 1; $id <= 200; $id++) {
+            $child->setData('entity_id', $id);
+            self::assertCount(1, [...$parents->get($child, 1)]);
+        }
+
+        // 200 distinct parents load in two batches of up to 128.
+        self::assertSame($categories ? 2 : 0, $categoryLoads);
+    }
+
+    public static function categoryRules(): array
+    {
+        return ['parent category rule' => [true], 'no parent category rule' => [false]];
+    }
+
     private function product(int $id): Product
     {
         $product = $this->getMockBuilder(Product::class)->disableOriginalConstructor()->onlyMethods([])->getMock();

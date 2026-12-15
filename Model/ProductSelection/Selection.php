@@ -44,12 +44,18 @@ class Selection
         $this->matcher->reset();
         $expression = $this->validate($value);
         $attributes = [];
+        $categories = false;
         foreach ($expression['conditions'] ?? [] as $row) {
-            if (($row['scope'] ?? 'product') === 'parent' && $row['attribute'] !== 'category_ids') {
+            if (($row['scope'] ?? 'product') !== 'parent') {
+                continue;
+            }
+            if ($row['attribute'] === 'category_ids') {
+                $categories = true;
+            } else {
                 $attributes[] = $row['attribute'] === 'has_image' ? 'image' : $row['attribute'];
             }
         }
-        $this->parents->reset(array_values(array_unique($attributes)));
+        $this->parents->reset(array_values(array_unique($attributes)), $categories);
     }
 
     /**

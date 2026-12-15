@@ -85,6 +85,15 @@ class CacheTest extends ModelFramework
         $this->assertEquals($expected, $this->model->getCache($path));
     }
 
+    public function testResetForgetsEveryValue(): void
+    {
+        $this->model->setCache(['shipping', 'adapter', 'Simple'], 'calculator');
+        $this->model->setCache('shipping/origin/country_id', 'US');
+        $this->model->reset();
+        self::assertFalse($this->model->getCache(['shipping', 'adapter', 'Simple'], false));
+        self::assertFalse($this->model->getCache('shipping/origin/country_id', false));
+    }
+
     public function testDefaultCacheValue()
     {
         $expected = 'Default value';

@@ -316,6 +316,9 @@ class Generator extends DataObject
         // Marks one generation (a batch counts as one) so compiled modifiers and validated rules held by
         // shared services are rebuilt from the current configuration, even when the feed object is reused.
         $this->feed->setData('generation_run_id', bin2hex(random_bytes(8)));
+        // The class cache is shared by every generation in the process. Values such as the shipping
+        // calculator, origin and weights belong to one feed and store, so start each run empty.
+        $this->cache->reset();
 
         // Bind the shared logger before validation or events can fail. Each run owns its feed log file:
         // a preview keeps only its memory handler and the console handler of a CLI SKU test, any other
@@ -581,7 +584,18 @@ class Generator extends DataObject
         }
 
         if (!$productAdapter->isSkipped()) {
-            $rows = $productAdapter->map();
+            try {
+                $rows = $productAdapter->map();
+            } catch (Output\InvalidValueException $exception) {
+                // A value rejected while mapping, such as invalid text a modifier cannot transform.
+                $this->updateCountSkip();
+                $this->getLogger()->warning(sprintf(
+                    'Skipped product SKU %s: %s Review Columns Map and product data.',
+                    $productAdapter->getProduct()?->getSku() ?? '(unknown)',
+                    $exception->getMessage()
+                ));
+                return $this;
+            }
         }
 
         foreach ($rows as $row) {
@@ -1266,14 +1280,19 @@ class Generator extends DataObject
     }
 
     /**
-     * Fingerprint of everything that shapes the partial file: its path, the feed type and its settings.
+     * Fingerprint of everything that shapes the partial file: its path, feed type, store view and settings.
      *
      * @return string
      */
     private function getOutputSignature(): string
     {
+        // Feed settings are a DataObject, whose protected data json_encode() would serialize as {}.
+        $config = $this->feed->getConfig();
+        if ($config instanceof \Magento\Framework\DataObject) {
+            $config = $config->getData();
+        }
         return hash('sha256', (string)json_encode(
-            [$this->getFeedFile(), $this->feed->getData('type'), $this->feed->getConfig()],
+            [$this->getFeedFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config],
             JSON_PARTIAL_OUTPUT_ON_ERROR
         ));
     }

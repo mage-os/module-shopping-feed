@@ -11,12 +11,14 @@ const legacyLock = () => ({packages: [], 'packages-dev': [
     {name: 'magento/framework', version: '103.0.7-p10'},
     {name: 'league/flysystem', version: '2.5.0'},
     {name: 'laminas/laminas-db', version: '2.21.0'},
-    {name: 'laminas/laminas-filter', version: '2.41.0'}
+    {name: 'laminas/laminas-filter', version: '2.41.0'},
+    {name: 'laminas/laminas-session', version: '2.25.1'}
 ]});
 const advisory = () => ({advisories: {
     'league/flysystem': [{advisoryId: 'PKSA-w9tt-7782-78jx'}],
     'laminas/laminas-db': [{advisoryId: 'PKSA-zmjp-cr5p-m9p4'}],
-    'laminas/laminas-filter': [{advisoryId: 'PKSA-xn7j-m1zk-v6f1'}]
+    'laminas/laminas-filter': [{advisoryId: 'PKSA-xn7j-m1zk-v6f1'}],
+    'laminas/laminas-session': [{advisoryId: 'PKSA-1hv9-tg79-ww3r'}]
 }});
 
 function run(report, lock = legacyLock(), profile = '8.1') {

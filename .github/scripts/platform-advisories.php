@@ -25,5 +25,6 @@ return [
     'php-8.1-tools:magento/magento2-base:2.4.7-p10' => $flysystem + [
         'PKSA-zmjp-cr5p-m9p4' => 'laminas/laminas-db',
         'PKSA-xn7j-m1zk-v6f1' => 'laminas/laminas-filter',
+        'PKSA-1hv9-tg79-ww3r' => 'laminas/laminas-session',
     ],
 ];

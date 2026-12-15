@@ -14,6 +14,7 @@ All notable changes to this project will be documented here.
 ### CI
 
 - Restore Magento fixture setup and PHPStan checks. Verify the exact upstream findings for each [dependency audit profile](docs/wiki/Development-and-CI.md#dependency-audits).
+- Accept the laminas-session advisory `PKSA-1hv9-tg79-ww3r` in the PHP 8.1 tool audit. Its fixed releases require PHP 8.2 or newer.
 
 ## 1.2.5 - 2026-10-22
 

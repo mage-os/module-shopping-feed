@@ -168,6 +168,25 @@ class FilterTest extends CompatibilityTestCase
         $this->assertEquals($expected, $string);
     }
 
+    public function testColumnReplacementsRunInOrderBeforeGlobalReplacements(): void
+    {
+        $feed = $this->createStub(\MageOS\ShoppingFeed\Model\Feed::class);
+        $feed->method('getId')->willReturn(1);
+        $feed->method('getConfig')->willReturn([
+            ['column' => '', 'find' => 'green', 'replace' => 'blue'],
+            ['column' => 'title', 'find' => 'red', 'replace' => 'orange'],
+            ['column' => 'title', 'find' => 'orange', 'replace' => 'green'],
+        ]);
+        $filter = Modifiers::filter();
+        $filter->setFeed($feed);
+
+        $title = $description = 'red green';
+        $filter->findAndReplace($title, 'title');
+        $filter->findAndReplace($description, 'description');
+        self::assertSame('blue blue', $title);
+        self::assertSame('red blue', $description);
+    }
+
     public function testCleanField()
     {
         $params = ['column' => 'columnName'];

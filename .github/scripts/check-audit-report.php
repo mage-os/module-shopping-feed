@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // Strict sign-off for a `composer audit --locked --format=json --abandoned=report` report.
-// Any advisory, ignored advisory, filter-list match, or unreachable repository fails.
+// Each compatibility profile must report exactly its known package/advisory pairs.
 try {
     $label = $argv[2] ?? 'dependency audit';
     $report = json_decode((string) file_get_contents($argv[1] ?? ''), true, 512, JSON_THROW_ON_ERROR);
@@ -10,6 +10,7 @@ try {
         throw new RuntimeException('Invalid audit report; refusing dependency sign-off.');
     }
 
+    $remaining = (require __DIR__ . '/platform-advisories.php')[$label] ?? [];
     $findings = [];
     foreach ($report['advisories'] as $package => $advisories) {
         if (!is_array($advisories) || $advisories === []) {
@@ -17,8 +18,21 @@ try {
             continue;
         }
         foreach ($advisories as $advisory) {
-            $findings[] = sprintf('advisory %s for %s', $advisory['advisoryId'] ?? 'unknown', $package);
+            $id = $advisory['advisoryId'] ?? null;
+            if (!is_string($id) || ($advisory['packageName'] ?? $package) !== $package) {
+                $findings[] = sprintf('malformed advisory for %s', $package);
+                continue;
+            }
+            if (($remaining[$id] ?? null) !== $package) {
+                $findings[] = sprintf('unexpected advisory %s for %s', $id, $package);
+                continue;
+            }
+            printf("%s retains upstream advisory %s for %s.\n", $label, $id, $package);
+            unset($remaining[$id]);
         }
+    }
+    foreach ($remaining as $id => $package) {
+        $findings[] = sprintf('expected advisory %s for %s is absent. Review the exception.', $id, $package);
     }
     foreach (['ignored-advisories', 'malware', 'filter', 'unreachable-repositories'] as $key) {
         if (!empty($report[$key])) {
@@ -30,7 +44,11 @@ try {
     }
 
     $abandoned = is_array($report['abandoned'] ?? null) ? array_keys($report['abandoned']) : [];
-    printf("%s: no security advisories, ignored advisories, or filter-list matches.\n", $label);
+    if ($report['advisories'] === []) {
+        printf("%s: no security advisories, ignored advisories, or filter-list matches.\n", $label);
+    } else {
+        echo "Only expected advisories remain. Compatibility testing does not establish platform security.\n";
+    }
     printf("Abandoned packages reported for review (%d): %s\n", count($abandoned), implode(', ', $abandoned) ?: 'none');
 } catch (Throwable $exception) {
     fwrite(STDERR, $exception->getMessage() . "\n");

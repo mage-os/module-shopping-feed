@@ -2,7 +2,7 @@
 
 This branch prepares Mage-OS Shopping Feed 1.3.0; it is not yet published. The preceding stable release is 1.2.5. See [Release 1.3.0](Release-1-3-0) for the candidate scope. See [Release 1.2.5](Release-1-2-5) for changes and recorded verification. Users migrating from Rocket Shopping Feeds can install the separate [Rocket Web migration companion](Rocket-Web-Migration); installation alone does not import data.
 
-> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-10-22.
+> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-12-15.
 
 Version 1.2.5 creates the **Skip from Being Submitted** product attribute and reads store-view option labels for dropdown and multiselect columns. Its local Mage-OS 3.6.0 run passes 951 unit tests, 38 integration tests, four database persistence tests, and 84 JavaScript checks. `setup:upgrade` is required; the release commit's CI results and Packagist state are recorded after publication. See [Release 1.2.5](Release-1-2-5).
 
@@ -48,7 +48,9 @@ Mage-OS 3.5.0 on PHP 8.4.24 was also verified locally on Magebox with Hyva, incl
 
 Compatibility in CI is not a production acceptance result. Test the exact module commit against a representative store, catalog, inventory setup, and external destination before enabling production schedules or uploads.
 
-Magento Open Source 2.4.7-p10 uses a dedicated PHP 8.3 CI profile with a single visible upstream Flysystem advisory exception. Local acceptance passes 809 unit tests, 21 native integration tests, production compilation, all eight preset save/output comparisons, and six Admin role profiles. No runtime correction was needed. Other platform jobs retain their normal security policy. The repository's [2.4.7-p10 guidance](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.4/docs/compatibility/magento-2.4.7-p10.md) covers the scope and optional tested backport; its [acceptance record](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.0/docs/reviews/2026-10-03-magento-247-acceptance.md) distinguishes compatibility from platform security approval. Extended catalog, transfer, and recurring-cron checks on 2.4.8/2.4.9 were not repeated on this profile.
+Review the [known upstream findings by CI profile](Development-and-CI#dependency-audits) before installing. The dedicated Magento Open Source 2.4.7-p10 job uses PHP 8.3 and reports the Flysystem and jwt-framework findings. The [2.4.7-p10 guidance](https://github.com/mage-os/module-shopping-feed/blob/main/docs/compatibility/magento-2.4.7-p10.md) covers the optional Flysystem backport.
+
+The original [2.4.7-p10 acceptance record](https://github.com/mage-os/module-shopping-feed/blob/v1.2.0/docs/reviews/2026-10-03-magento-247-acceptance.md) covers 809 unit tests, 21 native integration tests, production compilation, all eight preset save/output comparisons, and six Admin role profiles. No runtime correction was needed. Extended catalog, transfer, and recurring-cron checks on 2.4.8/2.4.9 were not repeated on this profile.
 
 ## Admin theme compatibility
 

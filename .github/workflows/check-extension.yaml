@@ -84,13 +84,12 @@ jobs:
       mageos_matrix: ${{ steps.mageos.outputs.matrix }}
       audit_matrix: ${{ steps.audit.outputs.matrix }}
     steps:
-      - uses: graycoreio/github-actions-magento2/supported-version@25def119d7a0f0aa5164e4780a604fb42b259d04 # v9.3.0
+      - uses: graycoreio/github-actions-magento2/supported-version@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
         id: magento
         with:
           project: magento-open-source
           kind: currently-supported
-      # Keep 2.4.7-p10 covered by its dedicated job below, where its one upstream
-      # advisory can be reported without weakening the other platform jobs.
+      # The dedicated 2.4.7-p10 job also checks the optional Flysystem backport.
       - name: Separate Magento 2.4.7-p10 compatibility profile
         id: partition
         env:
@@ -99,7 +98,7 @@ jobs:
           matrix=$(jq -c 'del(.magento[] | select(. == "magento/project-community-edition:2.4.7-p10")) | del(.include[] | select(.magento == "magento/project-community-edition:2.4.7-p10"))' <<< "$PLATFORM_MATRIX")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       # Keep the previous Mage-OS release next to the current one.
-      - uses: graycoreio/github-actions-magento2/supported-version@25def119d7a0f0aa5164e4780a604fb42b259d04 # v9.3.0
+      - uses: graycoreio/github-actions-magento2/supported-version@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
         id: mageos
         with:
           project: mage-os
@@ -117,18 +116,20 @@ jobs:
   check-magento:
     name: Magento Open Source production checks
     needs: compute-platform-matrix
-    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@25def119d7a0f0aa5164e4780a604fb42b259d04 # v9.3.0
+    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
     with:
       magento_repository: https://mirror.mage-os.org/
       matrix: ${{ needs.compute-platform-matrix.outputs.magento_matrix }}
       fail-fast: false
+      # 1.4.9 breaks fixture setup on Magento 2.4.8 (colinmollenhour/Cm_Cache_Backend_File#43).
+      extra_requirements: 'colinmollenhour/cache-backend-file:!=1.4.9'
     secrets:
       composer_auth: ${{ secrets.COMPOSER_AUTH }}
 
   check-mageos:
     name: Mage-OS production checks
     needs: compute-platform-matrix
-    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@25def119d7a0f0aa5164e4780a604fb42b259d04 # v9.3.0
+    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
     with:
       magento_repository: https://repo.mage-os.org/
       matrix: ${{ needs.compute-platform-matrix.outputs.mageos_matrix }}
@@ -136,10 +137,8 @@ jobs:
     secrets:
       composer_auth: ${{ secrets.COMPOSER_AUTH }}
 
-  # Resolves the extension inside each normal platform project and audits the
-  # whole lock file, including the platform's development tools. Resolution
-  # does not stop at the first advisory, so the audit step reports every
-  # finding and then fails on any of them.
+  # Report every finding from the full lock file, including development tools.
+  # Only the exact package/advisory pairs for this platform may remain.
   dependency-audit:
     name: Locked dependency audit (${{ matrix.magento }})
     needs: compute-platform-matrix
@@ -149,7 +148,7 @@ jobs:
       matrix: ${{ fromJSON(needs.compute-platform-matrix.outputs.audit_matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: graycoreio/github-actions-magento2/setup-magento@25def119d7a0f0aa5164e4780a604fb42b259d04 # v9.3.0
+      - uses: graycoreio/github-actions-magento2/setup-magento@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
         id: magento
         with:
           php-version: ${{ matrix.php }}
@@ -173,7 +172,7 @@ jobs:
           EXTENSION_ROOT: ${{ github.workspace }}
           PROFILE: ${{ matrix.magento }}
         run: |
-          composer audit --locked --format=json --abandoned=report > dependency-audit.json || true
+          composer audit --locked --format=json --abandoned=report > dependency-audit.json || test "$?" -eq 1
           cat dependency-audit.json
           php "$EXTENSION_ROOT/.github/scripts/check-audit-report.php" dependency-audit.json "$PROFILE"
 
@@ -201,12 +200,14 @@ jobs:
         env:
           PHP_PROFILE: ${{ matrix.php-version }}
         run: |
-          composer audit --locked --format=json --abandoned=report > dependency-audit.json || true
+          composer audit --locked --format=json --abandoned=report > dependency-audit.json || test "$?" -eq 1
           cat dependency-audit.json
           php .github/scripts/check-development-audit.php dependency-audit.json composer.lock "$PHP_PROFILE"
 
   check-magento-247:
     name: Magento 2.4.7-p10 compatibility
+    env:
+      PROFILE: magento/project-community-edition:2.4.7-p10
     # Preserve the release-tested environment for the legacy integration suite.
     # ubuntu-latest advanced to Ubuntu 26 independently of this platform profile.
     runs-on: ubuntu-24.04
@@ -234,16 +235,16 @@ jobs:
         options: --health-cmd="curl --fail http://localhost:9200/_cluster/health" --health-interval=10s --health-timeout=5s --health-retries=30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: graycoreio/github-actions-magento2/setup-magento@25def119d7a0f0aa5164e4780a604fb42b259d04 # v9.3.0
+      - uses: graycoreio/github-actions-magento2/setup-magento@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
         id: magento
         with:
           php-version: '8.3'
           tools: composer:v2.9.8
           mode: extension
-          magento_version: magento/project-community-edition:2.4.7-p10
+          magento_version: ${{ env.PROFILE }}
           magento_repository: https://mirror.mage-os.org/
           composer_auth: ${{ secrets.COMPOSER_AUTH }}
-      - name: Configure the one platform advisory exception
+      - name: Check platform advisory exceptions
         env:
           MAGENTO_ROOT: ${{ steps.magento.outputs.path }}
         run: php .github/scripts/configure-magento-247-compat.php "$MAGENTO_ROOT/composer.json"
@@ -255,7 +256,8 @@ jobs:
           EXTENSION_ROOT: ${{ github.workspace }}
         run: |
           composer config repositories.local path "$EXTENSION_ROOT"
-          composer require 'mage-os/module-shopping-feed:@dev' --no-interaction
+          # The same file-cache warning affects Magento 2.4.7 fixture setup.
+          composer require 'mage-os/module-shopping-feed:@dev' 'colinmollenhour/cache-backend-file:!=1.4.9' --no-interaction
       - name: Report and check platform advisories
         working-directory: ${{ steps.magento.outputs.path }}
         env:
@@ -265,7 +267,7 @@ jobs:
           composer audit --locked --format=json --abandoned=report > platform-audit.json || status=$?
           cat platform-audit.json
           test "$status" -eq 1
-          php "$EXTENSION_ROOT/.github/scripts/check-magento-247-audit.php" platform-audit.json
+          php "$EXTENSION_ROOT/.github/scripts/check-audit-report.php" platform-audit.json "$PROFILE"
       - name: Run extension unit tests
         env:
           MAGENTO_ROOT: ${{ steps.magento.outputs.path }}
@@ -279,7 +281,7 @@ jobs:
           patch --batch --fuzz=0 -d "$source" -p1 < dev/patches/league-flysystem-2.5.0-malformed-utf8.patch
           php dev/tests/security/flysystem-path-normalizer.php "$MAGENTO_ROOT" "$source/src"
       - name: Compile the installed extension
-        uses: graycoreio/github-actions-magento2/setup-di-compile@25def119d7a0f0aa5164e4780a604fb42b259d04 # v9.3.0
+        uses: graycoreio/github-actions-magento2/setup-di-compile@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
         with:
           path: ${{ steps.magento.outputs.path }}
       - name: Configure isolated integration tests

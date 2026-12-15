@@ -44,6 +44,11 @@ All notable changes to this project will be documented here.
 - Resolve Google legacy and runtime-added column names consistently for modifiers. XML modifier processing uses UTF-8, ignores inactive delimiter settings and preserves repeated images and compound shipping values.
 - Suggest Google category names in the **Taxonomy by Magento Category** inputs, instead of a list of `[object Object]` entries. The taxonomy provider lists `{id, label}` entries, which the datalist printed as they were.
 - Render Luma simple and configurable product pages when **Minify Html** is enabled, instead of failing with a PHP parse error. Since 1.2.4 the two storefront script templates held their scripts in nowdocs, which Magento's template minifier collapses into invalid PHP (#29).
+- Read default feed configuration when a custom feed type omits the optional product columns.
+
+### CI
+
+- Restore Magento fixture setup and PHPStan checks. Verify the exact upstream findings for each [dependency audit profile](docs/wiki/Development-and-CI.md#dependency-audits).
 
 ### Documentation
 

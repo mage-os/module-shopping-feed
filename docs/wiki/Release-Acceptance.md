@@ -2,9 +2,9 @@
 
 Release acceptance proves the extension on representative Magento runtimes and proves each generated artifact at the boundary where it is consumed.
 
-> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-10-22.
+> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-12-15.
 
-Magento Open Source 2.4.7-p10 has a separate compatibility profile and upstream Flysystem advisory. Review [Status and compatibility](Status-and-Compatibility) before installing on that version; the tested optional backport is not applied automatically.
+Review the [known upstream findings for your platform](Development-and-CI#dependency-audits) and audit the store’s own lock file. The optional [Magento 2.4.7-p10 Flysystem backport](Status-and-Compatibility#platform-requirements) requires a separate installation step.
 
 ## 1.3.0 candidate
 

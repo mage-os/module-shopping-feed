@@ -1,6 +1,6 @@
 # Mage-OS Shopping Feed
 
-[![Check Extension on main](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/check-extension.yaml/badge.svg?branch=main)](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/check-extension.yaml?query=branch%3Amain)
+[![Check Extension on main](https://github.com/mage-os/module-shopping-feed/actions/workflows/check-extension.yaml/badge.svg?branch=main)](https://github.com/mage-os/module-shopping-feed/actions/workflows/check-extension.yaml?query=branch%3Amain)
 
 `MageOS_ShoppingFeed` turns a Mage-OS or Magento Open Source catalog into product data feeds for Google Shopping, Google Local Inventory, Google Promotions, Meta, Pinterest, TikTok, Microsoft Merchant Center, OpenAI Google-compatible and generic delimited or XML recipients. Merchants define each feed's columns, filters, category taxonomy, schedule and optional FTP or SFTP delivery in the Admin. Cron writes the files under `pub/media/mageos-shopping-feed`. On the storefront, the module can add schema.org microdata for Google Automatic Item Updates, preselect product options from feed deep links, and send Google Ads `view_item` events.
 
@@ -11,8 +11,8 @@ The module consolidates four Rocket Web modules (generic, Google Shopping, Googl
 | Area | Support |
 | --- | --- |
 | Mage-OS | 3.5.0 and 3.6.0 are CI targets. |
-| Magento Open Source | 2.4.8-p5 and 2.4.9 are CI targets. 2.4.7-p10 runs in a dedicated CI profile because its Flysystem dependency carries an upstream advisory; see the [2.4.7-p10 guidance](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/compatibility/magento-2.4.7-p10.md). |
-| Declared floor | `magento/framework` 103.0.6-p15 (Magento Open Source 2.4.6-p15) and PHP 8.1. Dependency resolution, a locked dependency audit and PHP 8.1 syntax are checked in CI. No 2.4.6 store is installed or tested. The PHP 8.1 tool graph retains the same visible Flysystem advisory as the dedicated 2.4.7-p10 compatibility profile. |
+| Magento Open Source | 2.4.8-p5 and 2.4.9 are CI targets. The dedicated [2.4.7-p10 profile](https://github.com/mage-os/module-shopping-feed/blob/main/docs/compatibility/magento-2.4.7-p10.md) also tests the optional Flysystem backport. |
+| Declared floor | `magento/framework` 103.0.6-p15 (Magento Open Source 2.4.6-p15) and PHP 8.1. CI checks PHP syntax, dependency resolution and the locked dependencies on PHP 8.1. It does not install a 2.4.6 store. |
 | PHP | 8.1 through 8.5, limited to what the chosen platform release supports. |
 | Luma | Microdata, configurable and custom-option deep links, and Google Ads `view_item` events. Selection scripts use Magento's secure renderer for CSP support; verify the store's actual policy and theme overrides. |
 | Hyvä | Microdata, native configurable deep links and custom-option deep links (registered with Hyvä's CSP helper). The Google Ads event bridge needs RequireJS and is not provided on Hyvä. |
@@ -20,7 +20,7 @@ The module consolidates four Rocket Web modules (generic, Google Shopping, Googl
 | Admin | Standard Magento Admin. The optional [Qoliber Nebula](https://github.com/qoliber) grid is supported; feed editing, previews and logs then open in the standard Admin layout. |
 | Inventory | Multi-Source Inventory is optional. Source-level Google Local Inventory feeds need the MSI APIs. |
 
-The [Check Extension workflow](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/check-extension.yaml) installs the package into each CI target, runs the unit and integration suites, compiles dependency injection, checks the Magento coding standard, runs PHPStan and audits the locked dependencies. Dated local, CI and store acceptance records are listed in [Status and compatibility](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Status-and-Compatibility.md). External recipient ingestion (Google, Meta and the other providers) is not verified by this repository.
+The [Check Extension workflow](https://github.com/mage-os/module-shopping-feed/actions/workflows/check-extension.yaml) installs the package into each CI target, runs the unit and integration suites, compiles dependency injection, checks the Magento coding standard, runs PHPStan and audits the locked dependencies. The [CI audit policy](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Development-and-CI.md#dependency-audits) lists upstream findings that remain visible on specific platforms. Review the audit for your own lock file before deployment. Dated acceptance records are listed in [Status and compatibility](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Status-and-Compatibility.md). External recipient ingestion (Google, Meta and the other providers) is not verified by this repository.
 
 **OpenAI beta:** the bundled Google-compatible preset has not been updated to OpenAI's current public product-feed contract. Seller fields, URL names, variant structure, and preorder vocabulary differ. Obtain explicit acceptance of the exported sample before use; see the [format gaps and current references](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/OpenAI-ChatGPT.md).
 

@@ -2,7 +2,7 @@
 
 The repository validates module identity, configuration integrity, PHP behavior, and supported Magento-family platforms. Run focused checks before requesting review.
 
-> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-10-22.
+> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-12-15.
 
 ## 1.2.5 product attribute fixes
 
@@ -12,7 +12,7 @@ The release adds the module's first data patch, `Setup/Patch/Data/AddSkipSubmitA
 
 The workflow now targets Mage-OS 3.5.0 and 3.6.0, uses pinned actions and development tools, runs locked dependency audits, and enforces PHPStan level 8 against a baseline that may only shrink. The released Mage-OS 3.6 candidate passed 939 unit tests and 84 JavaScript/CI-policy checks; integration and transfer evidence is linked from [Release 1.2.4](Release-1-2-4). All 37 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/39372608509) passed for release commit `75dd335f930aef78ae693f62c3039e469c2d26f6`. Use the [current workflow](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/check-extension.yaml) when evaluating later commits.
 
-The PHP 8.1 tool graph uses the existing legacy compatibility policy only for the exact Magento base 2.4.7-p10, framework 103.0.7-p10, and Flysystem 2.5.0 versions. Its known upstream advisory remains visible, and other findings fail. Other profiles retain strict dependency auditing.
+The 1.2.4 PHP 8.1 tool audit allowed one visible Flysystem advisory. The [current audit policy](#dependency-audits) tracks the findings for each tested dependency set.
 
 ## 1.2.3 hardening and compatibility
 
@@ -95,7 +95,7 @@ The `.github/workflows/check-extension.yaml` workflow runs on pushes to `main` a
 * Hyva and Luma storefront auto-selection checks and the CI-policy script tests
 * The pinned Magento coding standard, PHPStan level 8 with the reviewed baseline, and a check that the baseline did not grow compared with the base commit
 * Graycore's reusable check-extension workflow for the supported Magento Open Source releases and for Mage-OS 3.5.0 and 3.6.0: installation, unit and integration tests, DI compilation, the coding standard and PHPStan (enabled in `.github/check-extension.json`)
-* A locked `composer audit` of each normal platform project with the module installed, and of the module's own runtime and development dependencies on PHP 8.1 and 8.5. Any advisory, ignored advisory or filter-list match fails the job; abandoned packages are reported
+* A locked `composer audit` for each platform and for the extension with its development tools on PHP 8.1 and 8.5
 * The dedicated Magento 2.4.7-p10 profile described below
 
 Dependabot proposes weekly Composer and GitHub Actions updates.
@@ -103,6 +103,22 @@ Dependabot proposes weekly Composer and GitHub Actions updates.
 The exact supported PHP constraint remains authoritative in `composer.json`. The current [Status and compatibility](Status-and-Compatibility) page translates that metadata for users.
 
 The earlier Google/custom-feed acceptance profile on Mage-OS 3.5.0 passed 413 unit tests with 955 assertions, 10 application integration tests with 26 assertions, 14 frontend tests, and 33 generation checks. See [Release 1.1.0](Release-1-1-0) for the separate earlier Nebula, no-Nebula, and storefront runs. PHPUnit 9, 10, and 12 use the same data-provider coverage; compatibility fixtures explicitly configure optional arguments and date modification. The follow-up issue review passed 433 unit tests, 19 JavaScript tests, and 42 feed/stock checks and is recorded in the [issue acceptance report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-github-issues.md). Those historical local results do not establish CI or recipient acceptance for the current release. Use the [Check Extension run history](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/check-extension.yaml) for the status of an exact commit; releases up to 1.2.3 are in the [earlier CI history](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/ci.yml).
+
+## Dependency audits
+
+CI prints the full locked audit and checks the package and advisory ID against [the exact profile](https://github.com/mage-os/module-shopping-feed/blob/main/.github/scripts/platform-advisories.php). An extra, hidden, duplicated or missing finding fails the job. A missing finding prompts removal of the stale exception. Unreachable repositories, malware and filter matches also fail. Abandoned packages are reported for review.
+
+| Profile | Upstream dependencies with known findings |
+| --- | --- |
+| Magento 2.4.7-p10 | [Flysystem 2.x](https://github.com/thephpleague/flysystem/security/advisories/GHSA-cxf4-7mrp-vvpr) and jwt-framework 3.x |
+| Magento 2.4.8-p5 | jwt-framework 3.x ([PKSA-nw7t-jkd4-nbqj](https://github.com/web-token/jwt-framework/security/advisories/GHSA-47cp-rxmj-fwr5), [PKSA-v91r-5yvq-6fb3](https://github.com/web-token/jwt-framework/security/advisories/GHSA-9wrh-rc32-f9pr)) |
+| Magento 2.4.9, Mage-OS 3.5.0 and 3.6.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9), [PKSA-f9j7-4qg7-xnh7](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38)) |
+| PHP 8.1 tools | Flysystem 2.5.0, [laminas-db 2.21.0](https://github.com/laminas/laminas-db/security/advisories/GHSA-5qjh-6q87-93pm) and [laminas-filter 2.41.0](https://github.com/laminas/laminas-filter/security/advisories/GHSA-322h-373j-vqfm) with Magento base 2.4.7-p10 and framework 103.0.7-p10 |
+| PHP 8.5 tools and unlisted profiles | None |
+
+The platform constraints exclude the patched major versions. The fixed Laminas releases require PHP 8.2 or newer. These exceptions apply only to CI. Check the store's own lock file before deployment.
+
+Magento test projects also exclude `colinmollenhour/cache-backend-file` 1.4.9 because [a file-cache warning interrupts fixture setup](https://github.com/colinmollenhour/Cm_Cache_Backend_File/issues/43) on Magento 2.4.7 and 2.4.8. The module's Composer requirements stay unchanged.
 
 ## Documentation changes
 
@@ -124,6 +140,6 @@ Passing local checks is not evidence that a wiki was published or that an extern
 
 ## Magento 2.4.7-p10 test profile
 
-The dedicated PHP 8.3 job tests this exact platform without changing other platform jobs. Its temporary root project permits resolution of one Flysystem advisory while retaining it in `composer audit`; additional advisories fail the job. It also tests the optional security backport in an isolated library copy. See [Status and compatibility](Status-and-Compatibility) for the dependency guidance and acceptance record. The extension package does not distribute a Composer audit exception.
+The dedicated PHP 8.3 job keeps the Flysystem and jwt-framework advisories visible in `composer audit`. It also tests the optional Flysystem backport in an isolated library copy. See [Status and compatibility](Status-and-Compatibility) for the dependency guidance and acceptance record.
 
 Magento 2.4.7 uses PHPUnit 9. Keep `@dataProvider` annotations alongside `DataProvider` attributes so parameterized tests run on both older and newer frameworks. Run the CI-policy checks with `node --test dev/tests/ci/*.test.cjs`; run actual-framework form checks with `MAGENTO_ROOT=/path/to/magento node --test dev/tests/magento-ui-form.test.cjs`.

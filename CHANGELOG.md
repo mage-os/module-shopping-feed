@@ -44,6 +44,7 @@ All notable changes to this project will be documented here.
 - Resolve Google legacy and runtime-added column names consistently for modifiers. XML modifier processing uses UTF-8, ignores inactive delimiter settings and preserves repeated images and compound shipping values.
 - Suggest Google category names in the **Taxonomy by Magento Category** inputs, instead of a list of `[object Object]` entries. The taxonomy provider lists `{id, label}` entries, which the datalist printed as they were.
 - Render Luma simple and configurable product pages when **Minify Html** is enabled, instead of failing with a PHP parse error. Since 1.2.4 the two storefront script templates held their scripts in nowdocs, which Magento's template minifier collapses into invalid PHP (#29).
+- Remove HTML tags longer than about 8 KB, such as inline base64 images, from product text instead of stopping generation. If a value still exceeds the PCRE limits, generation stops with an error that names the limit, instead of publishing an empty value.
 - Read default feed configuration when a custom feed type omits the optional product columns.
 
 ### CI

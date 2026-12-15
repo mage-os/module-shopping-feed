@@ -45,6 +45,7 @@ All notable changes to this project will be documented here.
 - Suggest Google category names in the **Taxonomy by Magento Category** inputs, instead of a list of `[object Object]` entries. The taxonomy provider lists `{id, label}` entries, which the datalist printed as they were.
 - Render Luma simple and configurable product pages when **Minify Html** is enabled, instead of failing with a PHP parse error. Since 1.2.4 the two storefront script templates held their scripts in nowdocs, which Magento's template minifier collapses into invalid PHP (#29).
 - Remove HTML tags longer than about 8 KB, such as inline base64 images, from product text instead of stopping generation. If a value still exceeds the PCRE limits, generation stops with an error that names the limit, instead of publishing an empty value.
+- Sort the feed's product query by product ID. Without an order, MySQL can return products in any order, so batch generation, which pages the query, could skip or repeat products between batches, and product selection could not preload parents for the products that follow.
 - Read default feed configuration when a custom feed type omits the optional product columns.
 
 ### CI

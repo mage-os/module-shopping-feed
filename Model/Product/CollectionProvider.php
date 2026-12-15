@@ -199,7 +199,9 @@ class CollectionProvider
             $collection->getSelect()->where($where);
         }
 
-        $collection->getSelect()->group('e.entity_id');
+        // A stable order keeps batch LIMIT/OFFSET pages from skipping or repeating products on MySQL,
+        // and lets product selection preload parents for the products that follow.
+        $collection->getSelect()->group('e.entity_id')->order('e.entity_id ASC');
         return $collection;
     }
 }

@@ -83,4 +83,17 @@ class ProductReviewAverageTest extends ModelFramework
         $cell = $this->model->map($params);
         $this->assertEquals(5, $cell);
     }
+
+    public function testMapWithoutReviewsAfterReviewedProduct(): void
+    {
+        /** @var \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple $adapter */
+        $adapter = $this->adapterMock;
+        $mapper = new \MageOS\ShoppingFeed\Model\Product\Mapper\Generic\Simple\ProductReviewAverage(
+            $this->getReusedModelMock(\Magento\Review\Model\Review\Summary::class, [['rating_summary' => '90'], null])
+        );
+        $mapper->addAdapter($adapter);
+
+        $this->assertEquals(4.5, $mapper->map());
+        $this->assertEquals(0, $mapper->map());
+    }
 }

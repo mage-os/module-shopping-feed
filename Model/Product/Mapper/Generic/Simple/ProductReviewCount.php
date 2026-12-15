@@ -57,7 +57,8 @@ class ProductReviewCount extends MapperAbstract
         }
 
         $count = 0;
-        $summary = $this->summary->setData('store_id', $this->getAdapter()->getData('store_id'))
+        // load() keeps the previous product's data when this product has no reviews, so replace all of it.
+        $summary = $this->summary->setData(['store_id' => $this->getAdapter()->getData('store_id')])
             ->load($product->getId());
         // phpcs:ignore Magento2.Functions.DiscouragedFunction -- getReviewsCount() is typed int: !== null adds a PHPStan finding
         if (!is_null($summary->getReviewsCount())) {

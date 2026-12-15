@@ -79,6 +79,32 @@ class AvailabilityTest extends ModelFramework
         $this->assertEquals('out_of_stock', $cell);
     }
 
+    public function testMapWithoutStockStatusAfterInStockProduct(): void
+    {
+        /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
+        $feed = $this->feedMock;
+        $feed->method('getConfig')->willReturn(true);
+        /**
+         * @var \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple&\PHPUnit\Framework\MockObject\MockObject $adapter
+         */
+        $adapter = $this->adapterMock;
+        $adapter->method('getFeed')->willReturn($feed);
+        $adapter->method('getProduct')->willReturn($this->productMock);
+        $mapper = new \MageOS\ShoppingFeed\Model\Product\Mapper\Generic\Simple\Availability(
+            $this->createMock(\MageOS\ShoppingFeed\Model\Logger::class),
+            $this->getReusedModelMock(
+                \Magento\CatalogInventory\Model\Stock\Status::class,
+                [['stock_status' => 1, 'qty' => 5], null]
+            ),
+            $this->createMock(\MageOS\ShoppingFeed\Model\Inventory\Api::class),
+            $this->createMock(\Magento\CatalogInventory\Model\StockRegistryProvider::class)
+        );
+        $mapper->addAdapter($adapter);
+
+        $this->assertEquals('in_stock', $mapper->map());
+        $this->assertEquals('out_of_stock', $mapper->map());
+    }
+
     public function testMapAttributeStockInStock()
     {
         $this->expectAdvencedReturn(

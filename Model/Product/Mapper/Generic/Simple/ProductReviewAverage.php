@@ -60,7 +60,8 @@ class ProductReviewAverage extends MapperAbstract
         }
 
         $avg = 0;
-        $summary = $this->summary->setData('store_id', $this->getAdapter()->getData('store_id'))
+        // load() keeps the previous product's data when this product has no reviews, so replace all of it.
+        $summary = $this->summary->setData(['store_id' => $this->getAdapter()->getData('store_id')])
             ->load($product->getId());
         // rating_summary is a numeric DB column that Magento returns as a string.
         $ratingSummary = $summary->getRatingSummary();

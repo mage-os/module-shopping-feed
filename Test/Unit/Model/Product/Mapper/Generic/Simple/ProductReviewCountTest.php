@@ -84,4 +84,17 @@ class ProductReviewCountTest extends ModelFramework
         $cell = $this->model->map($params);
         $this->assertEquals(100, $cell);
     }
+
+    public function testMapWithoutReviewsAfterReviewedProduct(): void
+    {
+        /** @var \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple $adapter */
+        $adapter = $this->adapterMock;
+        $mapper = new \MageOS\ShoppingFeed\Model\Product\Mapper\Generic\Simple\ProductReviewCount(
+            $this->getReusedModelMock(\Magento\Review\Model\Review\Summary::class, [['reviews_count' => '3'], null])
+        );
+        $mapper->addAdapter($adapter);
+
+        $this->assertEquals(3, $mapper->map());
+        $this->assertEquals(0, $mapper->map());
+    }
 }

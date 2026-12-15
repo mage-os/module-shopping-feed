@@ -37,8 +37,9 @@ class BackorderAvailabilityTest extends TestCase
         $provider = $this->createMock(StockRegistryProvider::class);
         $provider->method('getStockItem')->willReturn($stock);
         $status = $this->getMockBuilder(Status::class)->disableOriginalConstructor()->onlyMethods(['load'])->getMock();
-        $status->method('load')->willReturnSelf();
-        $status->setData(['stock_status' => 1, 'qty' => $qty]);
+        $status->method('load')->willReturnCallback(
+            static fn (): Status => $status->setData(['stock_status' => 1, 'qty' => $qty])
+        );
         $inventory = $this->createMock(Api::class);
         $inventory->method('getAllItems')->willReturn([]);
         $mapper = new Availability($this->createMock(Logger::class), $status, $inventory, $provider);

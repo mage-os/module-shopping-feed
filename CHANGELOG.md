@@ -8,6 +8,7 @@ All notable changes to this project will be documented here.
 
 - Read default feed configuration when a custom feed type omits the optional product columns.
 - Suggest Google category names in the **Taxonomy by Magento Category** inputs, instead of a list of `[object Object]` entries. The taxonomy provider lists `{id, label}` entries, which the datalist printed as they were.
+- Publish **Product Review Average** and **Product Review Count** as 0 for products without reviews, instead of repeating the values of the last reviewed product before them. A product without a stock status row no longer takes the availability of the product before it (#46).
 - Render Luma simple and configurable product pages when **Minify Html** is enabled, instead of failing with a PHP parse error. Since 1.2.4 the two storefront script templates held their scripts in nowdocs, which Magento's template minifier collapses into invalid PHP (#29).
 
 ### CI

@@ -752,6 +752,26 @@ class ModelFramework extends CompatibilityTestCase
     }
 
     /**
+     * A model that is reused for several products.
+     *
+     * Like in Magento, load() replaces the data only when it finds a row.
+     *
+     * @template T of \Magento\Framework\Model\AbstractModel
+     * @param  class-string<T>                 $className
+     * @param  list<array<string, mixed>|null> $rows      Row that each load() call finds, or null
+     * @return T&\PHPUnit\Framework\MockObject\MockObject
+     */
+    public function getReusedModelMock($className, array $rows)
+    {
+        $model = $this->getModelMock($className, ['load']);
+        $model->method('load')->willReturnCallback(static function () use ($model, &$rows) {
+            $row = array_shift($rows);
+            return $row === null ? $model : $model->setData($row);
+        });
+        return $model;
+    }
+
+    /**
      * Advanced return expection method, passing Stub object
      *
      * @param \PHPUnit\Framework\MockObject\MockObject $mock

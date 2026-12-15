@@ -1220,7 +1220,7 @@ class Generator extends DataObject
         // Flush output before making the next offset available to another worker.
         $this->closeTemporaryHandle();
         $this->batch->setOffset($this->currentIteration);
-        $this->batch->setData('output_signature', $this->getOutputSignature());
+        $this->batch?->setData('output_signature', $this->getOutputSignature());
 
         if ($this->queue !== null && $this->queue->getId()) {
             $this->queue->setBatch($this->batch);
@@ -1242,11 +1242,12 @@ class Generator extends DataObject
      */
     protected function prepareBatchResume(): void
     {
-        if ($this->isTestMode() || !$this->batch->isEnabled() || $this->batch->isNew()) {
+        $batch = $this->batch;
+        if ($batch === null || $this->isTestMode() || !$batch->isEnabled() || $batch->isNew()) {
             return;
         }
         $reason = null;
-        if ($this->batch->getData('output_signature') !== $this->getOutputSignature()) {
+        if ($batch->getData('output_signature') !== $this->getOutputSignature()) {
             $reason = 'the feed settings or file name changed';
         } elseif (!$this->fileDriver->isExists($this->getFeedFile() . '.tmp')) {
             $reason = 'its partial file is missing';
@@ -1258,7 +1259,7 @@ class Generator extends DataObject
             'Restarting batch generation from the first product because %s since the previous batch.',
             $reason
         ));
-        $this->batch->setData('offset', 0);
+        $batch->setData('offset', 0);
         $this->currentIteration = 0;
         $this->countProductsExported = 0;
         $this->countProductsSkipped = 0;

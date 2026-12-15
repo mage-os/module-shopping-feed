@@ -236,31 +236,35 @@ class GeneratorTest extends ModelFramework
         int $expectedOffset
     ): void {
         $settings = ['output_params_format' => 'xml', 'xml_root' => 'products'];
-        $this->feedMock->method('getConfig')->willReturnCallback(
+        /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
+        $feed = $this->feedMock;
+        /** @var \Magento\Framework\Filesystem\Driver\File&\PHPUnit\Framework\MockObject\MockObject $driver */
+        $driver = $this->fileDriverMock;
+        $feed->method('getConfig')->willReturnCallback(
             static function ($key = null, $default = null) use (&$settings) {
                 return $key === null ? $settings : ($settings[$key] ?? $default);
             }
         );
         $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(['enabled' => true, 'offset' => 100]);
         $this->objectData['batch'] = $batch;
-        $this->fileDriverMock->method('isExists')->with('/tmp/feed.xml.tmp')->willReturn($partialFileExists);
+        $driver->method('isExists')->with('/tmp/feed.xml.tmp')->willReturn($partialFileExists);
         // The published file is only replaced after a complete run.
-        $this->fileDriverMock->expects($this->never())->method('rename');
+        $driver->expects($this->never())->method('rename');
         $this->createModel();
-        $this->model->setData('feed_file', '/tmp/feed.xml');
-        $batch->setData(
-            'output_signature',
-            (new \ReflectionMethod($this->model, 'getOutputSignature'))->invoke($this->model)
-        );
+        $model = $this->model;
+        self::assertNotNull($model);
+        $model->setData('feed_file', '/tmp/feed.xml');
+        $batch->setData('output_signature', (new \ReflectionMethod($model, 'getOutputSignature'))->invoke($model));
         if (!$sameSettings) {
             $settings['xml_root'] = 'catalog';
         }
 
-        (new \ReflectionMethod($this->model, 'prepareBatchResume'))->invoke($this->model);
+        (new \ReflectionMethod($model, 'prepareBatchResume'))->invoke($model);
 
         self::assertSame($expectedOffset, $batch->getOffset());
     }
 
+    /** @return array<string, array{bool, bool, int}> */
     public static function batchResumeCases(): array
     {
         return [
@@ -951,11 +955,9 @@ class GeneratorTest extends ModelFramework
         $driver->expects($total <= $offset ? $this->once() : $this->never())->method('rename');
         $this->createModel();
         self::assertNotNull($this->model);
-        $this->model->setData('total_items', $total);
-        $batch->setData(
-            'output_signature',
-            (new \ReflectionMethod($this->model, 'getOutputSignature'))->invoke($this->model)
-        );
+        $model = $this->model;
+        $model->setData('total_items', $total);
+        $batch->setData('output_signature', (new \ReflectionMethod($model, 'getOutputSignature'))->invoke($model));
         (new \ReflectionProperty($this->model, 'currentIteration'))->setValue($this->model, $offset);
         $this->model->run();
         self::assertSame($expected, implode('', $writes));

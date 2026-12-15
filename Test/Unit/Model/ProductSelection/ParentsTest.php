@@ -155,6 +155,7 @@ class ParentsTest extends CompatibilityTestCase
         self::assertSame($categories ? 2 : 0, $categoryLoads);
     }
 
+    /** @return array<string, array{bool}> */
     public static function categoryRules(): array
     {
         return ['parent category rule' => [true], 'no parent category rule' => [false]];

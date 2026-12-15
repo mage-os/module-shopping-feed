@@ -17,7 +17,7 @@ class Parents
     private const CACHE = 256;
     /** @var list<string> */
     private array $attributes = ['*'];
-    /** Whether a parent rule reads category_ids, which product collections load separately. */
+    /** @var bool Whether a parent rule reads category_ids, which product collections load separately. */
     private bool $categories = false;
     /** @var array<int, list<int>> Relations for a bounded range of 500 child IDs. */
     private array $relations = [];

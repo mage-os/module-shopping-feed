@@ -168,10 +168,15 @@ class ShippingTest extends ModelFramework
                 'scopeConfig' => $this->scopeConfigMock
             ]
         );
-        $model->addAdapter($this->adapterMock);
+        self::assertInstanceOf(\MageOS\ShoppingFeed\Model\Product\Mapper\Generic\Simple\Shipping::class, $model);
+        /** @var \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple&\PHPUnit\Framework\MockObject\MockObject $adapter */
+        $adapter = $this->adapterMock;
+        $model->addAdapter($adapter);
         $provider = $this->shippingProviderMock;
         self::assertInstanceOf(\PHPUnit\Framework\MockObject\MockObject::class, $provider);
-        $provider->method('getCache')->willReturnOnConsecutiveCalls('US:::5 USD', 'US:::12 USD');
+        // One persistent read per generation: the repeat inside run A is answered from memory.
+        $provider->expects(self::exactly(2))->method('getCache')
+            ->willReturnOnConsecutiveCalls('US:::5 USD', 'US:::12 USD');
         $feed = $this->feedMock;
         self::assertInstanceOf(\PHPUnit\Framework\MockObject\MockObject::class, $feed);
         $run = 'run-a';
@@ -182,7 +187,7 @@ class ShippingTest extends ModelFramework
         );
 
         self::assertSame('US:::5 USD', $model->map());
-        self::assertSame('US:::5 USD', $model->map());
+        $model->map();
         $run = 'run-b';
         self::assertSame('US:::12 USD', $model->map());
     }

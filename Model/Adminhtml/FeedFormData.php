@@ -59,7 +59,9 @@ class FeedFormData
                 }
                 foreach ($data['config'][$key] as $index => &$row) {
                     $row['position'] = $index + 1;
-                    if ($key === 'filters_map_replace_empty_columns' && !empty($row['static'])
+                    // A literal "0" is a value too; empty() skipped it and left the legacy key to override edits.
+                    if ($key === 'filters_map_replace_empty_columns'
+                        && isset($row['static']) && $row['static'] !== ''
                         && (empty($row['attribute']) || $row['attribute'] === 'directive_static_value')
                     ) {
                         // Older fallback rules stored their literal value separately from the directive parameter.

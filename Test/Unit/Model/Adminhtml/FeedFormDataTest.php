@@ -107,6 +107,23 @@ class FeedFormDataTest extends TestCase
         self::assertSame([], $data['config']['filters_output_limit']);
     }
 
+    public function testLegacyStaticZeroMovesToTheDirectiveParameter(): void
+    {
+        $feed = $this->getMockBuilder(Feed::class)->disableOriginalConstructor()
+            ->onlyMethods(['getSchedules', 'getUploads'])->getMock();
+        $feed->setData('config', new DataObject(['filters_map_replace_empty_columns' => [
+            ['column' => 'quantity', 'order' => 10, 'static' => '0']
+        ]]));
+        $feed->method('getSchedules')->willReturn([]);
+        $feed->method('getUploads')->willReturn([]);
+        $data = (new FeedFormData())->project($feed, ['filters_map_replace_empty_columns']);
+        $row = $data['config']['filters_map_replace_empty_columns'][0];
+        self::assertSame('directive_static_value', $row['attribute']);
+        self::assertSame('0', $row['param']);
+        // Left in place, the legacy key overrode the value the merchant edits in param.
+        self::assertArrayNotHasKey('static', $row);
+    }
+
     public function testChildDeletionKeepsOwnedIdsForThePersistenceOwnershipCheck(): void
     {
         $data = (new FeedFormData())->decode(json_encode(['config' => [], 'uploads' => [

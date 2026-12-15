@@ -109,7 +109,7 @@ CI prints the full locked audit and checks the package and advisory ID against [
 | Magento 2.4.7-p10 | [Flysystem 2.x](https://github.com/thephpleague/flysystem/security/advisories/GHSA-cxf4-7mrp-vvpr) and jwt-framework 3.x |
 | Magento 2.4.8-p5 | jwt-framework 3.x ([PKSA-nw7t-jkd4-nbqj](https://github.com/web-token/jwt-framework/security/advisories/GHSA-47cp-rxmj-fwr5), [PKSA-v91r-5yvq-6fb3](https://github.com/web-token/jwt-framework/security/advisories/GHSA-9wrh-rc32-f9pr)) |
 | Magento 2.4.9, Mage-OS 3.5.0 and 3.6.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9), [PKSA-f9j7-4qg7-xnh7](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38)) |
-| PHP 8.1 tools | Flysystem 2.5.0, [laminas-db 2.21.0](https://github.com/laminas/laminas-db/security/advisories/GHSA-5qjh-6q87-93pm) and [laminas-filter 2.41.0](https://github.com/laminas/laminas-filter/security/advisories/GHSA-322h-373j-vqfm) with Magento base 2.4.7-p10 and framework 103.0.7-p10 |
+| PHP 8.1 tools | Flysystem 2.5.0, [laminas-db 2.21.0](https://github.com/laminas/laminas-db/security/advisories/GHSA-5qjh-6q87-93pm), [laminas-filter 2.41.0](https://github.com/laminas/laminas-filter/security/advisories/GHSA-322h-373j-vqfm) and [laminas-session 2.25.1](https://github.com/laminas/laminas-session/security/advisories/GHSA-6m7g-c5jv-w9g5) with Magento base 2.4.7-p10 and framework 103.0.7-p10 |
 | PHP 8.5 tools and unlisted profiles | None |
 
 The platform constraints exclude the patched major versions. The fixed Laminas releases require PHP 8.2 or newer. These exceptions apply only to CI. Check the store's own lock file before deployment.

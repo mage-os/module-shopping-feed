@@ -26,7 +26,8 @@ try {
         && ($versions['magento/framework'] ?? '') === '103.0.7-p10'
         && ($versions['league/flysystem'] ?? '') === '2.5.0'
         && ($versions['laminas/laminas-db'] ?? '') === '2.21.0'
-        && ($versions['laminas/laminas-filter'] ?? '') === '2.41.0';
+        && ($versions['laminas/laminas-filter'] ?? '') === '2.41.0'
+        && ($versions['laminas/laminas-session'] ?? '') === '2.25.1';
     $argv[2] = $legacy ? 'php-8.1-tools:magento/magento2-base:2.4.7-p10' : 'extension and tools on PHP ' . $profile;
     require __DIR__ . '/check-audit-report.php';
 } catch (Throwable $exception) {

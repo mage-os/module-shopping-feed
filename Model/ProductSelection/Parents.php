@@ -11,6 +11,10 @@ use Magento\Catalog\Model\ResourceModel\Product\Relation;
 /** Load direct parents in the feed store, including disabled parents. */
 class Parents
 {
+    /** Parents loaded per collection query. */
+    private const BATCH = 128;
+    /** Cached parents per store; a full batch always fits after a reset. */
+    private const CACHE = 256;
     /** @var list<string> */
     private array $attributes = ['*'];
     /** @var array<int, list<int>> Relations for a bounded range of 500 child IDs. */
@@ -74,34 +78,76 @@ class Parents
             foreach ($rows as $row) {
                 $this->relations[(int)$row['child_id']][] = (int)$row['parent_id'];
             }
+            ksort($this->relations);
             $this->window = $window;
         }
         $ids = $this->relations[$childId] ?? [];
         if (!$ids) {
             return [];
         }
-        if ($this->storeId !== $storeId || count($this->products) >= 256) {
+        if ($this->storeId !== $storeId) {
             $this->products = [];
             $this->storeId = $storeId;
         }
-        $missing = array_values(array_filter($ids, fn ($id) => !array_key_exists($id, $this->products)));
-        if ($missing) {
-            $collection = $this->collectionFactory->create();
-            $collection->setFlag('has_stock_status_filter', true);
-            $collection->setStoreId($storeId)->addStoreFilter($storeId)
-                ->addAttributeToSelect($this->attributes)->addIdFilter($missing);
-            foreach ($missing as $id) {
-                $this->products[$id] = null;
+        if (array_diff_key(array_flip($ids), $this->products)) {
+            if (count($this->products) > self::CACHE - self::BATCH) {
+                $this->products = [];
             }
-            foreach ($collection as $parent) {
-                $this->products[(int)$parent->getId()] = $parent;
-            }
+            $this->load($this->batch($childId, $ids), $storeId);
         }
         // Return only this child's direct parents; never combine relationships between children.
-        $result = array_values(array_filter(array_intersect_key($this->products, array_flip($ids))));
-        if (count($this->products) > 256) {
-            $this->products = [];
+        return array_values(array_filter(array_intersect_key($this->products, array_flip($ids))));
+    }
+
+    /**
+     * The child's uncached parents, then uncached parents of later children in the window, up to one batch.
+     *
+     * @param int $childId
+     * @param list<int> $ids
+     * @return list<int>
+     */
+    private function batch(int $childId, array $ids): array
+    {
+        $batch = [];
+        foreach ($ids as $id) {
+            if (!array_key_exists($id, $this->products)) {
+                $batch[$id] = $id;
+            }
         }
-        return $result;
+        foreach ($this->relations as $child => $parentIds) {
+            if ($child <= $childId) {
+                continue;
+            }
+            foreach ($parentIds as $id) {
+                if (count($batch) >= self::BATCH) {
+                    break 2;
+                }
+                if (!array_key_exists($id, $this->products)) {
+                    $batch[$id] = $id;
+                }
+            }
+        }
+        return array_values($batch);
+    }
+
+    /**
+     * Load parents in one collection query, caching unavailable parents as null.
+     *
+     * @param list<int> $ids
+     * @param int $storeId
+     * @return void
+     */
+    private function load(array $ids, int $storeId): void
+    {
+        $collection = $this->collectionFactory->create();
+        $collection->setFlag('has_stock_status_filter', true);
+        $collection->setStoreId($storeId)->addStoreFilter($storeId)
+            ->addAttributeToSelect($this->attributes)->addIdFilter($ids);
+        foreach ($ids as $id) {
+            $this->products[$id] = null;
+        }
+        foreach ($collection as $parent) {
+            $this->products[(int)$parent->getId()] = $parent;
+        }
     }
 }

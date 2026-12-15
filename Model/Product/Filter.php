@@ -20,6 +20,9 @@ namespace MageOS\ShoppingFeed\Model\Product;
 
 class Filter
 {
+    /** Row key holding the reason a modifier rejected one of the row's values. */
+    public const REJECTED_ROW = '__mageos_rejected_row';
+
     /** @var array<string, list<array{column: string, operation: string, value: string}>>|null */
     private ?array $modifierChains = null;
 
@@ -196,18 +199,24 @@ class Filter
         $modifier = $this->modifierChain;
         $encoding = $this->outputEncoding();
         foreach ($rows as &$row) {
-            foreach ($chains as $column => $chain) {
-                if (array_key_exists($column, $row)) {
-                    $row[$column] = $modifier->apply(
-                        $row[$column],
-                        $chain,
-                        $currency !== '' ? $currency : (string)$this->feed->getConfig('general_currency', ''),
-                        $encoding
-                    );
-                    $row[$column] = $this->finishModifiedValue($row[$column], (string)$column, $encoding);
+            try {
+                foreach ($chains as $column => $chain) {
+                    if (array_key_exists($column, $row)) {
+                        $row[$column] = $modifier->apply(
+                            $row[$column],
+                            $chain,
+                            $currency !== '' ? $currency : (string)$this->feed->getConfig('general_currency', ''),
+                            $encoding
+                        );
+                        $row[$column] = $this->finishModifiedValue($row[$column], (string)$column, $encoding);
+                    }
                 }
+            } catch (\MageOS\ShoppingFeed\Model\Output\InvalidValueException $exception) {
+                // Mark only this row: a composite product's other variants stay exportable.
+                $row[self::REJECTED_ROW] = $exception->getMessage();
             }
         }
+        unset($row);
         return $rows;
     }
 

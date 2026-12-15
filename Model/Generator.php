@@ -608,12 +608,15 @@ class Generator extends DataObject
                     || $productAdapter->getParentAdapter()
                         instanceof \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Configurable);
             try {
+                if (is_array($row) && isset($row[Product\Filter::REJECTED_ROW])) {
+                    throw new Output\InvalidValueException(__((string)$row[Product\Filter::REJECTED_ROW]));
+                }
                 $this->writeFeed($row, true, $requiresItemGroupId);
             } catch (Output\InvalidValueException $exception) {
                 $this->updateCountSkip();
                 $identifier = $row['id'] ?? $row['sku_id'] ?? '';
                 $this->getLogger()->warning(sprintf(
-                    'Skipped XML row %s for product SKU %s: %s Review Columns Map and product data.',
+                    'Skipped row %s for product SKU %s: %s Review Columns Map and product data.',
                     is_scalar($identifier) ? (string)$identifier : '(no id)',
                     $productAdapter->getProduct()?->getSku() ?? '(unknown)',
                     $exception->getMessage()
@@ -1291,10 +1294,13 @@ class Generator extends DataObject
         if ($config instanceof \Magento\Framework\DataObject) {
             $config = $config->getData();
         }
-        return hash('sha256', (string)json_encode(
-            [$this->getFeedFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config],
-            JSON_PARTIAL_OUTPUT_ON_ERROR
-        ));
+        $parts = [$this->getFeedFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config];
+        // RSS presets write the feed name and store URL into the channel header.
+        $parts[] = (string)$this->feed->getData('name');
+        if ($this->isXmlOutput() && $this->feed->getXmlPreset() !== []) {
+            $parts[] = (string)$this->feed->getStore()->getBaseUrl();
+        }
+        return hash('sha256', (string)json_encode($parts, JSON_PARTIAL_OUTPUT_ON_ERROR));
     }
 
     /**

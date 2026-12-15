@@ -1040,9 +1040,15 @@ class AdapterAbstract extends \Magento\Framework\DataObject
     public function map()
     {
         $this->beforeMap();
-        $rows = $this->internalMap();
-        $rows = $this->afterMap($rows);
-        return $rows;
+        try {
+            $rows = $this->internalMap();
+            return $this->afterMap($rows);
+        } catch (\Throwable $exception) {
+            // afterMap() resets the row cache only on success; a caller that skips this product goes on.
+            $this->cache->setCache('row', []);
+            $this->unsetData('mode_parent');
+            throw $exception;
+        }
     }
 
     /**
@@ -1198,7 +1204,10 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             $rows = $this->getFilter()->modifyRows($rows, (string)$this->getData('store_currency_code'));
 
             foreach ($rows as $k => $row) {
-                if (!$this->checkEmptyColumns($row)) {
+                // A rejected row stays so the generator can report it.
+                if (!isset($row[\MageOS\ShoppingFeed\Model\Product\Filter::REJECTED_ROW])
+                    && !$this->checkEmptyColumns($row)
+                ) {
                     unset($rows[$k]);
                 }
             }

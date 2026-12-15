@@ -125,6 +125,41 @@ class ColumnModifiersTest extends TestCase
         ], $result);
     }
 
+    public function testInvalidTextRejectsOnlyItsOwnVariantRow(): void
+    {
+        $feed = $this->feed([ModifierChain::CONFIG_KEY => [
+            ['column' => 'title', 'operation' => 'uppercase'],
+        ]]);
+        $filter = Modifiers::filter()->setFeed($feed);
+        $rows = $filter->modifyRows([
+            ['id' => 'parent', 'title' => 'jacket'],
+            ['id' => 'bad-variant', 'title' => "bad\xC3\x28text"],
+            ['id' => 'good-variant', 'title' => 'jacket m'],
+        ]);
+        self::assertSame(['id' => 'parent', 'title' => 'JACKET'], $rows[0]);
+        self::assertSame('Invalid UTF-8 text in column title.', $rows[1][Filter::REJECTED_ROW]);
+        self::assertSame("bad\xC3\x28text", $rows[1]['title']);
+        self::assertSame(['id' => 'good-variant', 'title' => 'JACKET M'], $rows[2]);
+    }
+
+    public function testMappingFailureStillClearsTheRowCache(): void
+    {
+        $cache = new Cache();
+        $cache->setCache('row', ['title' => 'previous product']);
+        $adapter = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class)
+            ->disableOriginalConstructor()->onlyMethods(['internalMap'])->getMock();
+        $adapter->method('internalMap')->willThrowException(
+            new \MageOS\ShoppingFeed\Model\Output\InvalidValueException(__('Invalid compound value.'))
+        );
+        (new \ReflectionProperty($adapter, 'cache'))->setValue($adapter, $cache);
+        try {
+            $adapter->map();
+            self::fail('Expected the mapping failure to propagate.');
+        } catch (\MageOS\ShoppingFeed\Model\Output\InvalidValueException $exception) {
+            self::assertSame([], $cache->getCache('row'));
+        }
+    }
+
     public function testSaveReloadTransportPreservesOrderLiteralTextAndClearing(): void
     {
         $form = new \MageOS\ShoppingFeed\Model\Adminhtml\FeedFormData();

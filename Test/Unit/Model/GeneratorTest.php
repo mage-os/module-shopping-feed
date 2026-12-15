@@ -245,8 +245,11 @@ class GeneratorTest extends ModelFramework
         int $expectedOffset
     ): void {
         // Like Feed::getConfig(), the settings are a DataObject, and the store view is kept outside them.
-        $settings = new \Magento\Framework\DataObject(['output_params_format' => 'xml', 'xml_root' => 'products']);
+        $settings = new \Magento\Framework\DataObject(
+            ['output_params_format' => 'delimited', 'xml_root' => 'products']
+        );
         $store = 1;
+        $name = 'Google feed';
         /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
         $feed = $this->feedMock;
         /** @var \Magento\Framework\Filesystem\Driver\File&\PHPUnit\Framework\MockObject\MockObject $driver */
@@ -258,6 +261,10 @@ class GeneratorTest extends ModelFramework
         );
         $feed->method('getStoreId')->willReturnCallback(static function () use (&$store) {
             return $store;
+        });
+        // RSS presets write the feed name, which is stored outside the settings, into the channel header.
+        $feed->method('getData')->willReturnCallback(static function ($key = '') use (&$name) {
+            return $key === 'name' ? $name : null;
         });
         $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(['enabled' => true, 'offset' => 100]);
         $this->objectData['batch'] = $batch;
@@ -273,6 +280,8 @@ class GeneratorTest extends ModelFramework
             $settings->setData('xml_root', 'catalog');
         } elseif ($change === 'store') {
             $store = 2;
+        } elseif ($change === 'name') {
+            $name = 'Renamed feed';
         }
 
         (new \ReflectionMethod($model, 'prepareBatchResume'))->invoke($model);
@@ -287,8 +296,44 @@ class GeneratorTest extends ModelFramework
             'unchanged settings' => ['', true, 100],
             'XML root changed' => ['xml_root', true, 0],
             'store view changed' => ['store', true, 0],
+            'feed name changed' => ['name', true, 0],
             'partial file missing' => ['', false, 0],
         ];
+    }
+
+    public function testRejectedVariantRowIsSkippedWhileItsSiblingsAreWritten(): void
+    {
+        $product = $this->getMockBuilder(\Magento\Catalog\Model\Product::class)
+            ->disableOriginalConstructor()->onlyMethods(['getSku'])->getMock();
+        $product->method('getSku')->willReturn('JACKET');
+        $adapter = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class)
+            ->disableOriginalConstructor()->onlyMethods(['isSkipped', 'map', 'getProduct'])->getMock();
+        $adapter->method('isSkipped')->willReturn(false);
+        $adapter->method('getProduct')->willReturn($product);
+        $adapter->method('map')->willReturn([
+            ['id' => 'good', 'title' => 'JACKET'],
+            [
+                'id' => 'bad',
+                'title' => 'x',
+                \MageOS\ShoppingFeed\Model\Product\Filter::REJECTED_ROW => 'Invalid UTF-8 text in column title.',
+            ],
+        ]);
+        $logger = $this->createMock(\MageOS\ShoppingFeed\Model\Logger::class);
+        $logger->expects(self::once())->method('warning')
+            ->with(self::stringContains('Skipped row bad for product SKU JACKET: Invalid UTF-8 text in column title.'));
+        $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
+            ->disableOriginalConstructor()->onlyMethods(['getLogger', 'writeFeed', 'isTestMode'])->getMock();
+        $generator->method('getLogger')->willReturn($logger);
+        $generator->method('isTestMode')->willReturn(false);
+        $feed = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Feed::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $feed->setData('type', 'google_shopping');
+        (new \ReflectionProperty($generator, 'feed'))->setValue($generator, $feed);
+        $generator->expects(self::once())->method('writeFeed')->with(['id' => 'good', 'title' => 'JACKET']);
+
+        (new \ReflectionMethod($generator, 'addProductToFeed'))->invoke($generator, $adapter);
+
+        self::assertSame(1, (new \ReflectionProperty($generator, 'countProductsSkipped'))->getValue($generator));
     }
 
     public function testValueRejectedWhileMappingSkipsOnlyThatProduct(): void

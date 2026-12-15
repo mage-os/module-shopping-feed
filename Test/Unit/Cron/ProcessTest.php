@@ -12,6 +12,7 @@ use MageOS\ShoppingFeed\Model\Feed\Source\Status;
 use MageOS\ShoppingFeed\Model\Generator;
 use MageOS\ShoppingFeed\Model\Generator\Queue;
 use MageOS\ShoppingFeed\Model\Logger;
+use MageOS\ShoppingFeed\Model\Product\Markup;
 use MageOS\ShoppingFeed\Model\ResourceModel\Generator\Queue\Collection;
 use MageOS\ShoppingFeed\Test\Unit\CompatibilityTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -36,6 +37,32 @@ class ProcessTest extends CompatibilityTestCase
 
         $this->assertTrue($subject->released);
         $this->assertFalse($result);
+    }
+
+    public function testMarkupFailureMarksFeedAsErrorInsteadOfPausing(): void
+    {
+        $generator = $this->getMockBuilder(Generator::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['run', 'updateStatus'])
+            ->getMock();
+        $generator->method('run')->willReturnCallback(static function (): void {
+            $jit = ini_get('pcre.jit');
+            $limit = ini_get('pcre.backtrack_limit');
+            ini_set('pcre.jit', '0');
+            ini_set('pcre.backtrack_limit', '100');
+            try {
+                (new Markup())->remove('<style>' . str_repeat('a', 10000) . '</style>');
+            } finally {
+                ini_set('pcre.jit', (string)$jit);
+                ini_set('pcre.backtrack_limit', (string)$limit);
+            }
+        });
+        $generator->expects($this->once())->method('updateStatus')->with(Status::STATUS_ERROR);
+
+        $subject = $this->createProcess($generator, $this->createMock(Logger::class));
+
+        $this->assertFalse($subject->execute());
+        $this->assertTrue($subject->released);
     }
 
     public function testSuccessfulGenerationAlwaysReleasesLock(): void

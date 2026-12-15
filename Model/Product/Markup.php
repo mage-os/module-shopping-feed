@@ -14,7 +14,7 @@ class Markup
      *
      * @param string $field
      * @return string
-     * @throws \MageOS\ShoppingFeed\Model\Exception when a value still exceeds the PCRE limits
+     * @throws \Magento\Framework\Exception\LocalizedException when a value still exceeds the PCRE limits
      */
     public function remove(string $field): string
     {
@@ -46,13 +46,14 @@ REGEX;
      * @param string $pattern
      * @param string $field
      * @return string
-     * @throws \MageOS\ShoppingFeed\Model\Exception
+     * @throws \Magento\Framework\Exception\LocalizedException
      */
     private function replace(string $pattern, string $field): string
     {
         $result = preg_replace($pattern, ' ', $field);
         if ($result === null) {
-            throw new \MageOS\ShoppingFeed\Model\Exception(__(
+            // Not Model\Exception: Cron\Process treats that class as a planned batch pause.
+            throw new \Magento\Framework\Exception\LocalizedException(__(
                 'Could not remove markup from a %1-byte value: %2. '
                 . 'Shorten very long comments or script and style blocks in the product text.',
                 strlen($field),

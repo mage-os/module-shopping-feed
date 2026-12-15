@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MageOS\ShoppingFeed\Test\Unit\Model\Product;
 
-use MageOS\ShoppingFeed\Model\Exception;
+use Magento\Framework\Exception\LocalizedException;
+use MageOS\ShoppingFeed\Model\Exception as FeedException;
 use MageOS\ShoppingFeed\Model\Product\Markup;
 use PHPUnit\Framework\TestCase;
 
@@ -24,9 +25,12 @@ class MarkupTest extends TestCase
         ini_set('pcre.jit', '0');
         ini_set('pcre.backtrack_limit', '100');
         try {
-            $this->expectException(Exception::class);
-            $this->expectExceptionMessage('Could not remove markup');
             (new Markup())->remove('<p>Text</p><style>' . str_repeat('a', 10000) . '</style>');
+            self::fail('Expected the PCRE failure to be reported.');
+        } catch (LocalizedException $exception) {
+            self::assertStringContainsString('Could not remove markup', $exception->getMessage());
+            // Cron\Process treats the module's own exception class as a planned batch pause.
+            self::assertNotInstanceOf(FeedException::class, $exception);
         } finally {
             ini_set('pcre.jit', (string)$jit);
             ini_set('pcre.backtrack_limit', (string)$limit);

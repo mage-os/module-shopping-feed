@@ -318,14 +318,14 @@ class Generator extends DataObject
         $this->feed->setData('generation_run_id', bin2hex(random_bytes(8)));
 
         // Bind the shared logger before validation or events can fail. Each run owns its feed log file:
-        // a preview keeps only its memory handler, any other run drops the previous feed's file handler
-        // and keeps the rest, such as the console handler the CLI command adds.
+        // a preview keeps only its memory handler and the console handler of a CLI SKU test, any other
+        // run drops the previous feed's file handler and keeps the rest, such as that console handler.
         $this->unsetData('feed_log_file');
         $testMode = $this->isTestMode();
         $keptHandlers = array_filter(
             $this->logger->getHandlers(),
             static fn ($handler) => $testMode
-                ? $handler instanceof Logger\Handler\MemoryStream
+                ? $handler instanceof Logger\Handler\MemoryStream || $handler instanceof Logger\Handler\Console
                 : !$handler instanceof \Magento\Framework\Logger\Handler\Base
         );
         $this->logger->resetHandler();

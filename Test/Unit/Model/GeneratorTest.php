@@ -165,7 +165,9 @@ class GeneratorTest extends ModelFramework
         );
         $memory = new \MageOS\ShoppingFeed\Model\Logger\Handler\MemoryStream();
         $previousHandler = new \Monolog\Handler\TestHandler();
-        $logger->pushHandler($previousHandler)->pushHandler($memory);
+        // A CLI SKU test (generate <id> <sku> -v) adds the console handler before the run.
+        $console = new \MageOS\ShoppingFeed\Model\Logger\Handler\Console();
+        $logger->pushHandler($previousHandler)->pushHandler($console)->pushHandler($memory);
         $selection = $this->createMock(\MageOS\ShoppingFeed\Model\ProductSelection\Selection::class);
         $selection->method('beginRun')->willThrowException(
             new \Magento\Framework\Exception\LocalizedException(__('Invalid preview rule'))
@@ -186,7 +188,7 @@ class GeneratorTest extends ModelFramework
         $log = $memory->getLogContent();
         self::assertIsString($log);
         self::assertStringContainsString('Invalid preview rule', $log);
-        self::assertSame([$memory], $logger->getHandlers());
+        self::assertSame([$memory, $console], $logger->getHandlers());
         self::assertFalse($previousHandler->hasErrorRecords());
     }
 

@@ -111,6 +111,24 @@ class Condition extends AbstractProduct
     }
 
     /**
+     * Parse "is one of" lists, including a list that holds only 0.
+     *
+     * Magento splits the saved value only when it is truthy, so a lone "0" stayed a string and
+     * validateAttribute() rejected it for both list operators before applying the negation.
+     *
+     * @return mixed
+     */
+    public function getValueParsed()
+    {
+        $value = parent::getValueParsed();
+        if ($this->isArrayOperatorType() && is_scalar($value) && (string)$value !== '') {
+            $value = [(string)$value];
+            $this->setValueParsed($value);
+        }
+        return $value;
+    }
+
+    /**
      * Compare already-loaded store data; never reload a missing attribute in the default store.
      *
      * @param AbstractModel $model

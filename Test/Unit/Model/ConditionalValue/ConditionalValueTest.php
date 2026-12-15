@@ -110,6 +110,18 @@ class ConditionalValueTest extends CompatibilityTestCase
         self::assertSame('0', $this->mapper->map(['param' => $value]));
     }
 
+    public function testListOperatorsAcceptASingleZero(): void
+    {
+        $value = $this->expression();
+        $value['conditions'] = [['attribute' => 'price', 'operator' => '!()', 'value' => '0']];
+        $this->product->setData('price', 100);
+        self::assertSame('premium', $this->mapper->map(['param' => $value]));
+        $value['conditions'][0]['operator'] = '()';
+        self::assertSame('0', $this->mapper->map(['param' => $value]));
+        $this->product->setData('price', 0);
+        self::assertSame('premium', $this->mapper->map(['param' => $value]));
+    }
+
     public function testNativeMultiselectAndMissingValueSemantics(): void
     {
         $value = $this->expression();

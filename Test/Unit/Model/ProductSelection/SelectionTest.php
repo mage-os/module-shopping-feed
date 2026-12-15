@@ -126,6 +126,17 @@ class SelectionTest extends CompatibilityTestCase
         self::assertTrue($this->selection->isExcluded($this->feed, $this->product));
     }
 
+    public function testListOperatorsAcceptASingleZero(): void
+    {
+        $this->product->setData('price', '100');
+        $this->rules([['attribute' => 'price', 'operator' => '!()', 'value' => '0']]);
+        self::assertFalse($this->selection->isExcluded($this->feed, $this->product));
+        $this->rules([['attribute' => 'price', 'operator' => '()', 'value' => '0']]);
+        self::assertTrue($this->selection->isExcluded($this->feed, $this->product));
+        $this->product->setData('price', '0');
+        self::assertFalse($this->selection->isExcluded($this->feed, $this->product));
+    }
+
     public function testSkuWildcardsAreCaseSensitiveAndTreatRegexCharactersLiterally(): void
     {
         $patterns = ['SHIRT-*-0?' => true, 'shirt-*' => false, 'SHIRT-(red)-*' => false, '*red*' => true];

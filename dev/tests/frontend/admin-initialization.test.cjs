@@ -33,7 +33,7 @@ test('Category mapping initializes with only its declared dependencies and seria
 
 test('Promotion counter works without a global Prototype alias and increments only once', () => {
     const template = readFileSync(resolve(root, 'view/adminhtml/templates/feed/edit/tab/promotions/widget.phtml'), 'utf8');
-    const script = template.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/<\?(?:php|=)[\s\S]*?\?>/g, 'date-format');
+    const script = template.match(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/i)[1].replace(/<\?(?:php|=)[\s\S]*?\?>/g, 'date-format');
     let click;
     const input = { value: '4' };
     const classes = new Set();

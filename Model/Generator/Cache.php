@@ -39,6 +39,17 @@ class Cache
     }
 
     /**
+     * Forget every value, so a new generation cannot read one cached for another feed or store.
+     *
+     * @return $this
+     */
+    public function reset()
+    {
+        $this->cache = [];
+        return $this;
+    }
+
+    /**
      * Store a value under a key path built from the arguments.
      *
      * @param mixed $arguments key or list of keys; "/" separates path segments

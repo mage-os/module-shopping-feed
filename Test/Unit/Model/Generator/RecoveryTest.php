@@ -41,6 +41,8 @@ class RecoveryTest extends TestCase
         ] as $key => $value) {
             (new \ReflectionProperty($generator, $key))->setValue($generator, $value);
         }
+        // The checkpoint records the output it belongs to.
+        $generator->setData('feed_file', '/tmp/feed.txt');
         try {
             $generator->processProductCallback(['row' => ['type_id' => 'simple', 'sku' => 'SKU', 'entity_id' => 1]]);
             self::fail('Expected a resumable batch checkpoint.');
@@ -66,6 +68,7 @@ class RecoveryTest extends TestCase
         foreach ($dependencies as $key => $value) {
             (new \ReflectionProperty($generator, $key))->setValue($generator, $value);
         }
+        $generator->setData('feed_file', '/tmp/feed.txt');
         return $generator;
     }
 
@@ -81,6 +84,8 @@ class RecoveryTest extends TestCase
         $queue->expects($this->once())->method('save')->willReturnCallback(function () use ($queue, $handle) {
             $this->assertFalse(is_resource($handle));
             $this->assertSame(200, $queue->getBatch()->getOffset());
+            // A resume compares this with the current settings before appending to the partial file.
+            $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $queue->getBatch()->getData('output_signature'));
             $this->assertSame(0, $queue->getData('is_read'));
             return $queue;
         });

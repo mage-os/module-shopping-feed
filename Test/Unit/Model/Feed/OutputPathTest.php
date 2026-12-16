@@ -11,6 +11,7 @@ use Magento\Framework\Filesystem\Directory\ReadFactory;
 use Magento\Framework\Filesystem\Directory\WriteFactory;
 use Magento\Framework\Filesystem\Driver\File;
 use Magento\Framework\Filesystem\DriverPool;
+use MageOS\ShoppingFeed\Model\Feed;
 use MageOS\ShoppingFeed\Model\Feed\OutputPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -95,6 +96,52 @@ class OutputPathTest extends TestCase
 
         $this->assertSame($this->root . '/var/log/feed_42.log', $absolutePath);
         $this->assertSame('var/log/feed_42.log', $relativePath);
+    }
+
+    private function xmlFeed(string $format = 'xml', string $promotion = 'promotions_%s.tsv'): Feed
+    {
+        $feed = $this->getMockBuilder(Feed::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $feed->setId(42);
+        $feed->setData('config', new \Magento\Framework\DataObject([
+            'general_feed_dir' => OutputPath::CONFIGURED_BASE_DIRECTORY,
+            'file_feed' => 'products_%s.xml',
+            'file_promotion' => $promotion,
+            'file_log' => 'feed_%s.log',
+            'output_params_format' => $format,
+        ]));
+        return $feed;
+    }
+
+    public function testXmlFeedCanPublishXmlAndDelimitedPromotions(): void
+    {
+        $feed = $this->xmlFeed();
+        $this->subject->validateFeed($feed);
+        self::assertStringEndsWith('/products_42.xml', $this->subject->getFeedFile($feed));
+        self::assertStringEndsWith('/promotions_42.tsv', $this->subject->getPromotionFile($feed));
+    }
+
+    public function testCannotSaveDelimitedFeedWithXmlFilename(): void
+    {
+        $this->expectException(LocalizedException::class);
+        $this->subject->validateFeed($this->xmlFeed('delimited'));
+    }
+
+    public function testStoredDelimitedFeedCannotPublishXml(): void
+    {
+        $this->expectException(LocalizedException::class);
+        $this->subject->getFeedFile($this->xmlFeed('delimited'));
+    }
+
+    public function testCannotSavePromotionsWithXmlFilename(): void
+    {
+        $this->expectException(LocalizedException::class);
+        $this->subject->validateFeed($this->xmlFeed('xml', 'promotions_%s.xml'));
+    }
+
+    public function testStoredPromotionsCannotPublishXml(): void
+    {
+        $this->expectException(LocalizedException::class);
+        $this->subject->getPromotionFile($this->xmlFeed('xml', 'promotions_%s.xml'));
     }
 
     /**

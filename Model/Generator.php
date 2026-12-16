@@ -69,6 +69,9 @@ class Generator extends DataObject
      */
     protected $skippedData = [];
 
+    /** @var array<string, true> Selection exclusions in the current collection product. */
+    private array $selectionExclusions = [];
+
     /**
      * @var \Magento\Catalog\Model\ResourceModel\Product\Collection|null
      */
@@ -93,6 +96,9 @@ class Generator extends DataObject
      * @var Feed
      */
     protected $feed;
+
+    /** @var Output\Xml|null */
+    private ?Output\Xml $xmlWriter = null;
 
     /** @var \MageOS\ShoppingFeed\Model\Feed\Validation\MetaCatalog */
     private $metaCatalogValidator;
@@ -215,6 +221,7 @@ class Generator extends DataObject
      * @param Feed\Validation\PinterestCatalog $pinterestCatalogValidator
      * @param Feed\Validation\OpenAiGoogleCompatible $openAiGoogleCompatibleValidator
      * @param Logger\Rotator $logRotator
+     * @param \MageOS\ShoppingFeed\Model\ProductSelection\Selection $productSelection
      * @param Generator\Queue|null $queue
      * @param string|null $testSku
      * @param array $data
@@ -245,6 +252,7 @@ class Generator extends DataObject
         \MageOS\ShoppingFeed\Model\Feed\Validation\PinterestCatalog $pinterestCatalogValidator,
         \MageOS\ShoppingFeed\Model\Feed\Validation\OpenAiGoogleCompatible $openAiGoogleCompatibleValidator,
         \MageOS\ShoppingFeed\Model\Logger\Rotator $logRotator,
+        private \MageOS\ShoppingFeed\Model\ProductSelection\Selection $productSelection,
         ?\MageOS\ShoppingFeed\Model\Generator\Queue $queue = null,
         $testSku = null,
         $data = []
@@ -305,6 +313,41 @@ class Generator extends DataObject
             );
         }
 
+        // Marks one generation (a batch counts as one) so compiled modifiers and validated rules held by
+        // shared services are rebuilt from the current configuration, even when the feed object is reused.
+        $this->feed->setData('generation_run_id', bin2hex(random_bytes(8)));
+        // The class cache is shared by every generation in the process. Values such as the shipping
+        // calculator, origin and weights belong to one feed and store, so start each run empty.
+        $this->cache->reset();
+
+        // Bind the shared logger before validation or events can fail. Each run owns its feed log file:
+        // a preview keeps only its memory handler and the console handler of a CLI SKU test, any other
+        // run drops the previous feed's file handler and keeps the rest, such as that console handler.
+        $this->unsetData('feed_log_file');
+        $testMode = $this->isTestMode();
+        $keptHandlers = array_filter(
+            $this->logger->getHandlers(),
+            static fn ($handler) => $testMode
+                ? $handler instanceof Logger\Handler\MemoryStream || $handler instanceof Logger\Handler\Console
+                : !$handler instanceof \Magento\Framework\Logger\Handler\Base
+        );
+        $this->logger->resetHandler();
+        // pushHandler() prepends, so push in reverse to keep the original order.
+        foreach (array_reverse($keptHandlers) as $handler) {
+            $this->logger->pushHandler($handler);
+        }
+        $logger = $this->getLogger();
+        try {
+            $this->productSelection->beginRun($this->feed->getData(
+                'config',
+                \MageOS\ShoppingFeed\Model\ProductSelection\Selection::CONFIG_KEY
+            ));
+        } catch (\Magento\Framework\Exception\LocalizedException $exception) {
+            $logger->error($exception->getMessage());
+            $this->updateStatus(\MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_ERROR);
+            throw $exception;
+        }
+
         $this->eventManager->dispatch(
             sprintf('mageos_shopping_feed_before_generate_%s', $this->feed->getData('type')),
             [
@@ -334,6 +377,7 @@ class Generator extends DataObject
         }
 
         $logger->notice(sprintf('START %s FEED #%s', strtoupper($this->feed->getType()), $this->feed->getId()));
+        $this->prepareBatchResume();
 
         // Run any custom pre-generation processes
         //$this->runPreHook();
@@ -361,6 +405,11 @@ class Generator extends DataObject
             $addedItems = $addedItems - (int)$this->batch->getOffset();
         }
 
+        if (!$this->isTestMode() && $this->isXmlOutput() && $this->batch !== null
+            && (!$this->batch->isEnabled() || $this->getTotalItems() <= $this->currentIteration)
+        ) {
+            $this->fileDriver->fileWrite($this->getTemporaryHandle(), $this->getXmlWriter()->footer());
+        }
         $this->closeTemporaryHandle()
             ->copyDataFromTemporaryFeedFile();
 
@@ -402,6 +451,7 @@ class Generator extends DataObject
      */
     public function processProductCallback($args)
     {
+        $this->selectionExclusions = [];
         $row = $args['row'];
 
         // Skip if product type is not enabled
@@ -491,9 +541,7 @@ class Generator extends DataObject
     public function getCollection()
     {
         if ($this->collection === null) {
-            if ($this->isTestMode()) {
-                $this->collectionProvider->setTestSku($this->testSku);
-            }
+            $this->collectionProvider->setTestSku($this->testSku);
             $this->collection = $this->collectionProvider
                 ->getCollection($this->feed);
 
@@ -514,9 +562,7 @@ class Generator extends DataObject
     public function getTotalItems()
     {
         if (!$this->hasData('total_items')) {
-            if ($this->isTestMode()) {
-                $this->collectionProvider->setTestSku($this->testSku);
-            }
+            $this->collectionProvider->setTestSku($this->testSku);
             $countCollection = $this->collectionProvider->getCollection($this->feed);
             $countCollection->getSelect()->reset(\Magento\Framework\DB\Select::GROUP);
             $this->setData('total_items', $countCollection->getSize());
@@ -538,7 +584,18 @@ class Generator extends DataObject
         }
 
         if (!$productAdapter->isSkipped()) {
-            $rows = $productAdapter->map();
+            try {
+                $rows = $productAdapter->map();
+            } catch (Output\InvalidValueException $exception) {
+                // A value rejected while mapping, such as invalid text a modifier cannot transform.
+                $this->updateCountSkip();
+                $this->getLogger()->warning(sprintf(
+                    'Skipped product SKU %s: %s Review Columns Map and product data.',
+                    $productAdapter->getProduct()?->getSku() ?? '(unknown)',
+                    $exception->getMessage()
+                ));
+                return $this;
+            }
         }
 
         foreach ($rows as $row) {
@@ -550,7 +607,22 @@ class Generator extends DataObject
                 && ($productAdapter instanceof \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Configurable
                     || $productAdapter->getParentAdapter()
                         instanceof \MageOS\ShoppingFeed\Model\Product\Adapter\Type\Configurable);
-            $this->writeFeed($row, true, $requiresItemGroupId);
+            try {
+                if ($row instanceof Output\RejectedRow) {
+                    throw new Output\InvalidValueException(__($row->reason));
+                }
+                $this->writeFeed($row, true, $requiresItemGroupId);
+            } catch (Output\InvalidValueException $exception) {
+                $this->updateCountSkip();
+                $values = $row instanceof Output\RejectedRow ? $row->row : $row;
+                $identifier = $values['id'] ?? $values['sku_id'] ?? '';
+                $this->getLogger()->warning(sprintf(
+                    'Skipped row %s for product SKU %s: %s Review Columns Map and product data.',
+                    is_scalar($identifier) ? (string)$identifier : '(no id)',
+                    $productAdapter->getProduct()?->getSku() ?? '(unknown)',
+                    $exception->getMessage()
+                ));
+            }
         }
         return $this;
     }
@@ -602,8 +674,8 @@ class Generator extends DataObject
                 default => [$this->metaCatalogValidator, 'Meta Catalog'],
             };
             $validation = ($isPinterestFeed || $isOpenAiFeed)
-                ? $validator->validate($fields, $requiresItemGroupId)
-                : $validator->validate($fields);
+                ? $validator->validate(Output\MappedValue::text($fields), $requiresItemGroupId)
+                : $validator->validate(Output\MappedValue::text($fields));
             $identifier = $fields[$isTikTokFeed ? 'sku_id' : 'id'] ?? null;
             $id = is_scalar($identifier) ? (string)$identifier : '(no id)';
             if ($validation['errors']) {
@@ -633,6 +705,30 @@ class Generator extends DataObject
             if (isset($fields['sale_price_effective_date'])) {
                 $fields['sale_price_effective_date'] = '';
             }
+        }
+
+        if ($this->isXmlOutput()) {
+            $writer = $this->getXmlWriter();
+            $output = [];
+            foreach ($this->getOutputColumns(false) as $map) {
+                $output[$map['column']] = $fields[$map['column']] ?? '';
+            }
+            $xml = $addNewLine ? $writer->row($output) : $writer->header();
+            if ($this->isTestMode()) {
+                $preview = [];
+                foreach (Output\MappedValue::text($output) as $name => $values) {
+                    foreach (is_array($values) ? $values : [$values] as $value) {
+                        $preview[] = ['label' => $name, 'value' => $value];
+                    }
+                }
+                $this->testOutput[] = $preview;
+            } else {
+                $this->fileDriver->fileWrite($this->getTemporaryHandle(), $xml);
+            }
+            if ($addNewLine) {
+                $this->countProductsExported++;
+            }
+            return $this;
         }
 
         $params = $this->getWriteFeedParams();
@@ -790,7 +886,9 @@ class Generator extends DataObject
             $handle = $this->fileDriver->fileOpen($this->getFeedFile() . '.tmp', $mode);
 
             // Microsoft TSV uses plain UTF-8 so the first header has no BOM prefix.
-            if ($mode === "w" && $this->feed->getData('type') !== 'microsoft_merchant_center') {
+            if ($mode === "w" && !$this->isXmlOutput()
+                && $this->feed->getData('type') !== 'microsoft_merchant_center'
+            ) {
                 $this->fileDriver->fileWrite($handle, self::UTF8_BOM);
             }
 
@@ -925,6 +1023,32 @@ class Generator extends DataObject
     }
 
     /**
+     * Check the explicitly selected output format.
+     *
+     * @return bool
+     */
+    private function isXmlOutput(): bool
+    {
+        return $this->feed->getConfig('output_params_format', 'delimited') === 'xml';
+    }
+
+    /**
+     * Build and validate the XML configuration once per generation process.
+     *
+     * @return Output\Xml
+     */
+    private function getXmlWriter(): Output\Xml
+    {
+        if ($this->xmlWriter === null) {
+            $writer = $this->feed->createXmlWriter();
+            // Feeds saved before the duplicate check existed must not silently drop a mapped value.
+            $writer->validateColumns(array_column($this->getOutputColumns(false), 'column'));
+            $this->xmlWriter = $writer;
+        }
+        return $this->xmlWriter;
+    }
+
+    /**
      * Log skipped products and progress, and save progress messages, at the configured interval.
      *
      * @return $this
@@ -983,6 +1107,28 @@ class Generator extends DataObject
     {
         $this->countProductsSkipped = $this->countProductsSkipped + $val;
         return $this;
+    }
+
+    /**
+     * Count each rejected output candidate once, even when an adapter evaluates it repeatedly.
+     *
+     * @param int|string|null $productId
+     * @param int|string|null $parentId
+     * @return void
+     */
+    public function addSelectionExclusion($productId, $parentId = null): void
+    {
+        $key = $productId . ':' . $parentId;
+        if (isset($this->selectionExclusions[$key])) {
+            return;
+        }
+        $this->selectionExclusions[$key] = true;
+        $reason = 'product selection conditions did not match.';
+        if ($parentId !== null) {
+            $reason .= ' Parent context: ' . $parentId . '.';
+        }
+        $this->addSkippedProduct($reason, $productId);
+        $this->updateCountSkip();
     }
 
     /**
@@ -1092,6 +1238,7 @@ class Generator extends DataObject
         // Flush output before making the next offset available to another worker.
         $this->closeTemporaryHandle();
         $this->batch->setOffset($this->currentIteration);
+        $this->batch?->setData('output_signature', $this->getOutputSignature());
 
         if ($this->queue !== null && $this->queue->getId()) {
             $this->queue->setBatch($this->batch);
@@ -1101,6 +1248,62 @@ class Generator extends DataObject
             return true;
         }
         return false;
+    }
+
+    /**
+     * Restart a resumed batch from the first product when its partial file no longer matches the feed.
+     *
+     * Appending to a partial file written with other settings, such as a different XML root, would
+     * publish a malformed document. The last published file stays in place until a full run completes.
+     *
+     * @return void
+     */
+    protected function prepareBatchResume(): void
+    {
+        $batch = $this->batch;
+        if ($batch === null || $this->isTestMode() || !$batch->isEnabled() || $batch->isNew()) {
+            return;
+        }
+        $reason = null;
+        if ($batch->getData('output_signature') !== $this->getOutputSignature()) {
+            $reason = 'the feed settings or file name changed';
+        } elseif (!$this->fileDriver->isExists($this->getFeedFile() . '.tmp')) {
+            $reason = 'its partial file is missing';
+        }
+        if ($reason === null) {
+            return;
+        }
+        $this->getLogger()->warning(sprintf(
+            'Restarting batch generation from the first product because %s since the previous batch.',
+            $reason
+        ));
+        $batch->setData('offset', 0);
+        $this->currentIteration = 0;
+        $this->countProductsExported = 0;
+        $this->countProductsSkipped = 0;
+    }
+
+    /**
+     * Fingerprint of everything that shapes the partial file: its path, feed type, store view and settings.
+     *
+     * @return string
+     */
+    private function getOutputSignature(): string
+    {
+        // Feed settings are a DataObject, whose protected data json_encode() would serialize as {}.
+        $config = $this->feed->getConfig();
+        if ($config instanceof \Magento\Framework\DataObject) {
+            $config = $config->getData();
+        }
+        $parts = [$this->getFeedFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config];
+        // RSS presets build the document from the preset itself and write the feed name and store URL.
+        $parts[] = (string)$this->feed->getData('name');
+        $preset = $this->isXmlOutput() ? $this->feed->getXmlPreset() : [];
+        if ($preset !== []) {
+            $parts[] = $preset;
+            $parts[] = (string)$this->feed->getStore()->getBaseUrl();
+        }
+        return hash('sha256', (string)json_encode($parts, JSON_PARTIAL_OUTPUT_ON_ERROR));
     }
 
     /**

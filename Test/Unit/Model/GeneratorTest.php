@@ -74,6 +74,133 @@ class GeneratorTest extends ModelFramework
         );
     }
 
+    public function testSelectionFailureBindsTheFeedLoggerBeforeValidation(): void
+    {
+        $feed = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Feed::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $feed->setData('id', 123);
+        $logger = $this->createMock(\MageOS\ShoppingFeed\Model\Logger::class);
+        $selection = $this->createMock(\MageOS\ShoppingFeed\Model\ProductSelection\Selection::class);
+        $exception = new \Magento\Framework\Exception\LocalizedException(__('Invalid rule'));
+        $selection->method('validate')->willThrowException($exception);
+        $selection->method('beginRun')->willThrowException($exception);
+        $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
+            ->disableOriginalConstructor()->onlyMethods(['getLogger', 'updateStatus'])->getMock();
+        // Each run starts with an empty shared cache, before anything else can fail.
+        $cache = $this->createMock(\MageOS\ShoppingFeed\Model\Generator\Cache::class);
+        $cache->expects(self::once())->method('reset');
+        $dependencies = ['feed' => $feed, 'logger' => $logger, 'productSelection' => $selection, 'cache' => $cache];
+        foreach ($dependencies as $name => $value) {
+            (new \ReflectionProperty(\MageOS\ShoppingFeed\Model\Generator::class, $name))
+                ->setValue($generator, $value);
+        }
+        $generator->expects(self::once())->method('getLogger')->willReturn($logger);
+        $logger->expects(self::once())->method('error')->with('Invalid rule');
+        $generator->expects(self::once())->method('updateStatus')->with(5);
+        $this->expectException(\Magento\Framework\Exception\LocalizedException::class);
+        $generator->run();
+    }
+
+    public function testRepeatedSelectionChecksCountOneCandidatePerParentContext(): void
+    {
+        $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $generator->addSelectionExclusion(7);
+        $generator->addSelectionExclusion(7);
+        $generator->addSelectionExclusion(7, 10);
+        $generator->addSelectionExclusion(7, 10);
+        $generator->addSelectionExclusion(7, 20);
+        self::assertSame(3, $generator->getCountProductsSkipped());
+        $logged = (new \ReflectionProperty($generator, 'skippedData'))->getValue($generator);
+        self::assertCount(3, $logged);
+        foreach ($logged as $ids) {
+            self::assertSame([7], $ids);
+        }
+    }
+
+    /**
+     * The CLI command adds a console handler before the run; a failure reason must still reach it.
+     */
+    public function testGenerationKeepsConsoleHandlerAndReplacesPreviousFeedLogFile(): void
+    {
+        $feed = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Feed::class)
+            ->disableOriginalConstructor()->onlyMethods(['saveStatus'])->getMock();
+        $feed->setData('id', 123);
+        $previousFile = $this->createMock(\Magento\Framework\Logger\Handler\Base::class);
+        $currentFile = $this->createMock(\Magento\Framework\Logger\Handler\Base::class);
+        $handlerFactory = $this->createMock(\MageOS\ShoppingFeed\Model\Logger\HandlerFactory::class);
+        $handlerFactory->expects(self::once())->method('create')->willReturn($currentFile);
+        $logger = new \MageOS\ShoppingFeed\Model\Logger($handlerFactory);
+        $console = new \Monolog\Handler\TestHandler();
+        $logger->pushHandler($previousFile)->pushHandler($console);
+        $selection = $this->createMock(\MageOS\ShoppingFeed\Model\ProductSelection\Selection::class);
+        $selection->method('beginRun')->willThrowException(
+            new \Magento\Framework\Exception\LocalizedException(__('Invalid selection rule'))
+        );
+        $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        foreach ([
+            'feed' => $feed,
+            'logger' => $logger,
+            'productSelection' => $selection,
+            'outputPath' => $this->createMock(\MageOS\ShoppingFeed\Model\Feed\OutputPath::class),
+            'scopeConfig' => $this->createMock(\Magento\Framework\App\Config\ScopeConfigInterface::class),
+            'cache' => new \MageOS\ShoppingFeed\Model\Generator\Cache(),
+        ] as $name => $value) {
+            (new \ReflectionProperty(\MageOS\ShoppingFeed\Model\Generator::class, $name))
+                ->setValue($generator, $value);
+        }
+        try {
+            $generator->run();
+            self::fail('Expected the invalid selection to fail.');
+        } catch (\Magento\Framework\Exception\LocalizedException $exception) {
+            self::assertSame('Invalid selection rule', $exception->getMessage());
+        }
+        self::assertSame([$console, $currentFile], $logger->getHandlers());
+        self::assertTrue($console->hasErrorThatContains('Invalid selection rule'));
+    }
+
+    public function testPreviewKeepsMemoryDiagnosticsAndDropsPreviousFeedHandlers(): void
+    {
+        $feed = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Feed::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $feed->setData('id', 123);
+        $logger = new \MageOS\ShoppingFeed\Model\Logger(
+            $this->createMock(\MageOS\ShoppingFeed\Model\Logger\HandlerFactory::class)
+        );
+        $memory = new \MageOS\ShoppingFeed\Model\Logger\Handler\MemoryStream();
+        $previousHandler = new \Monolog\Handler\TestHandler();
+        // A CLI SKU test (generate <id> <sku> -v) adds the console handler before the run.
+        $console = new \MageOS\ShoppingFeed\Model\Logger\Handler\Console();
+        $logger->pushHandler($previousHandler)->pushHandler($console)->pushHandler($memory);
+        $selection = $this->createMock(\MageOS\ShoppingFeed\Model\ProductSelection\Selection::class);
+        $selection->method('beginRun')->willThrowException(
+            new \Magento\Framework\Exception\LocalizedException(__('Invalid preview rule'))
+        );
+        $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $dependencies = [
+            'feed' => $feed, 'logger' => $logger, 'productSelection' => $selection,
+            'cache' => new \MageOS\ShoppingFeed\Model\Generator\Cache(),
+        ];
+        foreach ($dependencies as $name => $value) {
+            (new \ReflectionProperty(\MageOS\ShoppingFeed\Model\Generator::class, $name))
+                ->setValue($generator, $value);
+        }
+        $generator->setTestSku('preview-sku');
+        try {
+            $generator->run();
+            self::fail('Expected invalid preview selection to fail.');
+        } catch (\Magento\Framework\Exception\LocalizedException $exception) {
+            self::assertSame('Invalid preview rule', $exception->getMessage());
+        }
+        $log = $memory->getLogContent();
+        self::assertIsString($log);
+        self::assertStringContainsString('Invalid preview rule', $log);
+        self::assertSame([$memory, $console], $logger->getHandlers());
+        self::assertFalse($previousHandler->hasErrorRecords());
+    }
+
     /** @dataProvider temporaryFileEncodingCases */
     #[\PHPUnit\Framework\Attributes\DataProvider('temporaryFileEncodingCases')]
     public function testTemporaryFileEncoding(string $type, bool $batchEnabled, bool $newBatch, bool $expectBom): void
@@ -108,6 +235,165 @@ class GeneratorTest extends ModelFramework
             'Google later batch' => ['google_shopping', true, false, false],
             'Generic full feed' => ['generic', false, false, true],
         ];
+    }
+
+    /** @dataProvider batchResumeCases */
+    #[\PHPUnit\Framework\Attributes\DataProvider('batchResumeCases')]
+    public function testBatchResumeRestartsWhenThePartialFileNoLongerMatches(
+        string $change,
+        bool $partialFileExists,
+        int $expectedOffset
+    ): void {
+        // Like Feed::getConfig(), the settings are a DataObject, and the store view is kept outside them.
+        $settings = new \Magento\Framework\DataObject(
+            ['output_params_format' => 'delimited', 'xml_root' => 'products']
+        );
+        $store = 1;
+        $name = 'Google feed';
+        /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
+        $feed = $this->feedMock;
+        /** @var \Magento\Framework\Filesystem\Driver\File&\PHPUnit\Framework\MockObject\MockObject $driver */
+        $driver = $this->fileDriverMock;
+        $feed->method('getConfig')->willReturnCallback(
+            static function ($key = null, $default = null) use ($settings) {
+                return $key === null ? $settings : ($settings->getData($key) ?? $default);
+            }
+        );
+        $feed->method('getStoreId')->willReturnCallback(static function () use (&$store) {
+            return $store;
+        });
+        // RSS presets write the feed name, which is stored outside the settings, into the channel header.
+        $feed->method('getData')->willReturnCallback(static function ($key = '') use (&$name) {
+            return $key === 'name' ? $name : null;
+        });
+        $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(['enabled' => true, 'offset' => 100]);
+        $this->objectData['batch'] = $batch;
+        $driver->method('isExists')->with('/tmp/feed.xml.tmp')->willReturn($partialFileExists);
+        // The published file is only replaced after a complete run.
+        $driver->expects($this->never())->method('rename');
+        $this->createModel();
+        $model = $this->model;
+        self::assertNotNull($model);
+        $model->setData('feed_file', '/tmp/feed.xml');
+        $batch->setData('output_signature', (new \ReflectionMethod($model, 'getOutputSignature'))->invoke($model));
+        if ($change === 'xml_root') {
+            $settings->setData('xml_root', 'catalog');
+        } elseif ($change === 'store') {
+            $store = 2;
+        } elseif ($change === 'name') {
+            $name = 'Renamed feed';
+        }
+
+        (new \ReflectionMethod($model, 'prepareBatchResume'))->invoke($model);
+
+        self::assertSame($expectedOffset, $batch->getOffset());
+    }
+
+    /** @return array<string, array{string, bool, int}> */
+    public static function batchResumeCases(): array
+    {
+        return [
+            'unchanged settings' => ['', true, 100],
+            'XML root changed' => ['xml_root', true, 0],
+            'store view changed' => ['store', true, 0],
+            'feed name changed' => ['name', true, 0],
+            'partial file missing' => ['', false, 0],
+        ];
+    }
+
+    public function testRejectedVariantRowIsSkippedWhileItsSiblingsAreWritten(): void
+    {
+        $product = $this->getMockBuilder(\Magento\Catalog\Model\Product::class)
+            ->disableOriginalConstructor()->onlyMethods(['getSku'])->getMock();
+        $product->method('getSku')->willReturn('JACKET');
+        $adapter = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class)
+            ->disableOriginalConstructor()->onlyMethods(['isSkipped', 'map', 'getProduct'])->getMock();
+        $adapter->method('isSkipped')->willReturn(false);
+        $adapter->method('getProduct')->willReturn($product);
+        // A merchant column may carry any name, including the one an earlier draft used as a marker.
+        $merchantColumns = ['id' => 'other', '__mageos_rejected_row' => 'merchant value'];
+        $adapter->method('map')->willReturn([
+            ['id' => 'good', 'title' => 'JACKET'],
+            new \MageOS\ShoppingFeed\Model\Output\RejectedRow(
+                ['id' => 'bad', 'title' => 'x'],
+                'Invalid UTF-8 text in column title.'
+            ),
+            $merchantColumns,
+        ]);
+        $logger = $this->createMock(\MageOS\ShoppingFeed\Model\Logger::class);
+        $logger->expects(self::once())->method('warning')
+            ->with(self::stringContains('Skipped row bad for product SKU JACKET: Invalid UTF-8 text in column title.'));
+        $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
+            ->disableOriginalConstructor()->onlyMethods(['getLogger', 'writeFeed', 'isTestMode'])->getMock();
+        $generator->method('getLogger')->willReturn($logger);
+        $generator->method('isTestMode')->willReturn(false);
+        $feed = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Feed::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $feed->setData('type', 'google_shopping');
+        (new \ReflectionProperty($generator, 'feed'))->setValue($generator, $feed);
+        $written = [];
+        $generator->expects(self::exactly(2))->method('writeFeed')->willReturnCallback(
+            function (array $row) use (&$written, $generator) {
+                $written[] = $row;
+                return $generator;
+            }
+        );
+
+        (new \ReflectionMethod($generator, 'addProductToFeed'))->invoke($generator, $adapter);
+
+        self::assertSame([['id' => 'good', 'title' => 'JACKET'], $merchantColumns], $written);
+        self::assertSame(1, (new \ReflectionProperty($generator, 'countProductsSkipped'))->getValue($generator));
+    }
+
+    public function testRssPresetContentIsPartOfTheBatchSignature(): void
+    {
+        $preset = ['header' => '<rss><channel>', 'item' => 'item', 'footer' => '</channel></rss>'];
+        $store = $this->createMock(\Magento\Store\Model\Store::class);
+        $store->method('getBaseUrl')->willReturn('https://store.test/');
+        $feed = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Feed::class)
+            ->disableOriginalConstructor()->onlyMethods(['getXmlPreset', 'getStore'])->getMock();
+        $feed->setData('config', new \Magento\Framework\DataObject(['output_params_format' => 'xml']));
+        $feed->method('getStore')->willReturn($store);
+        $feed->method('getXmlPreset')->willReturnCallback(static function () use (&$preset) {
+            return $preset;
+        });
+        $generator = (new \ReflectionClass(\MageOS\ShoppingFeed\Model\Generator::class))
+            ->newInstanceWithoutConstructor();
+        (new \ReflectionProperty($generator, 'feed'))->setValue($generator, $feed);
+        $generator->setData('feed_file', '/tmp/feed.xml');
+        $signature = new \ReflectionMethod($generator, 'getOutputSignature');
+
+        $before = $signature->invoke($generator);
+        // A module update can change the canonical preset without touching saved settings.
+        $preset['footer'] = '</channel></rss><!-- v2 -->';
+
+        self::assertNotSame($before, $signature->invoke($generator));
+    }
+
+    public function testValueRejectedWhileMappingSkipsOnlyThatProduct(): void
+    {
+        $product = $this->getMockBuilder(\Magento\Catalog\Model\Product::class)
+            ->disableOriginalConstructor()->onlyMethods(['getSku'])->getMock();
+        $product->method('getSku')->willReturn('BAD-TEXT');
+        $adapter = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class)
+            ->disableOriginalConstructor()->onlyMethods(['isSkipped', 'map', 'getProduct'])->getMock();
+        $adapter->method('isSkipped')->willReturn(false);
+        $adapter->method('getProduct')->willReturn($product);
+        $adapter->method('map')->willThrowException(
+            new \MageOS\ShoppingFeed\Model\Output\InvalidValueException(__('Invalid UTF-8 text in column description.'))
+        );
+        $logger = $this->createMock(\MageOS\ShoppingFeed\Model\Logger::class);
+        $logger->expects(self::once())->method('warning')
+            ->with(self::stringContains('Skipped product SKU BAD-TEXT: Invalid UTF-8 text in column description.'));
+        $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
+            ->disableOriginalConstructor()->onlyMethods(['getLogger', 'writeFeed', 'isTestMode'])->getMock();
+        $generator->method('getLogger')->willReturn($logger);
+        $generator->method('isTestMode')->willReturn(false);
+        $generator->expects(self::never())->method('writeFeed');
+
+        (new \ReflectionMethod($generator, 'addProductToFeed'))->invoke($generator, $adapter);
+
+        self::assertSame(1, (new \ReflectionProperty($generator, 'countProductsSkipped'))->getValue($generator));
     }
 
     public function testConfiguredEnclosureEscapeAndDefaultValueAreUsed(): void
@@ -303,6 +589,40 @@ class GeneratorTest extends ModelFramework
             'Magento\Catalog\Model\ResourceModel\Product\Collection',
             $this->model->getCollection()
         );
+    }
+
+    /** @dataProvider collectionScopeMethods */
+    #[\PHPUnit\Framework\Attributes\DataProvider('collectionScopeMethods')]
+    public function testFullGenerationClearsSharedPreviewScope(string $method): void
+    {
+        $provider = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\CollectionProvider::class)
+            ->disableOriginalConstructor()->onlyMethods(['getCollection'])->getMock();
+        $activeSku = new \ReflectionProperty($provider, 'testSku');
+        $collection = $this->createMock(\Magento\Catalog\Model\ResourceModel\Product\Collection::class);
+        $provider->method('getCollection')->willReturn($collection);
+        $this->objectData['collectionProvider'] = $provider;
+        $collection->method('getSelect')->willReturn($this->createMock(\Magento\Framework\DB\Select::class));
+        $collection->method('getSize')->willReturnCallback(
+            static function () use ($activeSku, $provider): int {
+                return $activeSku->getValue($provider) === null ? 2 : 1;
+            }
+        );
+
+        $this->objectData['testSku'] = 'preview-sku';
+        $this->createModel();
+        $preview = $this->model->$method();
+        self::assertSame(1, $method === 'getCollection' ? $preview->getSize() : $preview);
+
+        $this->objectData['testSku'] = null;
+        $this->createModel();
+        $full = $this->model->$method();
+        self::assertSame(2, $method === 'getCollection' ? $full->getSize() : $full);
+    }
+
+    /** @return list<array{string}> */
+    public static function collectionScopeMethods(): array
+    {
+        return [['getCollection'], ['getTotalItems']];
     }
 
     public function testProcessProductCallbackSkippedPhpLimit()
@@ -679,7 +999,12 @@ class GeneratorTest extends ModelFramework
         $this->assertInstanceOf('MageOS\ShoppingFeed\Model\Generator', $this->model->run());
     }
 
-    protected function setTestRunMocks()
+    /**
+     * Configure the generation collaborators.
+     *
+     * @param array<string, mixed> $settings
+     */
+    protected function setTestRunMocks(array $settings = [])
     {
         $this->expectReturn($this->dateTimeMock, 'getTimestamp', 1000000);
         $this->expectReturn($this->feedMock, 'getType', 'generic');
@@ -691,7 +1016,14 @@ class GeneratorTest extends ModelFramework
         $this->expectReturn($this->feedMock, 'getColumnsMap', []);
         $this->feedMock->expects($this->any())
             ->method('getConfig')
-            ->will($this->returnCallback(function ($key, $default = '') {
+            ->will($this->returnCallback(function ($key = null, $default = '') use ($settings) {
+                // Like Feed::getConfig(), no key returns the whole settings object.
+                if ($key === null) {
+                    return new \Magento\Framework\DataObject($settings);
+                }
+                if (array_key_exists($key, $settings)) {
+                    return $settings[$key];
+                }
                 switch ($key) {
                     case 'filters_product_types':
                         return ['simple','configurable','bundle','virtual','downloadable'];
@@ -720,6 +1052,52 @@ class GeneratorTest extends ModelFramework
         $this->expectSelf($this->iteratorMock, 'walk');
 
         $this->objectData['queue'] = null;
+    }
+
+    /** @dataProvider xmlBatchCases */
+    #[\PHPUnit\Framework\Attributes\DataProvider('xmlBatchCases')]
+    public function testXmlBatchDocumentBoundaries(bool $enabled, int $offset, int $total, string $expected): void
+    {
+        $this->setTestRunMocks(['output_params_format' => 'xml', 'output_params_xml_header' => '<products>']);
+        /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
+        $feed = $this->feedMock;
+        /** @var \Magento\Framework\Filesystem\Driver\File&\PHPUnit\Framework\MockObject\MockObject $driver */
+        $driver = $this->fileDriverMock;
+        $feed->method('getId')->willReturn(1);
+        $feed->method('getUploadCollection')->willReturn([]);
+        $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch([
+            'enabled' => $enabled, 'offset' => $offset,
+        ]);
+        $this->objectData['batch'] = $batch;
+        // Later batches resume a checkpoint written with the same settings and partial file.
+        $driver->method('isExists')->willReturn(true);
+        $writes = [];
+        $driver->method('fileWrite')->willReturnCallback(
+            function ($handle, $value) use (&$writes) {
+                $writes[] = $value;
+                return strlen($value);
+            }
+        );
+        $driver->expects($total <= $offset ? $this->once() : $this->never())->method('rename');
+        $this->createModel();
+        self::assertNotNull($this->model);
+        $model = $this->model;
+        $model->setData('total_items', $total);
+        $batch->setData('output_signature', (new \ReflectionMethod($model, 'getOutputSignature'))->invoke($model));
+        (new \ReflectionProperty($this->model, 'currentIteration'))->setValue($this->model, $offset);
+        $this->model->run();
+        self::assertSame($expected, implode('', $writes));
+    }
+
+    /** @return array<string, array{bool, int, int, string}> */
+    public static function xmlBatchCases(): array
+    {
+        return [
+            'empty full feed' => [false, 0, 0, "<products>\n</products>\n"],
+            'first batch' => [true, 0, 2, "<products>\n"],
+            'middle batch' => [true, 1, 2, ''],
+            'last batch' => [true, 2, 2, "</products>\n"],
+        ];
     }
 
     public function testDesctruct()

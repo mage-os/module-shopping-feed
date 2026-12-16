@@ -93,6 +93,30 @@ class ShippingProviderTest extends ModelFramework
         $this->assertEquals($expected, $this->model->getShipping($this->adapterMock));
     }
 
+    public function testEachGenerationGetsACalculatorForItsOwnAdapter(): void
+    {
+        // The calculator keeps its first adapter and territory, so it must not outlive a generation.
+        $cache = new \MageOS\ShoppingFeed\Model\Generator\Cache();
+        $first = $this->createMock(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class);
+        $second = $this->createMock(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class);
+        $factory = $this->shippingFactoryMock;
+        self::assertInstanceOf(\PHPUnit\Framework\MockObject\MockObject::class, $factory);
+        $factory->expects(self::exactly(2))->method('create')->willReturnCallback(
+            static fn (array $data) => $data['adapter'] === $first ? 'us calculator' : 'ca calculator'
+        );
+        $provider = $this->objectManagerHelper->getObject(
+            'MageOS\ShoppingFeed\Model\Generator\Cache\ShippingProvider',
+            ['cache' => $cache, 'shippingFactory' => $factory]
+        );
+        self::assertInstanceOf(\MageOS\ShoppingFeed\Model\Generator\Cache\ShippingProvider::class, $provider);
+
+        self::assertSame('us calculator', $provider->getShipping($first));
+        // The repeat within a generation reuses the calculator, so the factory runs once per generation.
+        $provider->getShipping($first);
+        $cache->reset();
+        self::assertSame('ca calculator', $provider->getShipping($second));
+    }
+
     public function testGetCache()
     {
         $this->_testGetCache();

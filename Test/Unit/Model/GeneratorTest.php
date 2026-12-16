@@ -1016,7 +1016,11 @@ class GeneratorTest extends ModelFramework
         $this->expectReturn($this->feedMock, 'getColumnsMap', []);
         $this->feedMock->expects($this->any())
             ->method('getConfig')
-            ->will($this->returnCallback(function ($key, $default = '') use ($settings) {
+            ->will($this->returnCallback(function ($key = null, $default = '') use ($settings) {
+                // Like Feed::getConfig(), no key returns the whole settings object.
+                if ($key === null) {
+                    return new \Magento\Framework\DataObject($settings);
+                }
                 if (array_key_exists($key, $settings)) {
                     return $settings[$key];
                 }

@@ -4015,12 +4015,6 @@ parameters:
 			path: Test/Integration/FeedStatePersistenceTest.php
 
 		-
-			message: '#^Parameter \#2 \$haystack of method PHPUnit\\Framework\\Assert\:\:assertStringContainsString\(\) expects string, string\|false given\.$#'
-			identifier: argument.type
-			count: 3
-			path: Test/Unit/Block/Adminhtml/Feed/Test/ResultTest.php
-
-		-
 			message: '#^Method MageOS\\ShoppingFeed\\Test\\Unit\\Block\\Adminhtml\\FeedTest\:\:permissions\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1

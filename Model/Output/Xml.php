@@ -8,28 +8,74 @@ use Magento\Framework\Exception\LocalizedException;
 /** Serializes one item at a time so batches do not retain a feed document in memory. */
 class Xml
 {
+    private const FEED_NAMESPACES = [
+        'http://www.w3.org/XML/1998/namespace',
+        'http://www.w3.org/2001/XMLSchema-instance',
+        'http://www.w3.org/2005/Atom',
+        'http://purl.org/dc/elements/1.1/',
+        'http://base.google.com/ns/1.0',
+    ];
+
     /**
      * @param string $header Opening document markup, including namespace declarations
      * @param string $item Qualified item element name
      * @param string $footer Closing document markup
      * @param string[] $optional Columns omitted when empty; * selects all columns
      * @param string[] $cdata Columns serialized as CDATA; * selects all columns
+     * @param string[] $additionalNamespaces Recipient namespace URIs registered by an extension
      */
     public function __construct(
         private readonly string $header,
         private readonly string $item,
         private readonly string $footer,
         private readonly array $optional = [],
-        private readonly array $cdata = []
+        private readonly array $cdata = [],
+        array $additionalNamespaces = []
     ) {
         $this->validateName($item);
-        if (preg_match('/<!\s*(?:DOCTYPE|ENTITY)/i', $header . $footer)) {
+        $wrapper = $header . $footer;
+        if (str_contains($wrapper, "\0")) {
+            throw new LocalizedException(__('XML output must be well-formed XML 1.0 with UTF-8 encoding.'));
+        }
+        if (preg_match('/<!\s*(?:DOCTYPE|ENTITY)/i', $wrapper)) {
             throw new LocalizedException(__('XML output does not allow DTD or entity declarations.'));
         }
-        $empty = $this->validateDocument($header . $footer);
+        $empty = $this->validateDocument($wrapper);
         $probe = $this->validateDocument($header . "<$item/><$item/>" . $footer);
         if ($probe->getElementsByTagName('*')->length !== $empty->getElementsByTagName('*')->length + 2) {
             throw new LocalizedException(__('XML wrappers must contain item elements as markup.'));
+        }
+        $this->validateWrapper($probe, $additionalNamespaces);
+    }
+
+    /**
+     * Check the parsed wrapper once, including declarations that only mapped columns will use.
+     *
+     * Rows can add qualified names and text, but cannot introduce namespace bindings or instructions.
+     *
+     * @param \DOMDocument $document
+     * @param string[] $additionalNamespaces
+     * @return void
+     * @throws LocalizedException
+     */
+    private function validateWrapper(\DOMDocument $document, array $additionalNamespaces): void
+    {
+        $xpath = new \DOMXPath($document);
+        if ($xpath->evaluate('boolean(//processing-instruction())')) {
+            throw new LocalizedException(__('XML output does not allow processing instructions.'));
+        }
+        $namespaces = $xpath->query('//namespace::*');
+        if ($namespaces === false) {
+            throw new LocalizedException(__('The XML namespaces could not be validated.'));
+        }
+        foreach ($namespaces as $namespace) {
+            $uri = (string)$namespace->nodeValue;
+            if ($uri !== '' && !str_starts_with($uri, 'urn:')
+                && !in_array($uri, self::FEED_NAMESPACES, true)
+                && !in_array($uri, $additionalNamespaces, true)
+            ) {
+                throw new LocalizedException(__('The XML wrapper contains an unregistered namespace.'));
+            }
         }
     }
 

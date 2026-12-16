@@ -469,7 +469,7 @@ Run these Admin, persistence, generation, and batch scenarios on the target inst
 1. Create a custom feed, select XML, set an `.xml` filename, and save a header, item element, footer, optional columns, and CDATA columns. Reload and verify every value.
 2. Map a product containing ampersands, Unicode, and `]]>`; map a zero value, an empty optional value, and repeated image values. Generate and parse the downloaded file. Check values and tag counts.
 3. Generate with one product per batch, then with no matching products. Verify exactly one header/footer and publication only after the final batch.
-4. Publish a valid feed, then try saving malformed wrappers or an undeclared namespace. Save must fail. Separately inject invalid stored configuration in a disposable fixture; generation must fail and preserve the published file.
+4. Publish a valid feed, then try saving malformed wrappers, an undeclared prefix, an unregistered namespace or a processing instruction. Each save must fail. Use a disposable fixture with invalid stored settings and verify that generation fails and preserves the published file. Confirm that delimited and promotion files reject `.xml` names.
 5. Run Test SKU; verify mapped values still render. Switch to delimited output, save/reload, and compare the generated CSV/TSV with the prior output.
 6. Configure the same XML options in an extension preset and create a feed from it. Verify defaults survive save/reload and generation.
 

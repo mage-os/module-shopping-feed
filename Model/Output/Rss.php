@@ -21,9 +21,14 @@ class Rss extends Xml
      * @param array<string,mixed> $preset Canonical destination defaults, never saved wrapper overrides
      * @param string $title
      * @param string $link
+     * @param string[] $additionalNamespaces Recipient namespace URIs registered by an extension
      */
-    public function __construct(array $preset, string $title, string $link)
-    {
+    public function __construct(
+        array $preset,
+        string $title,
+        string $link,
+        array $additionalNamespaces = []
+    ) {
         $this->aliases = $preset['xml_field_aliases'] ?? [];
         $this->compounds = $preset['xml_compound_fields'] ?? [];
         $this->lists = array_filter(explode(',', $preset['xml_list_fields'] ?? ''));
@@ -34,7 +39,9 @@ class Rss extends Xml
             strtr($preset['xml_header'], ['{{title}}' => $escape($title), '{{link}}' => $escape($link)]),
             $preset['xml_item'],
             $preset['xml_footer'],
-            ['*']
+            ['*'],
+            [],
+            $additionalNamespaces
         );
     }
 

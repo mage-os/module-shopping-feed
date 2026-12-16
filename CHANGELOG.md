@@ -15,6 +15,7 @@ All notable changes to this project will be documented here.
 
 ### Changed
 
+- The XML writer validates wrapper instructions and namespace declarations on save and generation. Only XML feeds can use `.xml` filenames. Delimited feeds and promotions accept `.txt`, `.csv` and `.tsv`.
 - **Replace Empty Values now treats `0` as a value. This can change the output of existing feeds.** Up to 1.2.5 a replacement rule that produced `0` (a zero quantity, fee or price) was treated as empty: the next rule for that column ran, and a static replacement of `0` was ignored. A rule that produces `0` now ends the chain and `0` is written. Feeds with more than one replacement rule for a column, or with `0` as a static replacement, should be compared before and after the upgrade. Parent value inheritance is unchanged.
 - XML output removes characters that XML 1.0 cannot carry (control characters such as a pasted vertical tab, and the noncharacters U+FFFE and U+FFFF) from product values and keeps the row. Text that is not valid UTF-8 still skips the row, with the SKU and column in the log.
 

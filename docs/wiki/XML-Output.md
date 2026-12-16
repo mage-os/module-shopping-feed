@@ -1,6 +1,6 @@
 # XML Output
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-12-16.
 
 Select **XML** in the feed's **General > Output Format** field and set **File Name** to a name ending in `.xml`. Existing feeds default to delimited output.
 
@@ -27,7 +27,7 @@ These capabilities are included in the 1.3.0 candidate and are absent from 1.2.5
 
 1. Open **Catalog > Mage-OS Shopping Feed > Feeds Management** and configure one of the six supported channel feeds. Use a test copy with no schedule or uploads while validating the change.
 2. In **General**, set **Output Format** to **XML**.
-3. Set **File Name** to a distinct filename ending in `.xml`, for example `google_products_%s.xml`. `%s` becomes the feed ID. The format selector does not rename the file, and a `.xml` extension by itself does not select XML output.
+3. Set **File Name** to a distinct filename ending in `.xml`, for example `google_products_%s.xml`. `%s` becomes the feed ID. Changing the format keeps the existing filename. Switch the filename back to `.txt`, `.csv` or `.tsv` when returning to delimited output. Promotions always use one of these three extensions.
 4. Review **Columns Map**. Keep the preset's normal column names; it supplies namespaces and supported field conversions. Do not enter an XML header, item wrapper, or footer for these channel feeds.
 5. Save and reopen the feed. Use **Test Feed** for representative products, including empty optional values, punctuation, multiple images, and shipping where applicable. Review the preview log for skipped rows.
 6. Generate the complete test feed and download it. Open it in an XML-aware editor or parse it, for example with `xmllint --noout google_products_123.xml`. Check the actual elements and values as well as the generation log. Test Feed shows mapped values and serialization errors, not the finished XML document.
@@ -78,11 +78,25 @@ Keep the XML declaration at the very start of the header, with no leading whites
 
 ## Validation and failed rows
 
+The XML declaration is optional. Other processing instructions are unsupported. Both saving and generation check the entire wrapper, including unused namespace declarations. You can use unqualified names, `urn:` namespaces, Google Shopping, Atom, Dublin Core Elements, XML and XML Schema Instance. For other recipient namespaces, ask your extension developer to register the exact URI before saving the feed.
+
 Output uses XML 1.0 and UTF-8. The existing product text cleanup still applies before serialization. CDATA controls serialization, not whether product HTML is retained. Saving validates element names, declared namespaces, and wrapper syntax. Unicode XML names are supported. DTDs and entity declarations are prohibited. Characters that XML 1.0 cannot carry, such as a vertical tab pasted into a description, are removed from the value and the row is kept. Text that is not valid UTF-8 or a malformed mapped compound value skips only the affected row; View Log and Test Feed identify the source SKU, mapped row ID, and column. Correct the product data or mapping and regenerate. Configuration and file-write errors still stop generation and preserve the previously published feed.
 
 The header is written once at the start. The footer is written after the final batch, before the temporary file is published. An empty feed is a complete XML document. Test SKU continues to show mapped values in the admin preview and validates XML serialization; it does not display the full XML document.
 
 ## Preset configuration
+
+To support an additional recipient vocabulary, add its namespace URI to the XML writer's `additionalNamespaces` argument in your extension's global `etc/di.xml`. The same setting applies to the RSS subclass. Register only data vocabularies required by the recipient. For example, a recipient that specifies `https://example.org/catalog` would use the following configuration inside `<config>`.
+
+```xml
+<type name="MageOS\ShoppingFeed\Model\Output\Xml">
+    <arguments>
+        <argument name="additionalNamespaces" xsi:type="array">
+            <item name="catalog" xsi:type="string">https://example.org/catalog</item>
+        </argument>
+    </arguments>
+</type>
+```
 
 An extension can configure XML output in `mageos_shopping_feed.xml`. Add these fields after `encoding` in the preset's existing `default_feed_config/output_params` section:
 

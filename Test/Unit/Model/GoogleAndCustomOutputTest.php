@@ -110,6 +110,22 @@ class GoogleAndCustomOutputTest extends TestCase
         self::assertSame(1, $generator->getCountProductsSkipped());
     }
 
+    public function testStoredUnsupportedWrapperStopsGenerationBeforeTheFirstWrite(): void
+    {
+        $writes = [];
+        $generator = $this->writer('generic', ['id'], ',', $writes, [
+            'output_params_format' => 'xml',
+            'output_params_xml_footer' => '</products><?inventory preview?>',
+        ]);
+        $this->expectException(\Magento\Framework\Exception\LocalizedException::class);
+        $this->expectExceptionMessage('XML output does not allow processing instructions.');
+        try {
+            $this->write($generator, ['id' => 'id'], false);
+        } finally {
+            self::assertSame([], $writes);
+        }
+    }
+
     public function testInvalidXmlConfigurationStillStopsGeneration(): void
     {
         $writes = [];

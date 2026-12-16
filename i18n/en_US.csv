@@ -622,6 +622,10 @@ XML values must be scalar: %1.,XML values must be scalar: %1.
 Invalid UTF-8 in column %1.,Invalid UTF-8 in column %1.
 Invalid XML element name: %1.,Invalid XML element name: %1.
 XML output does not allow DTD or entity declarations.,XML output does not allow DTD or entity declarations.
+XML output does not allow processing instructions.,XML output does not allow processing instructions.
+The XML namespaces could not be validated.,The XML namespaces could not be validated.
+The XML wrapper contains an unregistered namespace.,The XML wrapper contains an unregistered namespace.
+"Select XML output or use a .txt, .csv or .tsv file name.","Select XML output or use a .txt, .csv or .tsv file name."
 XML output must be well-formed XML 1.0 with UTF-8 encoding.,XML output must be well-formed XML 1.0 with UTF-8 encoding.
 This lists only allowed currencies on the store view. WARNING: Changing to a currency which is not displayed on frontend can lead to feed being rejected with provider! Don\,This lists only allowed currencies on the store view. WARNING: Changing to a currency which is not displayed on frontend can lead to feed being rejected with provider! Don\
 It\,It\

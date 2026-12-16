@@ -34,6 +34,50 @@ class XmlOutputTest extends TestCase
         self::assertSame('1', $document->getElementsByTagNameNS('urn:google', 'id')->item(0)?->textContent);
     }
 
+    /**
+     * @dataProvider unsupportedWrappers
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unsupportedWrappers')]
+    public function testRejectsUnsupportedWrappersBeforeWritingRows(string $header, string $footer): void
+    {
+        $this->expectException(\Magento\Framework\Exception\LocalizedException::class);
+        new Xml($header, 'item', $footer);
+    }
+
+    /** @return array<string,array{string,string}> */
+    public static function unsupportedWrappers(): array
+    {
+        return [
+            'prolog instruction' => ['<?inventory preview?><catalog>', '</catalog>'],
+            'nested instruction' => ['<catalog><?inventory preview?>', '</catalog>'],
+            'trailing instruction' => ['<catalog>', '</catalog><?inventory preview?>'],
+            'default namespace' => ['<catalog xmlns="http://www.w3.org/1999/xhtml">', '</catalog>'],
+            'unused prefix' => ['<catalog xmlns:m="http://www.w3.org/2000/svg">', '</catalog>'],
+            'rebound prefix' => [
+                '<catalog xmlns:m="urn:merchant"><group xmlns:m="https://example.org/custom">',
+                '</group></catalog>'
+            ],
+            'nested declaration in footer' => ['<catalog>', '<meta xmlns="https://example.org/custom"/></catalog>'],
+            'null byte' => ['<catalog>', "</catalog>\0"],
+        ];
+    }
+
+    public function testRegisteredNamespaceAndLiteralInstructionTextArePreserved(): void
+    {
+        $writer = new Xml(
+            '<?xml version="1.0"?><catalog xmlns:m="https://example.org/catalog" version="1">',
+            'm:item',
+            '</catalog>',
+            [],
+            ['notes'],
+            ['merchant' => 'https://example.org/catalog']
+        );
+        $writer->validateColumns(['m:id', 'notes']);
+        $row = $writer->row(['m:id' => '1', 'notes' => '<?inventory preview?>']);
+        self::assertStringContainsString('<m:id>1</m:id>', $row);
+        self::assertStringContainsString('<![CDATA[<?inventory preview?>]]>', $row);
+    }
+
     public function testUnicodeElementNames(): void
     {
         $writer = new Xml('<éléments>', 'élément', '</éléments>');

@@ -44,6 +44,9 @@ class XmlConfigurationTest extends TestCase
                 'output_params_xml_optional_columns' => '*'], false],
             ['generic', ['output_params_xml_header' => ' <?xml version="1.0"?><products>'], false],
             ['generic', ['output_params_xml_footer' => '</wrong>'], false],
+            ['generic', ['output_params_xml_footer' => '</products><?inventory preview?>'], false],
+            ['generic', ['output_params_xml_header' => '<products xmlns:m="https://example.org/unregistered">',
+                'columns_product_columns' => [['column' => 'm:id']]], false],
             ['generic', ['output_params_xml_header' =>
                 '<!DOCTYPE products SYSTEM "file:///etc/passwd"><products>'], false],
             ['openai_google_compatible', [], false],

@@ -1,12 +1,12 @@
 # TikTok Catalog
 
-> Documentation baseline: 1.3.0. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
 The **TikTok Catalog** preset defaults to a quoted UTF-8 CSV file for product catalogs in TikTok Ads Manager. It shares the module's generation, Test Feed, scheduling, and upload tools. An actual TikTok catalog import has not been verified.
 
 ## Create and map the feed
 
-Choose the preset in **Catalog > Mage-OS Shopping Feed > Feeds Management**, select a store view and currency, then review **Columns Map**. The default file is `mageos_tiktok_catalog_<feed_id>.csv` in `pub/media/mageos-shopping-feed`.
+Choose the preset in **Catalog > Mage-OS Shopping Feed > Feeds Management**, select a store view and currency, then review **Columns Map**. The default file is `tiktok_catalog_<feed_id>.csv` in `pub/media/mageos-shopping-feed`.
 
 The default map has 24 fields. TikTok uses `sku_id` as its required product identifier. This defaults to the Magento product ID; keep the mapping stable and match it to your TikTok Pixel content IDs. Configurable children share their parent's SKU in `item_group_id`, with distinct option fragments in their product links. Links include `utm_source=tiktok_catalog`.
 

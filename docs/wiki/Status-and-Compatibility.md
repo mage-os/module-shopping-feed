@@ -43,7 +43,7 @@ The package currently declares:
 * Magento Inventory APIs for source-level Local Inventory output
 * `phpseclib/phpseclib:^3.0` for the module-scoped SFTP transport
 
-Release 1.2.4 passed all 37 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/39372608509) at `75dd335f930aef78ae693f62c3039e469c2d26f6`. The platform profiles cover Mage-OS 3.5.0/3.6.0 and Magento Open Source 2.4.7-p10, 2.4.8-p5, and 2.4.9. Checks include installation, unit and integration tests, DI compilation, coding standards, PHPStan level 8 with baseline-growth enforcement, and locked dependency audits. The declared Magento 2.4.6-p15 floor has dependency/syntax checks, not installed-store acceptance; the PHP 8.1 development graph resolves the exact legacy 2.4.7-p10/Flysystem set described below.
+Release 1.2.4 passed all 37 [post-merge CI jobs](https://github.com/mage-os/module-shopping-feed/actions/runs/39372608509) at `75dd335f930aef78ae693f62c3039e469c2d26f6`. The platform profiles cover Mage-OS 3.5.0/3.6.0 and Magento Open Source 2.4.7-p10, 2.4.8-p5, and 2.4.9. Checks include installation, unit and integration tests, DI compilation, coding standards, PHPStan level 8 with baseline-growth enforcement, and locked dependency audits. The declared Magento 2.4.6-p15 floor has dependency/syntax checks, not installed-store acceptance; the PHP 8.1 development graph resolves the exact legacy 2.4.7-p10/Flysystem set described below.
 
 Mage-OS 3.5.0 on PHP 8.4.24 was also verified locally on Magebox with Hyva, including full-store Google Shopping generation, price and stock comparisons, and configurable deep links. See [Release 1.0.0](Release-1-0-0) for that historical scope and its limits. The October 8 hardening candidate has separate PHP 8.4.26, Hyvä 1.5.2, and Nebula 0.9.0 acceptance evidence.
 
@@ -59,9 +59,9 @@ The module retains Magento's standard Admin grid and provides an optional native
 
 The integration activates automatically when the Nebula modules and theme are active. It adds no required Nebula package and does not change unrelated Admin screens. Mass actions retain the module's existing POST, form-key, and ACL checks. The grid excludes feed configuration and upload credentials.
 
-The tested local combination and remaining limits are recorded in the [Admin compatibility report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-25-admin-compatibility.md). Storefront Hyva support is a separate feature.
+The tested local combination and remaining limits are recorded in the [Admin compatibility report](https://github.com/mage-os/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-25-admin-compatibility.md). Storefront Hyva support is a separate feature.
 
-A separate fresh Mage-OS 3.5.0 installation with no Nebula packages passed Composer installation, schema updates, DI compilation, production-mode generation, and standard Admin browser checks. This covered both the default Mage-OS Admin grid and Magento's classic Admin theme. See the [installation without Nebula report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-without-nebula-acceptance.md) for the exact scope and the additional keyword-search and editor-initialization fixes.
+A separate fresh Mage-OS 3.5.0 installation with no Nebula packages passed Composer installation, schema updates, DI compilation, production-mode generation, and standard Admin browser checks. This covered both the default Mage-OS Admin grid and Magento's classic Admin theme. See the [installation without Nebula report](https://github.com/mage-os/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-without-nebula-acceptance.md) for the exact scope and the additional keyword-search and editor-initialization fixes.
 
 ## Feed support
 

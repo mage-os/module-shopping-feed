@@ -2,7 +2,7 @@
 
 Google Promotions is a companion file generated from an enabled Google Shopping feed. It maps selected Magento cart price rules into promotion rows and can add matching promotion IDs to product rows.
 
-> Documentation baseline: release 1.2.4 (`v1.2.4`); earlier acceptance is identified by version. Last reviewed: 2026-10-20.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 **Date persistence in 1.2.0:** localized date display is separate from `Y/m/d` storage. All four effective/display dates pass two saves and companion generation in disposable Mage-OS, Magento 2.4.8/2.4.9 Docker, and the updated `mageos-latest` deployment. Already-erased dates require recovery from a configuration backup; the fix does not reconstruct them. See [Admin UI Component forms](Admin-UI-Component-Forms).
 
@@ -49,8 +49,10 @@ The Admin limits titles to 60 characters and notes when a shipping promotion has
 The default companion filename is:
 
 ```text
-pub/media/mageos-shopping-feed/mageos_shopping_feed_promotion_<feed_id>.txt
+pub/media/mageos-shopping-feed/shopping_feed_promotion_<feed_id>.txt
 ```
+
+The Promotions file stays tab-delimited even when the product feed uses XML. Keep a separate `.txt`, `.tsv` or `.csv` filename for it.
 
 The file includes promotion ID, product applicability, title, effective dates, display dates, redemption channel, Shopping ads and free-listing destinations, offer type, coupon code, and minimum purchase amount.
 

@@ -2,7 +2,7 @@
 
 This is the compact operational reference for the current Mage-OS module identity.
 
-> Documentation baseline: release 1.2.4 (`v1.2.4`); earlier acceptance is identified by version. Last reviewed: 2026-10-20.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 ## Identity
 
@@ -40,7 +40,9 @@ This is the compact operational reference for the current Mage-OS module identit
 | Per-feed lock | `var/tmp/mageos_shopping_feed_<feed_id>.lock` |
 | In-progress feed | Configured final path with `.tmp` appended |
 
-Feed output is restricted to `pub/media/mageos-shopping-feed` and safe subdirectories. Supported configured file extensions are `txt`, `csv`, `tsv`, and `xml`.
+Feed output is restricted to `pub/media/mageos-shopping-feed` and safe subdirectories.
+
+The filename defaults apply to new feeds. Check **General > File Name** for an existing feed. `%s` expands to the feed ID. Delimited files and the Promotions companion accept `.txt`, `.csv` or `.tsv`. The `.xml` extension is reserved for [XML output](XML-Output). Changing the format leaves the filename unchanged.
 
 ## Global settings
 
@@ -55,7 +57,7 @@ Feed output is restricted to `pub/media/mageos-shopping-feed` and safe subdirect
 
 ## Upload requirements
 
-In 1.2.4, each SFTP destination requires a trusted **SFTP Host Key Fingerprint** (`SHA256:...`) after `bin/magento setup:upgrade`. Missing or mismatched pins prevent authentication. FTP is explicitly unencrypted. See [Uploads](Uploads) for credential retention and verification. Admin Test Feed requires **Generate Feed** permission; View Log uses the grid permission.
+Since 1.2.4, each SFTP destination requires a trusted **SFTP Host Key Fingerprint** (`SHA256:...`) after `bin/magento setup:upgrade`. Missing or mismatched pins prevent authentication. FTP is explicitly unencrypted. See [Uploads](Uploads) for credential retention and verification. Admin Test Feed requires **Generate Feed** permission; View Log uses the grid permission.
 
 ## Built-in cron schedule
 

@@ -1,12 +1,12 @@
 # OpenAI / ChatGPT (Google-compatible, beta)
 
-> Documentation baseline: release 1.2.4 (`v1.2.4`); earlier acceptance is identified by version. Last reviewed: 2026-10-20.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 **Confirm the format before use.** The bundled preset retains its historical Google-compatible name and validator. OpenAI's public [product specification](https://developers.openai.com/commerce/specs/file-upload/products), checked October 20, 2026, now documents an OpenAI-format contract and no longer contains the previously linked Google-compatible section. This preset has not been updated to that contract. A locally valid file does not prove current OpenAI compatibility, ingestion, or ChatGPT display.
 
 The differences include:
 
-| Area | Bundled 1.2.4 preset | Current public OpenAI format |
+| Area | Bundled 1.3.0 preset | Current public OpenAI format |
 | --- | --- | --- |
 | Seller | No `seller_name` column; the historical guide relied on registration | `seller_name` is required per row; registration does not supply it |
 | URLs | `link`, `image_link`, `additional_image_link` | `url`, `image_url`, `additional_image_urls` |
@@ -18,7 +18,7 @@ This is a format gap requiring separate implementation and acceptance. Do not re
 
 ## Existing preset behavior
 
-Choose **OpenAI / ChatGPT (Google-compatible, beta)** in **Catalog > Mage-OS Shopping Feed > Feeds Management**. It produces quoted UTF-8 TSV at `pub/media/mageos-shopping-feed/mageos_openai_google_compatible_<feed_id>.tsv` and uses the shared UI Component editor, generation queue, Test Feed, schedules, and uploads. Test Feed requires **Generate Feed** permission in 1.2.4.
+Choose **OpenAI / ChatGPT (Google-compatible, beta)** in **Catalog > Mage-OS Shopping Feed > Feeds Management**. This preset supports delimited output only. It produces quoted UTF-8 TSV at `pub/media/mageos-shopping-feed/openai_google_compatible_<feed_id>.tsv` and uses the shared UI Component editor, generation queue, Test Feed, schedules, and uploads. Test Feed requires **Generate Feed** permission.
 
 The default map has 29 columns. IDs use Magento product IDs. Configurable children share their parent's SKU in `item_group_id`, retain mapped attributes, and link to the parent with option fragments. Product links include `utm_source=openai_google_compatible`. Keep IDs and option combinations stable and unique.
 
@@ -30,7 +30,7 @@ Condition defaults to `new`. Map real used/refurbished condition where applicabl
 
 ## Local validation and freshness
 
-Generation and **Test Feed** use the same row validator. It checks required cells, plain-text title and description limits, its stock and condition values, credential-free HTTP(S) links, variant group IDs, identifiers, prices, and dates. Invalid rows are skipped with reasons in the feed log. Add explicit [Limit column output](Filters-and-Transformations#limit-column-output) rows for the local 150-character title and 5000-character description limits; preset limits are not applied automatically in 1.2.4.
+Generation and **Test Feed** use the same row validator. It checks required cells, plain-text title and description limits, its stock and condition values, credential-free HTTP(S) links, variant group IDs, identifiers, prices, and dates. Invalid rows are skipped with reasons in the feed log. Add explicit [Limit column output](Filters-and-Transformations#limit-column-output) rows for the local 150-character title and 5000-character description limits. Preset limits are not applied automatically in 1.3.0.
 
 The local validator requires a positive sale price below the regular price in the same currency; invalid sale relationships reject the row. Sale intervals require a sale price, and date-only boundaries cover the full UTC day. It allows zero regular price only with mobile category `267` or `4745` and a valid same-currency `subscription_cost`. This historical exception does not establish acceptance under the current public format, which calls for positive regular discovery prices.
 

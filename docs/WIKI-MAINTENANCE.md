@@ -41,7 +41,7 @@ Prefer text for third-party interfaces such as Google Merchant Center because th
 5. Merge the reviewed source change into the module repository. Release-state copy can be prepared in the release PR, but publish it to the wiki only after the corresponding release is available.
 6. If the Wiki feature is unavailable, obtain approval to enable it in repository settings.
 7. Initialize the GitHub Wiki with `Home.md` if it does not exist.
-8. Clone `https://github.com/mage-os-lab/module-shopping-feed.wiki.git`.
+8. Clone `https://github.com/mage-os/module-shopping-feed.wiki.git`.
 9. Copy the reviewed page set into the wiki checkout.
 10. Review the wiki diff and commit it separately.
 11. Obtain approval for the exact wiki commit and destination.

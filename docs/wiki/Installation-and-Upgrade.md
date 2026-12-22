@@ -20,7 +20,7 @@ Run `setup:upgrade` to widen `mageos_shopping_feed_shipping.value` from `varchar
 4. Selecting XML does not rename the file. Choose an `.xml` name and validate the recipient format before changing its URL or enabling delivery.
 5. Before a downgrade, restore pre-upgrade configuration or remove new rules/directives/modifiers and switch back to delimited output. Older versions cannot be assumed to interpret new settings. Restore matching code/lock and database backups with schedules/uploads disabled, then verify output.
 
-The older checklists below are cumulative: pre-1.2.5 upgrades need the product exclusion attribute; pre-1.2.4 SFTP destinations need trusted fingerprints. See the [full notes](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md).
+For a direct upgrade to 1.3.0, use the Composer commands above once. Apply the checks below for each version you cross. In particular, pre-1.2.5 upgrades need the product exclusion attribute; pre-1.2.4 SFTP destinations need trusted fingerprints. See the [full notes](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md).
 
 ## Upgrading from 1.2.4 to 1.2.5
 
@@ -103,7 +103,7 @@ There is no old/new editor switch. Restoring the previous package and rebuilding
 
 ## Composer installation
 
-The package is listed on [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed). Install the stable 1.2 line:
+Check that [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed) lists 1.3.0 and that your distribution allows it before running these commands.
 
 ```bash
 composer require 'mage-os/module-shopping-feed:^1.3.0'
@@ -124,9 +124,9 @@ Place or symlink the source at:
 app/code/MageOS/ShoppingFeed
 ```
 
-Use the `v1.3.0` tag for a reproducible installation, and record its resolved commit. Earlier tags remain available for historical installations.
+Confirm that [the repository tags](https://github.com/mage-os/module-shopping-feed/tags) include `v1.3.0` before installing from source. Record the commit that tag resolves to. Earlier tags remain available for historical installations.
 
-A source copy does not install its Composer dependencies. Compare the application's installed packages with the tag's `require` section, including `phpseclib/phpseclib:^3.0`, and install missing compatible runtime dependencies through the application's root Composer project. Do not also install a second copy of `mage-os/module-shopping-feed`.
+A source copy does not install its Composer dependencies. Compare the application's installed packages with the tag's `require` section, including `magento/module-rule` for the condition editor and `phpseclib/phpseclib:^3.0` for SFTP, and install missing compatible runtime dependencies through the application's root Composer project. Do not also install a second copy of `mage-os/module-shopping-feed`.
 
 Then run:
 
@@ -165,7 +165,7 @@ Upgrade through the same installation path used for the module:
 
 ## Upgrading from 1.0 to 1.1
 
-This is the historical 1.1 procedure. The `^1.1` constraint below can resolve a newer 1.x release, including 1.2.5. For a current upgrade, also follow every applicable later checklist, especially the required SFTP fingerprint and `setup:upgrade` step.
+This is the historical 1.1 procedure. The `^1.1` constraint below can resolve a newer 1.x release, including 1.3.0. For a current upgrade, also follow every applicable later checklist, especially the required SFTP fingerprint and `setup:upgrade` step.
 
 Version 1.1.0 requires `setup:upgrade`: encrypted upload passwords now use a `text` column, and standard-grid keyword search uses a full-text index on feed names. Complete DI compilation and static-content deployment where your deployment process requires them, then clear caches so the corrected Admin JavaScript loads.
 

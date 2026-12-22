@@ -2,7 +2,7 @@
 
 Schedules decide when work enters the queue. A separate worker consumes queued work and generates feed files.
 
-> Documentation baseline: release 1.2.4 (`v1.2.4`); earlier acceptance is identified by version. Last reviewed: 2026-10-20.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 ## Enable module cron processing
 
@@ -31,7 +31,7 @@ Version 1.2.0 also passes controlled scheduler and interrupted-batch checks on M
 
 Allow enough time between schedules for the earlier generation and any uploads to finish. The first schedule row's batch settings are also used by **Run Now**.
 
-Version 1.2.3 also checkpoints and resumes manual feeds with no saved schedules when generation switches automatically to batch mode. Removing the final schedule no longer prevents queue state from being saved. The [hardening verification](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.3/docs/reviews/2026-10-08-hardening-and-mageos-3.5-verification.md) records the native zero-schedule recovery check.
+Version 1.2.3 also checkpoints and resumes manual feeds with no saved schedules when generation switches automatically to batch mode. Removing the final schedule no longer prevents queue state from being saved. The [hardening verification](https://github.com/mage-os/module-shopping-feed/blob/v1.2.3/docs/reviews/2026-10-08-hardening-and-mageos-3.5-verification.md) records the native zero-schedule recovery check.
 
 ## Queue behavior
 
@@ -40,7 +40,7 @@ Version 1.2.3 also checkpoints and resumes manual feeds with no saved schedules 
 * A worker handles one queue item per invocation.
 * A schedule does not enqueue the same feed again while queued or running work for that feed exists.
 * Queue lookups remain independent across feeds. An already queued feed does not suppress another due feed, and a previously empty lookup does not hide newly queued work.
-* Completed batch state is retained so the next worker continues from the prior offset.
+* In 1.3.0 the next worker resumes at the saved offset when the partial file and feed settings still match. If the partial file is missing, the settings change or a checkpoint predates the configuration signature, the worker logs a restart and begins at the first product. If a run restarts, check the feed name, store, output path, filename and, for RSS, the preset and store base URL. The previous final file stays in place until the last batch completes.
 
 **Recovery in 1.1:** a queue row left marked running is eligible on the next worker invocation, including the same day. The worker acquires the feed lock and reloads the row before starting. If another worker completed it, no duplicate generation starts. An interrupted run restarts from the beginning so partially appended output cannot duplicate rows. Completed batches still resume normally. Repeated failures remain visible as errors and will be retried; correct the underlying error in the logs.
 

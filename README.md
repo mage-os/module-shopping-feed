@@ -22,7 +22,7 @@ The module consolidates four Rocket Web modules (generic, Google Shopping, Googl
 
 The [Check Extension workflow](https://github.com/mage-os/module-shopping-feed/actions/workflows/check-extension.yaml) installs the package into each CI target, runs the unit and integration suites, compiles dependency injection, checks the Magento coding standard, runs PHPStan and audits the locked dependencies. The [CI audit policy](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Development-and-CI.md#dependency-audits) lists upstream findings that remain visible on specific platforms. Review the audit for your own lock file before deployment. Dated acceptance records are listed in [Status and compatibility](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Status-and-Compatibility.md). External recipient ingestion (Google, Meta and the other providers) is not verified by this repository.
 
-**OpenAI beta:** the bundled Google-compatible preset has not been updated to OpenAI's current public product-feed contract. Seller fields, URL names, variant structure, and preorder vocabulary differ. Obtain explicit acceptance of the exported sample before use; see the [format gaps and current references](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/OpenAI-ChatGPT.md).
+**OpenAI beta:** the bundled Google-compatible preset has not been updated to OpenAI's current public product-feed contract. Seller fields, URL names, variant structure, and preorder vocabulary differ. Obtain explicit acceptance of the exported sample before use; see the [format gaps and current references](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/OpenAI-ChatGPT.md).
 
 ## Installation
 
@@ -35,9 +35,9 @@ bin/magento setup:upgrade
 bin/magento cache:clean
 ```
 
-**Upgrading to 1.3.0** requires a backup of your code, database, Composer lock and accepted feeds. Run `setup:upgrade` to widen the shipping cache value column from `varchar(255)` to `text`. Compare complete output on staging, especially feeds that use zero as a replacement value. If upgrading from before 1.2.5, `setup:upgrade` also creates the **Skip from Being Submitted** product attribute. Upgrading from 1.2.3 or earlier also needs the 1.2.4 step: enter a trusted SHA256 host-key fingerprint for every SFTP destination, because destinations without a matching fingerprint cannot authenticate or upload. See [Uploads](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Uploads.md).
+**Upgrading to 1.3.0** requires a backup of your code, database, Composer lock and accepted feeds. Run `setup:upgrade` to widen the shipping cache value column from `varchar(255)` to `text`. Compare complete output on staging, especially feeds that use zero as a replacement value. If upgrading from before 1.2.5, `setup:upgrade` also creates the **Skip from Being Submitted** product attribute. Upgrading from 1.2.3 or earlier also needs the 1.2.4 step: enter a trusted SHA256 host-key fingerprint for every SFTP destination, because destinations without a matching fingerprint cannot authenticate or upload. See [Uploads](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Uploads.md).
 
-In production mode, also run `bin/magento setup:di:compile` and `bin/magento setup:static-content:deploy`. For a source checkout, install tag `v1.3.0` at `app/code/MageOS/ShoppingFeed`, ensure its runtime Composer requirements (including `magento/module-rule` and `phpseclib/phpseclib:^3.0`) are installed in the application, and run the Magento commands without installing a second copy of this package. See [source installation](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Installation-and-Upgrade.md#source-installation).
+In production mode, also run `bin/magento setup:di:compile` and `bin/magento setup:static-content:deploy`. For a source checkout, install tag `v1.3.0` at `app/code/MageOS/ShoppingFeed`, ensure its runtime Composer requirements (including `magento/module-rule` and `phpseclib/phpseclib:^3.0`) are installed in the application, and run the Magento commands without installing a second copy of this package. See [source installation](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Installation-and-Upgrade.md#source-installation).
 
 ## New in 1.3.0
 
@@ -50,11 +50,13 @@ Use the [acceptance plan](ACCEPTANCE-TEST-PLAN.md) and [browser-testing guide](d
 
 ## Configuration
 
+The screenshots show 1.2.4. For the 1.3.0 controls, see the [Admin forms guide](docs/wiki/Admin-UI-Component-Forms.md).
+
 Store-wide settings live in **Stores > Configuration > Mage-OS > Mage-OS Shopping Feed**. Everything else is set per feed in the feed editor.
 
 ### Stores > Configuration > Mage-OS > Mage-OS Shopping Feed
 
-![Mage-OS Shopping Feed configuration section](https://raw.githubusercontent.com/mage-os-lab/module-shopping-feed/v1.2.4/docs/images/config-mageos-shopping-feed.png)
+![Mage-OS Shopping Feed configuration section](https://raw.githubusercontent.com/mage-os/module-shopping-feed/v1.2.4/docs/images/config-mageos-shopping-feed.png)
 
 **General Info**
 
@@ -82,11 +84,11 @@ Store-wide settings live in **Stores > Configuration > Mage-OS > Mage-OS Shoppin
 
 ### Feed editor: Catalog > Mage-OS Shopping Feed > Feeds Management
 
-![Feeds Management grid](https://raw.githubusercontent.com/mage-os-lab/module-shopping-feed/v1.2.4/docs/images/feeds-grid.png)
+![Feeds Management grid](https://raw.githubusercontent.com/mage-os/module-shopping-feed/v1.2.4/docs/images/feeds-grid.png)
 
 Choose **Create New Feed** and a preset, or open an existing feed. Every setting below is saved with that feed; the feed's **Store View** sets the store context for attributes, prices, URLs, categories, stock and currency. Defaults are those of a new feed and come from the preset. Where presets differ, the table says so, and the linked guide has the per-preset values.
 
-![Feed editor, General section](https://raw.githubusercontent.com/mage-os-lab/module-shopping-feed/v1.2.4/docs/images/feed-editor-general.png)
+![Feed editor, General section](https://raw.githubusercontent.com/mage-os/module-shopping-feed/v1.2.4/docs/images/feed-editor-general.png)
 
 **General**
 
@@ -109,7 +111,7 @@ Choose **Create New Feed** and a preset, or open an existing feed. Every setting
 | Cell Enclosure, Enclosure Escape, Empty Cell Value (Generic only) | Empty | CSV quoting and the value written for empty cells. A comma feed without an enclosure is quoted with `"` automatically. |
 | Use for microdata (Google Shopping only) | Yes for a new Google Shopping feed | Makes this feed the source of storefront microdata. Only one feed per store view can have it. |
 
-**Columns Map**: rows of Order, Column, Attribute or Directive, and Parameters. Version 1.3.0 adds [Conditional Value](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Conditional-Values.md) for if/else output; new rows default to Static Value. Each preset starts with its required columns. Directives compute values such as prices, availability, URLs, images, categories and identifiers; the Parameters control changes with the directive. See [Columns and directives](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Columns-and-Directives.md).
+**Columns Map**: rows of Order, Column, Attribute or Directive, and Parameters. Version 1.3.0 adds [Conditional Value](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Conditional-Values.md) for if/else output; new rows default to Static Value. Each preset starts with its required columns. Directives compute values such as prices, availability, URLs, images, categories and identifiers; the Parameters control changes with the directive. See [Columns and directives](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Columns-and-Directives.md).
 
 **Categories Map**
 
@@ -121,7 +123,7 @@ Choose **Create New Feed** and a preset, or open an existing feed. Every setting
 | Inventory Source to Google Store Code (Local Inventory only) | Empty | One `source=store_code` per line; unmapped sources keep their code. |
 | Taxonomy by Magento Category | All categories included | Per category: include or exclude, priority, provider taxonomy and product type. Local Inventory shows only Include. |
 
-See [Categories and taxonomy](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Categories-and-Taxonomy.md).
+See [Categories and taxonomy](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Categories-and-Taxonomy.md).
 
 **Product Filters**
 
@@ -138,7 +140,7 @@ See [Categories and taxonomy](https://github.com/mage-os-lab/module-shopping-fee
 | Limit column output | None | Truncates a column to a maximum number of characters. Preset limits are not added automatically; see [Troubleshooting](#troubleshooting). |
 | Adwords Price Buckets (Google Shopping only) | None | Labels for price ranges, used by the price bucket directive. |
 
-See [Filters and transformations](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Filters-and-Transformations.md).
+See [Filters and transformations](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Filters-and-Transformations.md).
 
 **Product Options** (not shown for Local Inventory)
 
@@ -160,7 +162,7 @@ See [Filters and transformations](https://github.com/mage-os-lab/module-shopping
 | Combined weight (bundle) | No | Uses the sum of the selections' weights. |
 | Value inheritance by column (configurable, grouped) | None | Per column, whether the value comes from the child, the parent, or one falling back to the other. Choose **associated if exists, otherwise from parent** to fill empty child values from the parent. |
 
-See [Complex products](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Complex-Products.md).
+See [Complex products](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Complex-Products.md).
 
 **Shipping** (not shown for Local Inventory; used by the shipping directive)
 
@@ -173,17 +175,17 @@ See [Complex products](https://github.com/mage-os-lab/module-shopping-feed/blob/
 | Only Free Shipping | Yes | Keeps free methods only. |
 | Add Tax to Shipping Price | No | Adds tax when a shipping tax class is configured. |
 
-See [Shipping](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Shipping.md).
+See [Shipping](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Shipping.md).
 
-**Schedule**: rows of Start At (hour), Batch Mode and Batch Limit (0 means 1000). A new feed starts with one 01:00 row; remove it before saving if you do not want scheduled runs. See [Scheduling and queues](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Scheduling-and-Queues.md).
+**Schedule**: rows of Start At (hour), Batch Mode and Batch Limit (0 means 1000). A new feed starts with one 01:00 row; remove it before saving if you do not want scheduled runs. See [Scheduling and queues](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Scheduling-and-Queues.md).
 
-**Uploads**: rows of Mode (SFTP or unencrypted FTP), Host, SFTP Host Key Fingerprint, Port (22), Username, Password, Path and Gzip. SFTP requires a trusted SHA256 server-key fingerprint before authentication. Passwords stay encrypted in saved model data and are never sent back to the browser. Existing SFTP destinations need a fingerprint after `setup:upgrade`. See [Uploads](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Uploads.md).
+**Uploads**: rows of Mode (SFTP or unencrypted FTP), Host, SFTP Host Key Fingerprint, Port (22), Username, Password, Path and Gzip. SFTP requires a trusted SHA256 server-key fingerprint before authentication. Passwords stay encrypted in saved model data and are never sent back to the browser. Existing SFTP destinations need a fingerprint after `setup:upgrade`. See [Uploads](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Uploads.md).
 
-**Google Promotions** (Google Shopping only): Enable feed, then per active cart price rule for the NOT LOGGED IN group: Include, Promotion Title (60 characters), Effective from/to and Display from/to. See [Google Promotions](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Google-Promotions.md).
+**Google Promotions** (Google Shopping only): Enable feed, then per active cart price rule for the NOT LOGGED IN group: Include, Promotion Title (60 characters), Effective from/to and Display from/to. See [Google Promotions](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Google-Promotions.md).
 
 ### Permissions
 
-Test Feed requires **Generate Feed** in 1.2.4. The grid can still display its link to a read-only user, but the controller denies access; editor preview buttons are hidden without that permission.
+Since 1.2.4, Test Feed requires **Generate Feed**. The grid can still display its link to a read-only user, but the controller denies access; editor preview buttons are hidden without that permission.
 
 | Resource | Allows |
 | --- | --- |
@@ -200,12 +202,12 @@ Test Feed requires **Generate Feed** in 1.2.4. The grid can still display its li
 3. Review **Columns Map**: map real GTIN, MPN and brand attributes, and check URLs, prices, availability and images.
 4. Save, then choose **Test Feed** in the grid and enter a known SKU. Compare each value with the product in the Admin and on the storefront.
 
-   ![Test Feed result](https://raw.githubusercontent.com/mage-os-lab/module-shopping-feed/v1.2.4/docs/images/feed-test-result.png)
+   ![Test Feed result](https://raw.githubusercontent.com/mage-os/module-shopping-feed/v1.2.4/docs/images/feed-test-result.png)
 
 5. Choose **Run Now**. Cron builds the file; the grid shows its status and a link to the file under `pub/media/mageos-shopping-feed`, and **View Log** shows the run.
 6. When the output is accepted, add a schedule and, if the recipient fetches by FTP or SFTP, an upload destination.
 
-The [Quick start](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Quick-Start.md) has a longer checklist, including fixtures worth testing first.
+The [Quick start](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Quick-Start.md) has a longer checklist, including fixtures worth testing first.
 
 ## Where it shows up
 
@@ -214,7 +216,7 @@ The [Quick start](https://github.com/mage-os-lab/module-shopping-feed/blob/main/
 - **Storefront**: product pages carry the microdata and deep-link preselection, and Luma configurable pages send the optional `view_item` events.
 - **CLI**: `bin/magento mage-os:shopping-feed:generate [feed_id] [test_sku]` builds queued feeds, one feed, or one test SKU; `bin/magento mage-os:shopping-feed:schedule` queues feeds from their schedules.
 - **Cron**: the `mageos_shopping_feed` group queues scheduled feeds hourly and processes the queue every minute.
-- **Extension points**: events, UI form modifiers and parameter definitions are documented in the [UI component editor guide](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/ui-component-editor.md).
+- **Extension points**: events, UI form modifiers and parameter definitions are documented in the [UI component editor guide](https://github.com/mage-os/module-shopping-feed/blob/main/docs/ui-component-editor.md).
 
 When inspecting CSV or TSV feeds in a spreadsheet, import the columns as text and turn off formula evaluation; values starting with `=`, `+`, `-` or `@` are kept as recipients expect them.
 
@@ -228,32 +230,32 @@ When inspecting CSV or TSV feeds in a spreadsheet, import the columns as text an
 - **No microdata on product pages.** Turn on **Enable Automatic Updates (Microdata)** for the store, set **Use for microdata** to Yes on exactly one Google Shopping feed for that store view, then flush the cache.
 - **Uploads fail.** **View Log** shows the transfer error. Check host, port (22 for SFTP), credentials and that the remote path exists. SFTP also needs a trusted matching **SFTP Host Key Fingerprint** after `setup:upgrade`; confirm changed keys with the recipient before replacing them.
 
-More cases are in [Logs and troubleshooting](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Logs-and-Troubleshooting.md).
+More cases are in [Logs and troubleshooting](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Logs-and-Troubleshooting.md).
 
 ## Migrating from Rocket Shopping Feeds
 
-Installing this module does not read or change Rocket Web feeds, tables or configuration. The optional [Rocket Web migration companion](https://github.com/rocketweb/module-shopping-feed-migration-rocketweb) (`rocketweb/module-shopping-feed-migration-rocketweb` 1.0.0 on [Packagist](https://packagist.org/packages/rocketweb/module-shopping-feed-migration-rocketweb)) previews legacy feed configuration and imports it into disabled Mage-OS feeds for review. Stores without legacy feeds only need the main module.
+Installing this module does not read or change Rocket Web feeds, tables or configuration. The optional [Rocket Web migration companion](https://github.com/rocketweb/module-shopping-feed-migration-rocketweb) (`rocketweb/module-shopping-feed-migration-rocketweb` 1.0.1 on [Packagist](https://packagist.org/packages/rocketweb/module-shopping-feed-migration-rocketweb)) previews legacy feed configuration and imports it into disabled Mage-OS feeds for review. Stores without legacy feeds only need the main module.
 
-On staging, keep the legacy modules installed and enabled during schema upgrades, then install both packages:
+Check the [core installation requirements](#installation) first. Keep the legacy modules installed and enabled during schema upgrades on staging. Install both packages together.
 
 ```sh
 composer require 'mage-os/module-shopping-feed:^1.3.0' \
-  'rocketweb/module-shopping-feed-migration-rocketweb:^1.0' --no-update
+  'rocketweb/module-shopping-feed-migration-rocketweb:^1.0.1' --no-update
 composer update mage-os/module-shopping-feed \
   rocketweb/module-shopping-feed-migration-rocketweb --with-dependencies
 bin/magento module:enable MageOS_ShoppingFeed RocketWeb_ShoppingFeedMigration
 bin/magento setup:upgrade
 ```
 
-Follow [MIGRATION.md](MIGRATION.md) and the [migration guide](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Rocket-Web-Migration.md) for backups, permissions, preview and import, output comparison, activation and rollback.
+Follow [MIGRATION.md](MIGRATION.md) and the [migration guide](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Rocket-Web-Migration.md) for backups, permissions, preview and import, output comparison, activation and rollback.
 
 ## Documentation and support
 
-Start with the [documentation index](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/README.md). Composer dist archives exclude `docs/` and `dev/`; the links below point to the repository copy.
+Start with the [documentation index](https://github.com/mage-os/module-shopping-feed/blob/main/docs/README.md). Composer dist archives exclude `docs/` and `dev/`; the links below point to the repository copy.
 
-- The [Wiki source](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Home.md) covers each preset, the editor, scheduling, uploads and troubleshooting. The [public GitHub Wiki](https://github.com/mage-os-lab/module-shopping-feed/wiki) is published from it separately.
-- Developer contract for the editor: [UI component editor guide](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/ui-component-editor.md).
-- [CHANGELOG.md](CHANGELOG.md), [release notes](https://github.com/mage-os-lab/module-shopping-feed/tree/main/docs/releases), and dated [review records](https://github.com/mage-os-lab/module-shopping-feed/tree/v1.2.5/docs/reviews).
+- The [Wiki source](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Home.md) covers each preset, the editor, scheduling, uploads and troubleshooting. The [public GitHub Wiki](https://github.com/mage-os/module-shopping-feed/wiki) is published from it separately.
+- Developer contract for the editor: [UI component editor guide](https://github.com/mage-os/module-shopping-feed/blob/main/docs/ui-component-editor.md).
+- [CHANGELOG.md](CHANGELOG.md), [release notes](https://github.com/mage-os/module-shopping-feed/tree/main/docs/releases), and dated [review records](https://github.com/mage-os/module-shopping-feed/tree/v1.2.5/docs/reviews).
 - Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 - Contributing and local checks: [CONTRIBUTING.md](CONTRIBUTING.md).
 - For setup and troubleshooting, use the [Shopping Feed support bot on Rocket Web](https://rocketweb.com/mage-os-shopping-feeds). Select **Open support chat** on the product page.

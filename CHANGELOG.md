@@ -6,6 +6,7 @@ All notable changes to this project will be documented here.
 
 ### Fixed
 
+- Use the same stock checks for CLI and scheduled generation. Configurable children on a second website could appear out of stock in CLI output when their parent was absent from the default website (#43).
 - Read default feed configuration when a custom feed type omits the optional product columns.
 - Suggest Google category names in the **Taxonomy by Magento Category** inputs, instead of a list of `[object Object]` entries. The taxonomy provider lists `{id, label}` entries, which the datalist printed as they were.
 - Publish **Product Review Average** and **Product Review Count** as 0 for products without reviews, instead of repeating the values of the last reviewed product before them. A product without a stock status row no longer takes the availability of the product before it (#46).

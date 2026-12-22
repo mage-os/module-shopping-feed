@@ -17,6 +17,7 @@
  */
 namespace MageOS\ShoppingFeed\Console\Command;
 
+use Magento\Framework\App\Area;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -110,7 +111,8 @@ class GenerateCommand extends Command
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $this->state->setAreaCode('frontend');
+        // Match cron. The frontend MSI plugin checks configurable children on the current website.
+        $this->state->setAreaCode(Area::AREA_CRONTAB);
         $feedId = $input->getArgument(self::INPUT_KEY_FEED_ID);
         $testSku = $input->getArgument(self::INPUT_KEY_TEST_SKU);
 

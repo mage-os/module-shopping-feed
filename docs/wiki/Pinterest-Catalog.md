@@ -1,12 +1,12 @@
 # Pinterest Catalog
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
 The **Pinterest Catalog** preset defaults to quoted UTF-8 TSV for a primary retail catalog. It uses the module's generation, Test Feed, scheduling, and upload tools. Pinterest import acceptance has not been verified.
 
 ## Create and map the feed
 
-Choose the preset in **Catalog > Mage-OS Shopping Feed > Feeds Management**, select a store view and currency, then review **Columns Map**. The default file is `mageos_pinterest_catalog_<feed_id>.tsv` in `pub/media/mageos-shopping-feed`.
+Choose the preset in **Catalog > Mage-OS Shopping Feed > Feeds Management**, select a store view and currency, then review **Columns Map**. The default file is `pinterest_catalog_<feed_id>.tsv` in `pub/media/mageos-shopping-feed`.
 
 The default map has 23 fields. Product IDs default to Magento IDs; keep them stable and aligned with tracking. Configurable children share their parent's SKU in `item_group_id`, retain their color and size, and link to the parent page with option fragments. Product links include `utm_source=pinterest_catalog`. Generation rejects configurable output without a group ID. Review grouping when using custom options or custom mappers.
 

@@ -1,14 +1,14 @@
 # Microsoft Merchant Center
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
-When using the 1.2.0 UI Component editor, read [Admin UI Component forms](Admin-UI-Component-Forms). The guide separates historical 1.2.0 browser checks from 1.2.4 Mage-OS 3.6 verification and records the remaining limits. Template generation checks do not establish provider ingestion acceptance.
+See [Admin UI Component forms](Admin-UI-Component-Forms) for the 1.3.0 controls. Confirm that the recipient accepts a generated sample before enabling delivery.
 
 The **Microsoft Merchant Center** preset defaults to a UTF-8 tab-delimited `.txt` file. With XML output in 1.3.0, it also provides an automatic RSS XML preset: select **Output Format: XML** and use a `.xml` file name. The module supplies the XML structure. It shares the module's generation, Test Feed, scheduling, and upload tools. Microsoft import acceptance has not been verified.
 
 ## Create and map the feed
 
-Choose the preset in **Catalog > Mage-OS Shopping Feed > Feeds Management**, select a store view and currency, then review **Columns Map**. The default file is `mageos_microsoft_<feed_id>.txt` in `pub/media/mageos-shopping-feed`.
+Choose the preset in **Catalog > Mage-OS Shopping Feed > Feeds Management**, select a store view and currency, then review **Columns Map**. The default file is `microsoft_<feed_id>.txt` in `pub/media/mageos-shopping-feed`.
 
 The default map contains 24 fields. Product IDs stay stable; configurable children share their parent's SKU in `item_group_id`. Product URLs include `utm_source=microsoft_merchant_center` and option fragments for configurable selection. Category mapping uses the existing taxonomy provider and writes Microsoft's `product_category` field. Review every mapping against your catalog.
 

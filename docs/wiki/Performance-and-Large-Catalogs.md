@@ -2,7 +2,7 @@
 
 Treat feed performance as a measured workload. Product count alone does not explain cost because field directives and complex-product expansion can dominate generation time.
 
-> Documentation baseline: release 1.2.4 (`v1.2.4`); earlier acceptance is identified by version. Last reviewed: 2026-10-20.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 ## Start with a baseline
 
@@ -32,11 +32,11 @@ Disable unused work rather than increasing resource limits first.
 
 ## Batch mode
 
-Enable **Batch Mode** under **Run Schedule** in 1.1, or **Schedule** in the [UI Component editor](Admin-UI-Component-Forms), and set **Batch Limit** to a product-object count that completes comfortably inside the environment's time and memory limits.
+Enable **Batch Mode** under **Schedule** in the [UI Component editor](Admin-UI-Component-Forms), and set **Batch Limit** to a product-object count that completes comfortably inside the environment's time and memory limits.
 
 If no positive limit is stored, the batch object defaults to 1000. Generation can also switch itself into batch mode when it approaches available execution time or memory, preserving the next offset in the schedule or queue.
 
-Batch mode creates the final file only after the last batch completes. Monitor the queue and temporary file across worker runs.
+Batch mode creates the final file only after the last batch completes. Monitor the queue and temporary file across worker runs. Leave the settings unchanged until the last batch finishes to avoid [restarting the run](Scheduling-and-Queues). When testing [Product Selection](Product-Selection), include products with multiple parents and compare the resulting IDs against a full run.
 
 ## Tuning sequence
 

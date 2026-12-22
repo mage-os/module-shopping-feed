@@ -2,9 +2,9 @@
 
 General Configuration defines the store context, output location, delimiter, price behavior, and stock behavior for one feed.
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
-The 1.2.0 editor labels this section **General**. Its [Admin form guide](Admin-UI-Component-Forms) covers save controls, store-view reloads, and current acceptance results and limits.
+The editor labels this section **General**. Its [Admin form guide](Admin-UI-Component-Forms) covers save controls, store-view reloads, and current acceptance results and limits.
 
 ## Feed settings
 
@@ -12,7 +12,7 @@ The 1.2.0 editor labels this section **General**. Its [Admin form guide](Admin-U
 | --- | --- |
 | Name | The label shown in the Admin. It is not the output filename. |
 | Store View | The store context used for product attributes, URLs, prices, categories, and inventory. |
-| Feed Currency | The currency used when formatting price directives. Allowed currencies populate the choices; the 1.2.0 editor also preserves an unavailable saved selection for review. |
+| Feed Currency | The currency used when formatting price directives. Allowed currencies populate the choices; the editor also preserves an unavailable saved selection for review. |
 | Feed Path | The output directory. Output is restricted to `pub/media/mageos-shopping-feed` and safe subdirectories. |
 | File Name | The output filename; `%s` substitutes the feed ID. A literal name is retained when cloning, so review it before generating a clone. |
 | Output Format (1.3.0) | Delimited by default; XML for six channel presets and Generic. See [XML Output](XML-Output). OpenAI remains delimited only. |
@@ -23,7 +23,7 @@ The 1.2.0 editor labels this section **General**. Its [Admin form guide](Admin-U
 
 Changing the store view can change the category tree and attribute values. Save the feed, then review Categories Map, currency, URLs, and representative product output again.
 
-In the 1.2.0 editor, an existing feed with a blank saved currency displays its effective generation currency. An unchanged save makes that currency explicit, preserving prices even when the store default differs. New feeds use the store default. Explicit saved selections remain unchanged.
+In the editor, an existing feed with a blank saved currency displays its effective generation currency. An unchanged save makes that currency explicit, preserving prices even when the store default differs. New feeds use the store default. Explicit saved selections remain unchanged.
 
 ## Public feed files
 
@@ -67,13 +67,13 @@ Open **Stores > Configuration > Mage-OS > Mage-OS Shopping Feed**.
 
 ### General Info
 
-* **Versions installed** reports the module version information available to the Admin. The 1.2.3 fix for [issue #17](https://github.com/mage-os-lab/module-shopping-feed/issues/17) displays the installed `mage-os/module-shopping-feed` Composer package version. Source installations under `app/code`, or packages without a known Composer version, fall back to the database schema version. That fallback can remain `1.0.0` across package releases.
+* **Versions installed** reports the module version information available to the Admin. The 1.2.3 fix for [issue #17](https://github.com/mage-os/module-shopping-feed/issues/17) displays the installed `mage-os/module-shopping-feed` Composer package version. Source installations under `app/code`, or packages without a known Composer version, fall back to the database schema version. That fallback can remain `1.0.0` across package releases.
 * **Cron Enabled** controls the module's scheduled queue creation and processing. Direct CLI commands still work when module cron is disabled.
 
 ### Log Settings
 
 * **Logging Level** sets the minimum log severity. Configure it at Default Config scope: generation reads only that value despite the field also appearing at website/store scope.
-* **Log rotate (Kb)** controls when a feed log is archived based on size (default 512). In 1.2.4, the active log is emptied only after the gzip archive matches its size and SHA256; failed archiving preserves the original.
+* **Log rotate (Kb)** controls when a feed log is archived based on size (default 512). Since 1.2.4, the active log is emptied only after the gzip archive matches its size and SHA256; failed archiving preserves the original.
 
 ### Google
 

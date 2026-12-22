@@ -1,8 +1,8 @@
 # Status and compatibility
 
-This branch prepares Mage-OS Shopping Feed 1.3.0; it is not yet published. The preceding stable release is 1.2.5. See [Release 1.3.0](Release-1-3-0) for the candidate scope. See [Release 1.2.5](Release-1-2-5) for changes and recorded verification. Users migrating from Rocket Shopping Feeds can install the separate [Rocket Web migration companion](Rocket-Web-Migration); installation alone does not import data.
+See [Release 1.3.0](Release-1-3-0) for the new feed formats, rules, modifiers and upgrade steps. See [Release 1.2.5](Release-1-2-5) for changes and recorded verification. Users migrating from Rocket Shopping Feeds can install the separate [Rocket Web migration companion](Rocket-Web-Migration); installation alone does not import data.
 
-> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-12-15.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 Version 1.2.5 creates the **Skip from Being Submitted** product attribute and reads store-view option labels for dropdown and multiselect columns. Its local Mage-OS 3.6.0 run passes 951 unit tests, 38 integration tests, four database persistence tests, and 84 JavaScript checks. `setup:upgrade` is required; the release commit's CI results and Packagist state are recorded after publication. See [Release 1.2.5](Release-1-2-5).
 
@@ -38,11 +38,12 @@ The package currently declares:
 * PHP 8.1 through PHP 8.5
 * `magento/framework` 103.0.6-p15 or later in the 103.x series
 * A PHP version supported by the selected Mage-OS or Magento Open Source release
+* `magento/module-rule` for the condition editor
 * Magento cron for scheduled queue creation and processing
 * Magento Inventory APIs for source-level Local Inventory output
 * `phpseclib/phpseclib:^3.0` for the module-scoped SFTP transport
 
-Release 1.2.4 passed all 37 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/39372608509) at `75dd335f930aef78ae693f62c3039e469c2d26f6`. The platform profiles cover Mage-OS 3.5.0/3.6.0 and Magento Open Source 2.4.7-p10, 2.4.8-p5, and 2.4.9. Checks include installation, unit and integration tests, DI compilation, coding standards, PHPStan level 8 with baseline-growth enforcement, and locked dependency audits. The declared Magento 2.4.6-p15 floor has dependency/syntax checks, not installed-store acceptance; the PHP 8.1 development graph resolves the exact legacy 2.4.7-p10/Flysystem set described below.
+Release 1.2.4 passed all 37 [post-merge CI jobs](https://github.com/mage-os/module-shopping-feed/actions/runs/39372608509) at `75dd335f930aef78ae693f62c3039e469c2d26f6`. The platform profiles cover Mage-OS 3.5.0/3.6.0 and Magento Open Source 2.4.7-p10, 2.4.8-p5, and 2.4.9. Checks include installation, unit and integration tests, DI compilation, coding standards, PHPStan level 8 with baseline-growth enforcement, and locked dependency audits. The declared Magento 2.4.6-p15 floor has dependency/syntax checks, not installed-store acceptance; the PHP 8.1 development graph resolves the exact legacy 2.4.7-p10/Flysystem set described below.
 
 Mage-OS 3.5.0 on PHP 8.4.24 was also verified locally on Magebox with Hyva, including full-store Google Shopping generation, price and stock comparisons, and configurable deep links. See [Release 1.0.0](Release-1-0-0) for that historical scope and its limits. The October 8 hardening candidate has separate PHP 8.4.26, Hyvä 1.5.2, and Nebula 0.9.0 acceptance evidence.
 
@@ -58,9 +59,9 @@ The module retains Magento's standard Admin grid and provides an optional native
 
 The integration activates automatically when the Nebula modules and theme are active. It adds no required Nebula package and does not change unrelated Admin screens. Mass actions retain the module's existing POST, form-key, and ACL checks. The grid excludes feed configuration and upload credentials.
 
-The tested local combination and remaining limits are recorded in the [Admin compatibility report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-25-admin-compatibility.md). Storefront Hyva support is a separate feature.
+The tested local combination and remaining limits are recorded in the [Admin compatibility report](https://github.com/mage-os/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-25-admin-compatibility.md). Storefront Hyva support is a separate feature.
 
-A separate fresh Mage-OS 3.5.0 installation with no Nebula packages passed Composer installation, schema updates, DI compilation, production-mode generation, and standard Admin browser checks. This covered both the default Mage-OS Admin grid and Magento's classic Admin theme. See the [installation without Nebula report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-without-nebula-acceptance.md) for the exact scope and the additional keyword-search and editor-initialization fixes.
+A separate fresh Mage-OS 3.5.0 installation with no Nebula packages passed Composer installation, schema updates, DI compilation, production-mode generation, and standard Admin browser checks. This covered both the default Mage-OS Admin grid and Magento's classic Admin theme. See the [installation without Nebula report](https://github.com/mage-os/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-without-nebula-acceptance.md) for the exact scope and the additional keyword-search and editor-initialization fixes.
 
 ## Feed support
 
@@ -79,7 +80,7 @@ A separate fresh Mage-OS 3.5.0 installation with no Nebula packages passed Compo
 
 ## Distribution status
 
-Version 1.2.4 is available on [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed), with source and dist references matching the published commit above; 1.2.5 is recorded here after publication. Install the stable 1.2 line with `composer require 'mage-os/module-shopping-feed:^1.2.5'`, or use the tagged source installation described in [Installation and upgrade](Installation-and-Upgrade). The optional [migration companion](https://packagist.org/packages/rocketweb/module-shopping-feed-migration-rocketweb) has its own 1.0.0 release.
+Check [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed) for indexed versions. Mage-OS 4.0.0, 4.1.0 and 4.2.0 require 1.2.5. Follow [Installation and upgrade](Installation-and-Upgrade) for Composer and tagged source installations.
 
 Do not infer release availability from the presence of source code alone. Check the repository's releases and the configured Composer repository at the point of installation.
 

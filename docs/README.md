@@ -1,6 +1,6 @@
 # Documentation
 
-These guides describe the 1.3.0 release candidate and retain versioned history for earlier releases. Version 1.3.0 is not yet tagged or published. Check each page's documentation baseline and review date before applying it to an installed version. Dated verification reports describe their tested revision; documentation commits do not publish a package release or synchronize the separate public wiki.
+These guides cover 1.3.0 and retain versioned history for earlier releases. Check the documentation baseline and review date on each page. Verification reports apply to the tested revision.
 
 ## Current guides
 
@@ -22,20 +22,22 @@ These guides describe the 1.3.0 release candidate and retain versioned history f
 | Validate a target store | [Acceptance plan](../ACCEPTANCE-TEST-PLAN.md) and [release evidence](wiki/Release-Acceptance.md) |
 | Evaluate Magento 2.4.7-p10 | [Dependency guidance and optional backport](compatibility/magento-2.4.7-p10.md) |
 | Maintain or publish the wiki | [Maintenance workflow](WIKI-MAINTENANCE.md) and [content map](WIKI-CONTENT-MAP.md) |
-| Review this documentation refresh | [October 20 review](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-20-documentation-review.md) |
+| Check a 1.3.0 upgrade | [Installation and upgrade](wiki/Installation-and-Upgrade.md#upgrading-to-130) and [release acceptance](wiki/Release-Acceptance.md#130-verification) |
 
 ## Upgrade requirements and limits
 
-Version 1.2.4 requires `setup:upgrade` and a trusted SHA256 host-key fingerprint for every SFTP destination before authentication. Test Feed now requires **Generate Feed** permission. Upload model passwords remain encrypted; custom transport code must request decryption explicitly. See the upgrade and developer guides before resuming transfers.
+Check that your distribution allows 1.3.0 and Composer can install `magento/module-rule`. Run `bin/magento setup:upgrade` even from 1.2.5 to widen the shipping cache column. Compare existing feeds before enabling new rules or switching to XML. See the [release notes](releases/1.3.0.md) for rollback and extension compatibility.
 
-The known preset output-limit key mismatch remains in 1.2.4. Set explicit **Limit column output** rows. Meta does not reject overlong text locally; other catalog validators have their own length checks. Generated feed files remain publicly accessible under the configured media directory.
+For older upgrades, check the product exclusion attribute introduced in 1.2.5. Since 1.2.4, each SFTP destination requires a trusted SHA256 host-key fingerprint, and Test Feed requires **Generate Feed** permission. Upload passwords stay encrypted in model data. Custom transports must request decryption explicitly.
+
+The known preset output-limit key mismatch remains in 1.3.0. Set explicit **Limit column output** rows. Meta does not reject overlong text locally; other catalog validators have their own length checks. Generated feed files remain publicly accessible under the configured media directory.
 
 The [OpenAI Google-compatible beta](wiki/OpenAI-ChatGPT.md) differs from OpenAI's current public contract, including seller data, URLs, variants, and preorder values. The preset has not been updated to that contract. Confirm the exact sample with OpenAI before enabling any transfer.
 
 ## Evidence and history
 
-The [October 20 Mage-OS 3.6 verification](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-20-standards-security-mageos36.md) records local 1.2.4 acceptance. All 37 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/39372608509) passed for the tagged commit. Earlier reports under `reviews/`, the editor acceptance report, and plans under `plans/` are dated snapshots. Their test counts, deployment state, and remaining work describe their recorded revision, not the present state of a store.
+The [October 20 Mage-OS 3.6 verification](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-20-standards-security-mageos36.md) records local 1.2.4 acceptance. All 37 [post-merge CI jobs](https://github.com/mage-os/module-shopping-feed/actions/runs/39372608509) passed for the tagged commit. Earlier reports under `reviews/`, the editor acceptance report, and plans under `plans/` are dated snapshots. Their test counts, deployment state, and remaining work describe their recorded revision, not the present state of a store.
 
 Historical release notes remain under `releases/`; they do not replace the cumulative current upgrade checklist. Native Nebula UI Bridge rendering, strict Hyvä CSP themes, external recipient ingestion, and production capacity remain separate acceptance targets.
 
-The public [GitHub Wiki](https://github.com/mage-os-lab/module-shopping-feed/wiki) is a separate repository. A module release does not synchronize it. Composer dist archives exclude `docs/`, `dev/`, and contributor documents; use this repository or the wiki for those materials.
+The public [GitHub Wiki](https://github.com/mage-os/module-shopping-feed/wiki) is a separate repository. A module release does not synchronize it. Composer dist archives exclude `docs/`, `dev/`, and contributor documents; use this repository or the wiki for those materials.

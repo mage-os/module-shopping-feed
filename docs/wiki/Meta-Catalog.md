@@ -1,8 +1,8 @@
 # Meta Catalog
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
-When using the 1.2.0 UI Component editor, read [Admin UI Component forms](Admin-UI-Component-Forms). The guide separates historical 1.2.0 browser checks from 1.2.4 Mage-OS 3.6 verification and records the remaining limits. Template generation checks do not establish provider ingestion acceptance.
+See [Admin UI Component forms](Admin-UI-Component-Forms) for the 1.3.0 controls. Confirm that the recipient accepts a generated sample before enabling delivery.
 
 The **Meta Catalog (Facebook and Instagram)** template defaults to a quoted UTF-8 TSV file for a product catalog in Meta Commerce Manager. It uses the existing generation queue, Test Feed, scheduling, and upload tools. A local Mage-OS 3.5.0 demo passed generated-file, Admin preview, inventory, and storefront variant checks on 2026-09-29. Commerce Manager acceptance has not been verified for this template yet.
 
@@ -48,13 +48,13 @@ Generation and Test Feed reject rows with missing or repeated required values in
 
 The generator logs each rejection and increments the skipped count. It warns when GTIN and MPN are both empty. This warning leaves the row in the output because Meta lists these identifiers as optional. Brand is required. Sale prices equal to or greater than the regular price are omitted along with their effective dates.
 
-The built-in row validator does not check title or description length. Preset output limits are not applied automatically in 1.2.4; add explicit [Limit column output](Filters-and-Transformations#limit-column-output) rows based on the current recipient requirements. Unlike the other catalog validators, Meta can export overlong text without a local rejection.
+The built-in row validator does not check title or description length. Preset output limits are not applied automatically in 1.3.0. Add explicit [Limit column output](Filters-and-Transformations#limit-column-output) rows based on the current recipient requirements. Unlike the other catalog validators, Meta can export overlong text without a local rejection.
 
 The built-in row validator does not verify real ISO currency membership, image dimensions or fetchability, GTIN validity, every category-specific field, account eligibility, policy compliance, or landing-page parity. The demo acceptance run separately checked USD, image dimensions, local HTTP responses, and landing-page prices for its fixtures. Review your generated file and Commerce Manager diagnostics before enabling a production schedule.
 
 ## Delivery
 
-1. Generate and inspect the file with uploads disabled. The default filename is `mageos_meta_catalog_<feed_id>.tsv` under `pub/media/mageos-shopping-feed`.
+1. Generate and inspect the file with uploads disabled. The default filename is `meta_catalog_<feed_id>.tsv` under `pub/media/mageos-shopping-feed`.
 2. In Commerce Manager, open the product catalog's data sources and add a data feed. Supply the publicly reachable HTTPS URL for the generated file.
 3. Set the module's generation schedule to finish before Meta's scheduled fetch. Select a cadence that keeps stock and prices current.
 4. Review Commerce Manager's import diagnostics and test several product links, variants, images, and prices.

@@ -2,7 +2,7 @@
 
 The Shipping section configures the output produced by a column mapped to the **Shipping** directive. It does nothing unless that directive is present in Columns Map.
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
 Version 1.2.4 handles configurable products without a minimum-price product list and fixes the catalog tax helper used when the including-tax flag is omitted. Regenerate representative configurable weights and taxed shipping after upgrading; see [Release 1.2.4](Release-1-2-4).
 
@@ -40,6 +40,8 @@ Shipping requirements depend on target country and account configuration. Use th
 ## Performance
 
 Shipping is one of the more expensive directives because it can evaluate several methods and destinations for every product. If a large feed slows down, compare a test run with the Shipping directive removed before changing batch size or infrastructure.
+
+Run `bin/magento setup:upgrade` for 1.3.0 to widen `mageos_shopping_feed_shipping.value` from `varchar(255)` to `text`. Switching between delimited and XML output recalculates shipping for the selected format. XML can cache an empty result. Reading a cached rate does not extend its lifetime.
 
 ## XML shipping (1.3.0)
 

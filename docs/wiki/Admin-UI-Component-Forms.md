@@ -1,12 +1,14 @@
 # Admin UI Component forms
 
-Version 1.2.0 replaces the default New/Edit Feed and Test Feed forms with Magento UI Components. Version 1.1.0 retains the previous editor. This guide describes the current 1.2.4 controls and the customization change introduced in 1.2.0.
+Version 1.2.0 replaces the default New/Edit Feed and Test Feed forms with Magento UI Components. Version 1.1.0 retains the previous editor. This guide describes the 1.3.0 controls and the customization change introduced in 1.2.0.
 
-> Documentation baseline: release 1.2.4 (`v1.2.4`); earlier acceptance is identified by version. Last reviewed: 2026-10-20.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 Existing feeds with a blank saved currency display the currency currently used by generation. Saving makes that selection explicit without changing prices to a different store default. New feeds still start with the store default; explicit saved selections remain unchanged.
 
 ## Current acceptance status
+
+Use the [1.3.0 verification checklist](Release-Acceptance#130-verification) for the new controls. The results below apply to earlier versions.
 
 Version 1.2.4 adds a required trusted SFTP host-key fingerprint, keeps upload model passwords encrypted, and requires **Generate Feed** for Test Feed. Its [Mage-OS 3.6 verification](Release-1-2-4) covers standard Admin save/reopen and credential/fingerprint persistence. The older browser and theme results below retain their original versions; they do not establish a new six-role or native Nebula run for 1.2.4.
 
@@ -28,10 +30,10 @@ The editor uses collapsible sections:
 
 | Section | Purpose |
 | --- | --- |
-| General | Name, store, currency, output path and filename, delimiter, stock settings, and type-specific options |
-| Columns Map | Output columns, attributes/directives, parameters, and explicit Order values |
+| General | Name, store, currency, path, filename, stock settings and **Output Format**. Delimited is the default. [XML](XML-Output) uses a manual structure for Generic and presets for six channels. OpenAI supports delimited output only. |
+| Columns Map | Output columns, attributes, directives including [Conditional Value](Conditional-Values), parameters, [column modifiers](Columns-and-Directives#per-column-modifiers-130) applied from top to bottom, and explicit Order values |
 | Categories Map | Category selection, priority, taxonomy, and product type |
-| Product Filters | Product eligibility, replacement rules, output limits, and applicable type-specific filters |
+| Product Filters | [Product selection conditions](Product-Selection), [Replace Empty Values and Limit column output](Filters-and-Transformations), and type-specific filters |
 | Product Options | Custom-option handling |
 | Configurable Products, Grouped Products, Bundle Products | Parent/child handling and applicable value inheritance |
 | Shipping | Shipping directive configuration |

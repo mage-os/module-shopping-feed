@@ -2,25 +2,31 @@
 
 The repository validates module identity, configuration integrity, PHP behavior, and supported Magento-family platforms. Run focused checks before requesting review.
 
-> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-12-15.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
+
+## 1.3.0 checks
+
+Run the [release acceptance checks](Release-Acceptance#130-verification) for XML output, conditional values, product selection and column modifiers. Include the framework-backed editor tests below. Compare CLI and scheduled availability for a configurable product assigned only to a secondary website. Verify a batch restart after a settings change and compare the completed file with a fresh run.
+
+Review the [CI follow-up](https://github.com/mage-os/module-shopping-feed/pull/51) for dependency audit changes. Before tagging, verify the push workflow on the merged commit, including the locked dependency audits.
 
 ## 1.2.5 product attribute fixes
 
-The release adds the module's first data patch, `Setup/Patch/Data/AddSkipSubmitAttribute`, so `Setup` is now covered by the coding standard, PHPStan, and the consolidation validator's patch allowlist. The candidate passes 951 unit tests on PHP 8.4 and 8.5, 38 integration tests on a fresh Mage-OS 3.6.0 install, four database persistence tests, and 84 JavaScript checks; the PHPStan baseline shrank by one entry. The [PR 24 CI run](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/39718036238) passed all 38 checks at `79b6dbc`; results for the release commit are recorded after publication.
+The release adds the module's first data patch, `Setup/Patch/Data/AddSkipSubmitAttribute`, so `Setup` is now covered by the coding standard, PHPStan, and the consolidation validator's patch allowlist. The candidate passes 951 unit tests on PHP 8.4 and 8.5, 38 integration tests on a fresh Mage-OS 3.6.0 install, four database persistence tests, and 84 JavaScript checks; the PHPStan baseline shrank by one entry. The [PR 24 CI run](https://github.com/mage-os/module-shopping-feed/actions/runs/39718036238) passed all 38 checks at `79b6dbc`; results for the release commit are recorded after publication.
 
 ## 1.2.4 standards and security
 
-The workflow now targets Mage-OS 3.5.0 and 3.6.0, uses pinned actions and development tools, runs locked dependency audits, and enforces PHPStan level 8 against a baseline that may only shrink. The released Mage-OS 3.6 candidate passed 939 unit tests and 84 JavaScript/CI-policy checks; integration and transfer evidence is linked from [Release 1.2.4](Release-1-2-4). All 37 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/39372608509) passed for release commit `75dd335f930aef78ae693f62c3039e469c2d26f6`. Use the [current workflow](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/check-extension.yaml) when evaluating later commits.
+The workflow now targets Mage-OS 3.5.0 and 3.6.0, uses pinned actions and development tools, runs locked dependency audits, and enforces PHPStan level 8 against a baseline that may only shrink. The released Mage-OS 3.6 candidate passed 939 unit tests and 84 JavaScript/CI-policy checks; integration and transfer evidence is linked from [Release 1.2.4](Release-1-2-4). All 37 [post-merge CI jobs](https://github.com/mage-os/module-shopping-feed/actions/runs/39372608509) passed for release commit `75dd335f930aef78ae693f62c3039e469c2d26f6`. Use the [current workflow](https://github.com/mage-os/module-shopping-feed/actions/workflows/check-extension.yaml) when evaluating later commits.
 
 The 1.2.4 PHP 8.1 tool audit allowed one visible Flysystem advisory. The [current audit policy](#dependency-audits) tracks the findings for each tested dependency set.
 
 ## 1.2.3 hardening and compatibility
 
-The CI matrix explicitly targets Mage-OS 3.5.0 alongside supported Magento Open Source profiles. The combined release candidate passes 922 unit tests and 2481 assertions locally on the Mage-OS 3.5 framework. The [hardening candidate CI](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/37792760180) passed 911 unit tests and 27 integration tests per platform, 44 JavaScript checks, and all 25 jobs. The extra tests in the release candidate cover the already-merged package-version display fix. Review [historical 1.2.3 CI](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/ci.yml?query=branch%3Amain) against the exact release SHA. See [Release 1.2.3](Release-1-2-3) for source and native-theme evidence.
+The CI matrix explicitly targets Mage-OS 3.5.0 alongside supported Magento Open Source profiles. The combined release candidate passes 922 unit tests and 2481 assertions locally on the Mage-OS 3.5 framework. The [hardening candidate CI](https://github.com/mage-os/module-shopping-feed/actions/runs/37792760180) passed 911 unit tests and 27 integration tests per platform, 44 JavaScript checks, and all 25 jobs. The extra tests in the release candidate cover the already-merged package-version display fix. Review [historical 1.2.3 CI](https://github.com/mage-os/module-shopping-feed/actions/workflows/ci.yml?query=branch%3Amain) against the exact release SHA. See [Release 1.2.3](Release-1-2-3) for source and native-theme evidence.
 
 ## 1.2.2 patch verification
 
-The #14 description correction adds 17 cases. The core suite passes 863 tests on PHPUnit 9, 10, and 12, and 47 JavaScript checks pass. The merged runtime passed all 25 [post-merge CI jobs](https://github.com/mage-os-lab/module-shopping-feed/actions/runs/37332361658). See [Release 1.2.2](Release-1-2-2) and the dated release preparation record in the repository. Earlier store/browser results below keep their original scope.
+The #14 description correction adds 17 cases. The core suite passes 863 tests on PHPUnit 9, 10, and 12, and 47 JavaScript checks pass. The merged runtime passed all 25 [post-merge CI jobs](https://github.com/mage-os/module-shopping-feed/actions/runs/37332361658). See [Release 1.2.2](Release-1-2-2) and the dated release preparation record in the repository. Earlier store/browser results below keep their original scope.
 
 ## 1.2.0 editor implementation and historical evidence
 
@@ -102,7 +108,7 @@ Dependabot proposes weekly Composer and GitHub Actions updates.
 
 The exact supported PHP constraint remains authoritative in `composer.json`. The current [Status and compatibility](Status-and-Compatibility) page translates that metadata for users.
 
-The earlier Google/custom-feed acceptance profile on Mage-OS 3.5.0 passed 413 unit tests with 955 assertions, 10 application integration tests with 26 assertions, 14 frontend tests, and 33 generation checks. See [Release 1.1.0](Release-1-1-0) for the separate earlier Nebula, no-Nebula, and storefront runs. PHPUnit 9, 10, and 12 use the same data-provider coverage; compatibility fixtures explicitly configure optional arguments and date modification. The follow-up issue review passed 433 unit tests, 19 JavaScript tests, and 42 feed/stock checks and is recorded in the [issue acceptance report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-github-issues.md). Those historical local results do not establish CI or recipient acceptance for the current release. Use the [Check Extension run history](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/check-extension.yaml) for the status of an exact commit; releases up to 1.2.3 are in the [earlier CI history](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/ci.yml).
+The earlier Google/custom-feed acceptance profile on Mage-OS 3.5.0 passed 413 unit tests with 955 assertions, 10 application integration tests with 26 assertions, 14 frontend tests, and 33 generation checks. See [Release 1.1.0](Release-1-1-0) for the separate earlier Nebula, no-Nebula, and storefront runs. PHPUnit 9, 10, and 12 use the same data-provider coverage; compatibility fixtures explicitly configure optional arguments and date modification. The follow-up issue review passed 433 unit tests, 19 JavaScript tests, and 42 feed/stock checks and is recorded in the [issue acceptance report](https://github.com/mage-os/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-github-issues.md). Those historical local results do not establish CI or recipient acceptance for the current release. Use the [Check Extension run history](https://github.com/mage-os/module-shopping-feed/actions/workflows/check-extension.yaml) for the status of an exact commit; releases up to 1.2.3 are in the [earlier CI history](https://github.com/mage-os/module-shopping-feed/actions/workflows/ci.yml).
 
 ## Dependency audits
 
@@ -112,11 +118,13 @@ CI prints the full locked audit and checks the package and advisory ID against [
 | --- | --- |
 | Magento 2.4.7-p10 | [Flysystem 2.x](https://github.com/thephpleague/flysystem/security/advisories/GHSA-cxf4-7mrp-vvpr) and jwt-framework 3.x |
 | Magento 2.4.8-p5 | jwt-framework 3.x ([PKSA-nw7t-jkd4-nbqj](https://github.com/web-token/jwt-framework/security/advisories/GHSA-47cp-rxmj-fwr5), [PKSA-v91r-5yvq-6fb3](https://github.com/web-token/jwt-framework/security/advisories/GHSA-9wrh-rc32-f9pr)) |
-| Magento 2.4.9, Mage-OS 3.5.0 and 3.6.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9), [PKSA-f9j7-4qg7-xnh7](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38)) |
-| PHP 8.1 tools | Flysystem 2.5.0, [laminas-db 2.21.0](https://github.com/laminas/laminas-db/security/advisories/GHSA-5qjh-6q87-93pm), [laminas-filter 2.41.0](https://github.com/laminas/laminas-filter/security/advisories/GHSA-322h-373j-vqfm) and [laminas-session 2.25.1](https://github.com/laminas/laminas-session/security/advisories/GHSA-6m7g-c5jv-w9g5) with Magento base 2.4.7-p10 and framework 103.0.7-p10 |
+| Magento 2.4.9, Mage-OS 3.5.0 and 3.6.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9)) |
+| PHP 8.1 tools | Flysystem 2.5.0, laminas-db 2.21.0 ([PKSA-zmjp-cr5p-m9p4](https://github.com/laminas/laminas-db/security/advisories/GHSA-5qjh-6q87-93pm), [PKSA-nv2f-trh5-8mb7](https://github.com/laminas/laminas-db/security/advisories/GHSA-r2h8-qxc7-p29f)), [laminas-filter 2.41.0](https://github.com/laminas/laminas-filter/security/advisories/GHSA-322h-373j-vqfm) and [laminas-session 2.25.1](https://github.com/laminas/laminas-session/security/advisories/GHSA-6m7g-c5jv-w9g5) with Magento base 2.4.7-p10 and framework 103.0.7-p10 |
 | PHP 8.5 tools and unlisted profiles | None |
 
-The platform constraints exclude the patched major versions. The fixed Laminas releases require PHP 8.2 or newer. These exceptions apply only to CI. Check the store's own lock file before deployment.
+The three Predis profiles require 2.x. The [cluster and replication advisory](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38) applies only to 3.x. The MONITOR advisory still applies to 2.x.
+
+The PHP 8.1 tool profile checks the exact locked versions before accepting the listed findings. The [Laminas DB fix for array values in inserts and updates](https://github.com/laminas/laminas-db/security/advisories/GHSA-r2h8-qxc7-p29f) requires [2.22.2 and PHP 8.2 or later](https://packagist.org/packages/laminas/laminas-db#2.22.2). These CI exceptions do not patch dependencies. Audit the store's own lock file before deployment.
 
 Magento test projects also exclude `colinmollenhour/cache-backend-file` 1.4.9 because [a file-cache warning interrupts fixture setup](https://github.com/colinmollenhour/Cm_Cache_Backend_File/issues/43) on Magento 2.4.7 and 2.4.8. The module's Composer requirements stay unchanged.
 

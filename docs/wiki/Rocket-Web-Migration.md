@@ -1,6 +1,6 @@
 # Rocket Web migration companion
 
-> Documentation baseline: core 1.2.4 (`v1.2.4`) and companion 1.0.0. Last reviewed: 2026-10-20.
+> Documentation baseline: core 1.3.0 and companion 1.0.1. Last reviewed: 2026-12-22.
 
 `rocketweb/module-shopping-feed-migration-rocketweb` is an optional package for stores moving existing Rocket Web feed configuration to Mage-OS Shopping Feed. Stores with no legacy feeds do not need it. See its [repository and full instructions](https://github.com/rocketweb/module-shopping-feed-migration-rocketweb).
 
@@ -10,11 +10,11 @@ The 1.2.1 feed management screen detects legacy module registration or prefixed 
 
 Use staging and the store's normal deployment process. Back up the database, code, Composer lock file, generated output, configuration, and matching encryption key. Keep legacy modules installed and enabled through `setup:upgrade` to protect their declarative-schema tables. Pause individual legacy feeds and scheduled generation for cutover.
 
-The companion's 1.0.0 release is available on [Packagist](https://packagist.org/packages/rocketweb/module-shopping-feed-migration-rocketweb). Install it with the current core release:
+Check [core availability and distribution constraints](Installation-and-Upgrade#upgrading-to-130) before installing. This example uses [migration companion 1.0.1](https://packagist.org/packages/rocketweb/module-shopping-feed-migration-rocketweb) with Shopping Feed 1.3.0 on staging.
 
 ```sh
-composer require 'mage-os/module-shopping-feed:^1.2.4' \
-  'rocketweb/module-shopping-feed-migration-rocketweb:^1.0' --no-update
+composer require 'mage-os/module-shopping-feed:^1.3.0' \
+  'rocketweb/module-shopping-feed-migration-rocketweb:^1.0.1' --no-update
 composer update mage-os/module-shopping-feed \
   rocketweb/module-shopping-feed-migration-rocketweb --with-dependencies
 bin/magento module:enable MageOS_ShoppingFeed RocketWeb_ShoppingFeedMigration
@@ -29,7 +29,7 @@ The initial supported source baseline is base/Google Shopping/Promotions 2.3.4 a
 
 Preview each feed, review diagnostics, and explicitly apply the import with its current token and backup reference. The replacement stays disabled, with schedules and uploads held. Generate test output and compare row counts, prices, stock, variants, identifiers, descriptions, category maps, promotions, encoding, and actual recipient requirements.
 
-For core 1.2.4, review every held SFTP destination and enter a trusted SHA256 host-key fingerprint before transfers are activated. Legacy destinations do not establish that trust automatically. See [Uploads](Uploads); a missing or mismatched fingerprint prevents authentication.
+Review every held SFTP destination and enter a trusted SHA256 host-key fingerprint before transfers are activated. Legacy destinations do not establish that trust automatically. See [Uploads](Uploads); a missing or mismatched fingerprint prevents authentication.
 
 Before activation, disable the original feed, drain its queued work, and stop external commands that can restart it. Review a fresh activation preview and apply it explicitly. Shared global settings, custom PHP, recipient accounts, and public fetch URLs need manual review. Imports use a separate destination subdirectory; recipient URLs do not change automatically.
 

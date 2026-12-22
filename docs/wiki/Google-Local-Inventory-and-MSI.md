@@ -2,9 +2,9 @@
 
 Google Local Inventory output connects a product ID with store-level availability, quantity, and price. With Magento Multi-Source Inventory enabled, the module can produce source-specific rows for sources linked to the selected website stock.
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
-Version 1.2.3 includes the source and reservation corrections below. The [Mage-OS 3.5.0 hardening report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.3/docs/reviews/2026-10-08-hardening-and-mageos-3.5-verification.md) records native quantities, website-stock isolation, compensation, disabled sources, and generated Local Inventory rows. Versions through 1.2.2 deducted reservations per source; review changed quantities after upgrading.
+Version 1.2.3 includes the source and reservation corrections below. The [Mage-OS 3.5.0 hardening report](https://github.com/mage-os/module-shopping-feed/blob/v1.2.3/docs/reviews/2026-10-08-hardening-and-mageos-3.5-verification.md) records native quantities, website-stock isolation, compensation, disabled sources, and generated Local Inventory rows. Versions through 1.2.2 deducted reservations per source; review changed quantities after upgrading.
 
 Version 1.2.4 additionally reads source codes through `SourceItemInterface::getSourceCode()`, so interface-only source-item implementations work without array access. The [Mage-OS 3.6 verification](Release-1-2-4) includes enabled, disabled, and unlinked physical-source coverage.
 
@@ -109,6 +109,4 @@ For pickup-enabled products, add `pickup_sla` and any applicable `pickup_method`
 
 Google's pickup-cost requirement applies to pickup-enabled products in the UK, EU, and EFTA when the website charges pickup fees, rather than every Local Inventory feed. Check the [current Local Inventory specification](https://support.google.com/merchants/answer/14819809?hl=en-GB) and [pickup-cost attribute](https://support.google.com/merchants/answer/16988704?hl=en). The XML structure does not supply or validate the merchant's pickup policy.
 
-## Automatic XML preset (1.3.0)
-
-In **General**, select **Output Format: XML** and set **File Name** to a name ending in `.xml`. This channel supplies its RSS header, item wrapper, footer, and namespace rules automatically; no manual XML structure is required. Existing default mappings remain usable. Review custom compound fields when switching formats, and inspect a generated sample before changing the destination's data-source URL and format. Empty optional tags are omitted. See [XML Output](XML-Output) for setup, field conversions, and validation limits. Delimited output remains the default.
+Check a generated sample before changing the data-source URL or format. See [XML Output](XML-Output) for field conversions and validation limits.

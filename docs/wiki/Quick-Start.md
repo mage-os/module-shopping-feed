@@ -2,9 +2,9 @@
 
 The safest first feed has one store view, no upload destination, no schedule, and a small set of known products. Generate it, inspect it, correct it, then add automation.
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
-Read [Admin UI Component forms](Admin-UI-Component-Forms) for the 1.2.0 editor. Its collapsible sections replace the old tabs; category generation and promotion-date preservation pass the recorded acceptance checks. Start with disabled test feeds before enabling delivery.
+Use the [Admin UI Component forms guide](Admin-UI-Component-Forms) to locate the 1.3.0 controls. Start with delimited output and a disabled test feed. If you need [XML](XML-Output), choose a separate filename and verify the document before enabling delivery.
 
 ## 1. Open feed management
 
@@ -48,7 +48,7 @@ Use a known SKU that represents the catalog behavior you need to prove. Good fix
 * A configurable product with at least two variants
 * An MSI product assigned to more than one source, for Local Inventory
 
-Use **Test Feed** from the feed grid with **Generate Feed** permission (required in 1.2.4), or run:
+Use **Test Feed** from the feed grid with **Generate Feed** permission (required since 1.2.4), or run the following command.
 
 ```bash
 bin/magento mage-os:shopping-feed:generate <feed_id> <sku>
@@ -83,4 +83,4 @@ Only after the file is accepted should you add [schedules](Scheduling-and-Queues
 
 ## Optional attribute rules (1.3.0)
 
-To choose a column value from a condition, use [Conditional Value](Conditional-Values). To limit the exported products to an attribute rule, use [Product Selection](Product-Selection). Both are available in all eight feed types on this branch, not in 1.2.5. Save and reopen the rules, test one matching and one nonmatching product, then inspect a full generated file. Include parent and child fixtures when using parent scope.
+To choose a column value from a condition, use [Conditional Value](Conditional-Values). To limit the exported products to an attribute rule, use [Product Selection](Product-Selection). Both are available in all eight feed types in 1.3.0. Save and reopen the rules, test one matching and one nonmatching product, then inspect a full generated file. Include parent and child fixtures when using parent scope.

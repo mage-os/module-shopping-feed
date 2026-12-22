@@ -2,14 +2,14 @@
 
 Use manual generation while building or diagnosing a feed. The Admin queue action and the direct CLI command have different execution behavior.
 
-> Documentation baseline: release 1.2.4 (`v1.2.4`); earlier acceptance is identified by version. Last reviewed: 2026-10-20.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 ## Admin actions
 
 Go to **Catalog > Mage-OS Shopping Feed > Feeds Management**.
 
 * **Run Now** adds an unread item to the generation queue and changes the feed status to **Pending**. A queue worker must process it.
-* **Test Feed** requires **Generate Feed** permission in 1.2.4 and renders one product for inspection. It does not replace the normal feed file.
+* **Test Feed** requires **Generate Feed** permission and renders one product for inspection. It does not replace the normal feed file.
 * **View Log** opens the feed-specific log.
 
 If the feed already has unread queued work, **Run Now** does not add a duplicate queue item.
@@ -37,6 +37,8 @@ bin/magento mage-os:shopping-feed:generate <feed_id> <sku>
 ```
 
 Add `-v` when console log detail is useful. The command exits unsuccessfully when generation fails or when another process holds the feed lock.
+
+In 1.3.0, queued runs, full generation and SKU tests from the CLI use Magento’s `crontab` area. When upgrading a multi-website store, compare a configurable product’s availability in CLI and scheduled output against the storefront for each website. Include a product available only on a secondary website. Review customizations registered only in `frontend` if the results differ.
 
 ## Concurrency and file completion
 

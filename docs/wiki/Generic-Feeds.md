@@ -2,7 +2,7 @@
 
 Use a Generic feed when the recipient needs a custom product file without a bundled destination template. Delimited output is the default; 1.3.0 also supports manually configured XML.
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
 ## Starting schema
 
@@ -15,10 +15,10 @@ Every column can be renamed, reordered, removed, or mapped to another product at
 The default output is UTF-8 and tab-delimited:
 
 ```text
-pub/media/mageos-shopping-feed/mageos_shopping_feed_<feed_id>.txt
+pub/media/mageos-shopping-feed/shopping_feed_<feed_id>.txt
 ```
 
-The Admin permits a supported delimiter and a safe filename under `pub/media/mageos-shopping-feed`. The path cannot escape that directory, and filenames are restricted to approved characters and `.txt`, `.csv`, `.tsv`, or `.xml` extensions.
+Use a safe filename under `pub/media/mageos-shopping-feed`. For delimited output, choose a delimiter and a `.txt`, `.csv` or `.tsv` filename. For [manual XML](#manual-xml-130), select XML and set a separate `.xml` filename.
 
 Choose **Comma** for CSV output. With the enclosure controls left blank, the writer encloses every header and value in double quotes and doubles embedded quotes. Commas in source text, including decoded HTML entities, are preserved. For example, the value `"Quoted" title, café` becomes `"""Quoted"" title, café"` in the file. A trailing empty field is written as `""`.
 

@@ -2,7 +2,7 @@
 
 Configurable, grouped, and bundle products can produce parent rows, associated rows, or both. Decide the row model first, then configure inheritance, URLs, stock, price, and duplicate handling around it.
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-22.
 
 ## Associated-product modes
 
@@ -79,7 +79,7 @@ For a column mapped to **Concatenate Attributes**, a rule without **Only for att
 
 ### Bundle products
 
-Bundle option rows have no inheritance rules in 1.2.5; the **Bundle Products** section does not offer them. Values a bundle recipient needs must be present on the option products themselves.
+Bundle option rows have no inheritance rules in 1.3.0. The **Bundle Products** section does not offer them. Values a bundle recipient needs must be present on the option products themselves.
 
 ### Verify inheritance
 

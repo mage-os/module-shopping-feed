@@ -2,9 +2,11 @@
 
 Categories Map filters the catalog and maps Magento categories to marketplace taxonomy or product-type values.
 
-> Documentation baseline: release 1.2.4 (`v1.2.4`); earlier acceptance is identified by version. Last reviewed: 2026-10-20.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 **Category persistence in 1.2.0:** `9f07e46` omitted IDs needed during category generation. The repair includes those IDs on save and recovers missing IDs from existing map keys before sorting. New-mapping preview and full generation pass in disposable Mage-OS, both Magento Docker versions, and the historical 1.2.0 `mageos-latest` deployment. Zero priority persists; invalid priority values produce a recoverable validation error. See [Admin UI Component forms](Admin-UI-Component-Forms).
+
+In 1.3.0, taxonomy suggestions display category labels. If an older editor displayed `[object Object]`, reopen **Categories Map**, search for a category and select the intended label. Save and reopen the feed, then check the mapped value in a generated row. See [issue #42](https://github.com/mage-os/module-shopping-feed/issues/42).
 
 ## Feed Localization
 

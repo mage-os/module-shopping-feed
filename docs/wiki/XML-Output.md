@@ -1,6 +1,6 @@
 # XML Output
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-12-16.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-12-16.
 
 Select **XML** in the feed's **General > Output Format** field and set **File Name** to a name ending in `.xml`. Existing feeds default to delimited output.
 
@@ -21,7 +21,7 @@ The preset is loaded from the destination configuration even if the feed has sav
 | Generic | Manual document wrapper, mapped element names, optional tags, and CDATA |
 | OpenAI / ChatGPT beta | Delimited only |
 
-These capabilities are included in the 1.3.0 candidate and are absent from 1.2.5. Delimited output remains the default. Google Promotions is a separate companion writer; selecting XML for the product feed does not change its format.
+XML output requires 1.3.0 or later. Delimited output remains the default. Google Promotions is a separate companion writer; selecting XML for the product feed does not change its format.
 
 ## Switch a channel feed to XML
 

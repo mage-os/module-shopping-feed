@@ -84,7 +84,7 @@ jobs:
       mageos_matrix: ${{ steps.mageos.outputs.matrix }}
       audit_matrix: ${{ steps.audit.outputs.matrix }}
     steps:
-      - uses: graycoreio/github-actions-magento2/supported-version@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
+      - uses: graycoreio/github-actions-magento2/supported-version@1be69caf86f87951729cca1975e13151267eeb3e # v9.5.0
         id: magento
         with:
           project: magento-open-source
@@ -98,7 +98,7 @@ jobs:
           matrix=$(jq -c 'del(.magento[] | select(. == "magento/project-community-edition:2.4.7-p10")) | del(.include[] | select(.magento == "magento/project-community-edition:2.4.7-p10"))' <<< "$PLATFORM_MATRIX")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       # Keep the previous Mage-OS release next to the current one.
-      - uses: graycoreio/github-actions-magento2/supported-version@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
+      - uses: graycoreio/github-actions-magento2/supported-version@1be69caf86f87951729cca1975e13151267eeb3e # v9.5.0
         id: mageos
         with:
           project: mage-os
@@ -116,7 +116,7 @@ jobs:
   check-magento:
     name: Magento Open Source production checks
     needs: compute-platform-matrix
-    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
+    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@1be69caf86f87951729cca1975e13151267eeb3e # v9.5.0
     with:
       magento_repository: https://mirror.mage-os.org/
       matrix: ${{ needs.compute-platform-matrix.outputs.magento_matrix }}
@@ -129,7 +129,7 @@ jobs:
   check-mageos:
     name: Mage-OS production checks
     needs: compute-platform-matrix
-    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
+    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@1be69caf86f87951729cca1975e13151267eeb3e # v9.5.0
     with:
       magento_repository: https://repo.mage-os.org/
       matrix: ${{ needs.compute-platform-matrix.outputs.mageos_matrix }}
@@ -148,7 +148,7 @@ jobs:
       matrix: ${{ fromJSON(needs.compute-platform-matrix.outputs.audit_matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: graycoreio/github-actions-magento2/setup-magento@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
+      - uses: graycoreio/github-actions-magento2/setup-magento@1be69caf86f87951729cca1975e13151267eeb3e # v9.5.0
         id: magento
         with:
           php-version: ${{ matrix.php }}
@@ -235,7 +235,7 @@ jobs:
         options: --health-cmd="curl --fail http://localhost:9200/_cluster/health" --health-interval=10s --health-timeout=5s --health-retries=30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: graycoreio/github-actions-magento2/setup-magento@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
+      - uses: graycoreio/github-actions-magento2/setup-magento@1be69caf86f87951729cca1975e13151267eeb3e # v9.5.0
         id: magento
         with:
           php-version: '8.3'
@@ -281,7 +281,7 @@ jobs:
           patch --batch --fuzz=0 -d "$source" -p1 < dev/patches/league-flysystem-2.5.0-malformed-utf8.patch
           php dev/tests/security/flysystem-path-normalizer.php "$MAGENTO_ROOT" "$source/src"
       - name: Compile the installed extension
-        uses: graycoreio/github-actions-magento2/setup-di-compile@2fe566d574daf91fe6e27612a3621b338301e8e2 # v9.4.1
+        uses: graycoreio/github-actions-magento2/setup-di-compile@1be69caf86f87951729cca1975e13151267eeb3e # v9.5.0
         with:
           path: ${{ steps.magento.outputs.path }}
       - name: Configure isolated integration tests

@@ -22,7 +22,7 @@ The 1.2.4 PHP 8.1 tool audit allowed one visible Flysystem advisory. The [curren
 
 ## 1.2.3 hardening and compatibility
 
-The CI matrix explicitly targets Mage-OS 3.5.0 alongside supported Magento Open Source profiles. The combined release candidate passes 922 unit tests and 2481 assertions locally on the Mage-OS 3.5 framework. The [hardening candidate CI](https://github.com/mage-os/module-shopping-feed/actions/runs/37792760180) passed 911 unit tests and 27 integration tests per platform, 44 JavaScript checks, and all 25 jobs. The extra tests in the release candidate cover the already-merged package-version display fix. Review [historical 1.2.3 CI](https://github.com/mage-os/module-shopping-feed/actions/workflows/ci.yml?query=branch%3Amain) against the exact release SHA. See [Release 1.2.3](Release-1-2-3) for source and native-theme evidence.
+The CI matrix explicitly targets Mage-OS 3.5.0 alongside supported Magento Open Source profiles. The combined release candidate passes 922 unit tests and 2481 assertions locally on the Mage-OS 3.5 framework. The [hardening candidate CI](https://github.com/mage-os/module-shopping-feed/actions/runs/37792760180) passed 911 unit tests and 27 integration tests per platform, 44 JavaScript checks, and all 25 jobs. The extra tests in the release candidate cover the already-merged package-version display fix. See the [1.2.3 CI run](https://github.com/mage-os/module-shopping-feed/actions/runs/38404315800) for the tagged commit. See [Release 1.2.3](Release-1-2-3) for source and native-theme evidence.
 
 ## 1.2.2 patch verification
 
@@ -93,7 +93,7 @@ Stop and remove the disposable container afterward. The tests check raw cipherte
 
 ## CI coverage
 
-The `.github/workflows/check-extension.yaml` workflow runs on pushes to `main` and `feat/**` and on every pull request, whatever its base branch. Releases up to 1.2.3 ran the same checks from the earlier `ci.yml` workflow, whose run history stays under that name. It runs:
+The `.github/workflows/check-extension.yaml` workflow runs on pushes to `main` and `feat/**` and on every pull request, whatever its base branch. Releases through 1.2.3 used the earlier `ci.yml` workflow. To check a historical release, look up the commit its tag points to in [GitHub Actions](https://github.com/mage-os/module-shopping-feed/actions). The current workflow runs the following checks.
 
 * Composer metadata validation
 * PHP syntax checks across PHP 8.1 to 8.5
@@ -108,7 +108,7 @@ Dependabot proposes weekly Composer and GitHub Actions updates.
 
 The exact supported PHP constraint remains authoritative in `composer.json`. The current [Status and compatibility](Status-and-Compatibility) page translates that metadata for users.
 
-The earlier Google/custom-feed acceptance profile on Mage-OS 3.5.0 passed 413 unit tests with 955 assertions, 10 application integration tests with 26 assertions, 14 frontend tests, and 33 generation checks. See [Release 1.1.0](Release-1-1-0) for the separate earlier Nebula, no-Nebula, and storefront runs. PHPUnit 9, 10, and 12 use the same data-provider coverage; compatibility fixtures explicitly configure optional arguments and date modification. The follow-up issue review passed 433 unit tests, 19 JavaScript tests, and 42 feed/stock checks and is recorded in the [issue acceptance report](https://github.com/mage-os/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-github-issues.md). Those historical local results do not establish CI or recipient acceptance for the current release. Use the [Check Extension run history](https://github.com/mage-os/module-shopping-feed/actions/workflows/check-extension.yaml) for the status of an exact commit; releases up to 1.2.3 are in the [earlier CI history](https://github.com/mage-os/module-shopping-feed/actions/workflows/ci.yml).
+The earlier Google/custom-feed acceptance profile on Mage-OS 3.5.0 passed 413 unit tests with 955 assertions, 10 application integration tests with 26 assertions, 14 frontend tests, and 33 generation checks. See [Release 1.1.0](Release-1-1-0) for the separate earlier Nebula, no-Nebula, and storefront runs. PHPUnit 9, 10, and 12 use the same data-provider coverage; compatibility fixtures explicitly configure optional arguments and date modification. The follow-up issue review passed 433 unit tests, 19 JavaScript tests, and 42 feed/stock checks and is recorded in the [issue acceptance report](https://github.com/mage-os/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-github-issues.md). Those historical local results do not establish CI or recipient acceptance for the current release. Use the [Check Extension run history](https://github.com/mage-os/module-shopping-feed/actions/workflows/check-extension.yaml) for recent commits. The [1.1.0 CI run](https://github.com/mage-os/module-shopping-feed/actions/runs/36572394625) shows the checks for that release.
 
 ## Dependency audits
 

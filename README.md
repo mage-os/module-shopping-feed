@@ -46,11 +46,11 @@ In production mode, also run `bin/magento setup:di:compile` and `bin/magento set
 * **SHO-3: [Product Selection](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Product-Selection.md)** includes only products matching attribute conditions, with product/parent scope, SKU wildcards, and image checks. Existing eligibility filters still apply.
 * **SHO-5: [Per-column modifiers](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Columns-and-Directives.md#per-column-modifiers-130)** apply ordered text, numeric, date, price, HTML, and URL transformations before the final column limit.
 
-Use the [acceptance plan](ACCEPTANCE-TEST-PLAN.md) and [browser-testing guide](dev/tests/browser/README.md) to check editor switching, default mappings, save/reopen, selection, and generated output on the target store.
+Use the [acceptance plan](https://github.com/mage-os/module-shopping-feed/blob/main/ACCEPTANCE-TEST-PLAN.md) and [browser-testing guide](https://github.com/mage-os/module-shopping-feed/blob/main/dev/tests/browser/README.md) to check editor switching, default mappings, save/reopen, selection, and generated output on the target store.
 
 ## Configuration
 
-The screenshots show 1.2.4. For the 1.3.0 controls, see the [Admin forms guide](docs/wiki/Admin-UI-Component-Forms.md).
+The screenshots show 1.2.4. For the 1.3.0 controls, see the [Admin forms guide](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Admin-UI-Component-Forms.md).
 
 Store-wide settings live in **Stores > Configuration > Mage-OS > Mage-OS Shopping Feed**. Everything else is set per feed in the feed editor.
 
@@ -257,7 +257,7 @@ Start with the [documentation index](https://github.com/mage-os/module-shopping-
 - Developer contract for the editor: [UI component editor guide](https://github.com/mage-os/module-shopping-feed/blob/main/docs/ui-component-editor.md).
 - [CHANGELOG.md](CHANGELOG.md), [release notes](https://github.com/mage-os/module-shopping-feed/tree/main/docs/releases), and dated [review records](https://github.com/mage-os/module-shopping-feed/tree/v1.2.5/docs/reviews).
 - Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
-- Contributing and local checks: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Contributing and local checks: [CONTRIBUTING.md](https://github.com/mage-os/module-shopping-feed/blob/main/CONTRIBUTING.md).
 - For setup and troubleshooting, use the [Shopping Feed support bot on Rocket Web](https://rocketweb.com/mage-os-shopping-feeds). Select **Open support chat** on the product page.
 
 ## Provenance and license

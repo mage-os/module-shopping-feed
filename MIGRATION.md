@@ -61,7 +61,7 @@ Run `bin/magento setup:upgrade` for 1.3.0, even on stores already running 1.2.5.
 
 ## Upgrading existing Mage-OS editor customizations
 
-For 1.3.0, review [constructor and generation changes](docs/releases/1.3.0.md#extension-compatibility) before compiling DI. Check custom product adapters, generators, form data providers and status observers. Test a disabled feed through save, reopen, preview and full generation.
+For 1.3.0, review [constructor and generation changes](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md#extension-compatibility) before compiling DI. Check custom product adapters, generators, form data providers and status observers. Test a disabled feed through save, reopen, preview and full generation.
 
 The 1.2.0 UI Component editor, introduced at `9f07e46`, is a separate change from Rocket Web data migration. It keeps the Mage-OS schema, routes, configuration keys, and prepare-save event, but replaces the default PHP form blocks and tabs. The module's own former observers/plugins have been converted; downstream customizations of those hooks require their own migration.
 

@@ -4,7 +4,7 @@
 
 Security fixes are provided for the latest stable tagged release, starting with 1.0.0. Install the latest available patch release in that line.
 
-Check the [release tags](https://github.com/mage-os/module-shopping-feed/tags) and follow the [upgrade checklist](docs/wiki/Installation-and-Upgrade.md) for the versions you cross. Since 1.2.4, SFTP requires a trusted SHA256 host-key fingerprint for every destination. Run `bin/magento setup:upgrade` before enabling transfers.
+Check the [latest published release](https://github.com/mage-os/module-shopping-feed/releases/latest) and [Git tags](https://github.com/mage-os/module-shopping-feed/tags). Follow the [upgrade checklist](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Installation-and-Upgrade.md) for the versions you cross. Since 1.2.4, SFTP requires a trusted SHA256 host-key fingerprint for every destination. Run `bin/magento setup:upgrade` before enabling transfers.
 
 ## Reporting a vulnerability
 

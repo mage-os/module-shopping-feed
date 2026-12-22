@@ -22,6 +22,7 @@ All notable changes to this project will be documented here.
 ### Fixed
 
 - Read `allow_output_limit="false"` and `filter="false"` in `mageos_shopping_feed.xml` as false. Both attributes were kept as text, so `"false"` counted as true and a custom directive using it was offered in the output limit list and had its mapper filter turned on (#39).
+- Use the same stock checks for CLI and scheduled generation. Configurable children on a second website could appear out of stock in CLI output when their parent was absent from the default website (#43).
 - Preserve literal condition values, explicit clearing, structured parameters, Unicode wildcards, calendar-day comparisons, and shared parent context. Validate both conditional outputs and reject malformed imported rules.
 - Initialize conditional editors after their data arrives, including switches from existing mappings. New mapping rows default to Static Value.
 - Preserve composite row identifiers and preview diagnostics. Clear preview SKU filters before full generation and keep selection failures in the correct feed log.

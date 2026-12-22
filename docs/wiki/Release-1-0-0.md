@@ -34,7 +34,7 @@ The local profile used Mage-OS 3.5.0, PHP 8.4.24, and Hyva on Magebox. Storefron
 | Available configurable links | All 38 selected the expected child and displayed the expected price |
 | Skipped products | Five image-less gift-card entries, reported in the log |
 
-The [full validation record](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.0.0/docs/reviews/2026-09-09-full-feed-validation.md) includes the output checksum and method. GitHub Actions separately tests the configured Magento Open Source matrix and Mage-OS 3.4.0; consult the [CI run history](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/ci.yml) for its current state.
+The [full validation record](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.0.0/docs/reviews/2026-09-09-full-feed-validation.md) includes the output checksum and method. GitHub Actions separately tests the configured Magento Open Source matrix and Mage-OS 3.4.0. See the [1.0.0 CI run](https://github.com/mage-os/module-shopping-feed/actions/runs/34402149180) for the tagged commit.
 
 This is local acceptance, not Merchant Center approval, a live FTP/SFTP transfer, or a production-scale catalog test. Google Ads event delivery on Hyva remains a separate integration. The Hyva failures were not established as Mage-OS 3.5 regressions.
 

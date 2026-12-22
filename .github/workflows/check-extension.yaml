@@ -137,6 +137,86 @@ jobs:
     secrets:
       composer_auth: ${{ secrets.COMPOSER_AUTH }}
 
+  # Mage-OS 4.x bundles Shopping Feed 1.2.5. A normal extension install can
+  # leave that package in place instead of exercising the pull request.
+  check-mageos-4:
+    name: Mage-OS ${{ matrix.version }} bundled extension
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['4.0.0', '4.1.0', '4.2.0']
+    env:
+      PROFILE: mage-os/project-community-edition:${{ matrix.version }}
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: magento_integration_tests
+          MYSQL_USER: user
+          MYSQL_PASSWORD: password
+          MYSQL_ROOT_PASSWORD: rootpassword
+        ports:
+          - 127.0.0.1:3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=10
+      opensearch:
+        image: opensearchproject/opensearch:3.8.0
+        env:
+          discovery.type: single-node
+          DISABLE_INSTALL_DEMO_CONFIG: 'true'
+          DISABLE_SECURITY_PLUGIN: 'true'
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 127.0.0.1:9200:9200
+        options: --health-cmd="curl --fail http://localhost:9200/_cluster/health" --health-interval=10s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          extensions: bcmath, gd, intl, pdo_mysql, soap, sockets, xsl, zip
+          coverage: none
+          ini-values: memory_limit=4G
+      - name: Install the checkout in a disposable Mage-OS project
+        env:
+          COMPOSER_NO_SECURITY_BLOCKING: '1'
+        run: |
+          root="$RUNNER_TEMP/mageos"
+          echo "MAGENTO_ROOT=$root" >> "$GITHUB_ENV"
+          composer create-project --repository-url=https://repo.mage-os.org/ "$PROFILE" "$root" \
+            --no-install --no-interaction --no-plugins --no-scripts
+          cd "$root"
+          mkdir -p app/etc
+          repo=$(jq -cn --arg url "$GITHUB_WORKSPACE" \
+            '{type:"path",url:$url,options:{symlink:true,versions:{"mage-os/module-shopping-feed":"dev-ci"}}}')
+          composer config repositories.candidate "$repo"
+          composer require 'mage-os/module-shopping-feed:dev-ci as 1.2.5' --no-interaction --no-audit --no-progress
+      - name: Verify Composer, Magento registration and autoloading use the checkout
+        run: php .github/scripts/verify-mageos-checkout.php "$MAGENTO_ROOT" "${{ matrix.version }}"
+      - name: Audit the locked platform and extension dependencies
+        run: |
+          composer audit --working-dir="$MAGENTO_ROOT" --locked --format=json --abandoned=report > dependency-audit.json || test "$?" -eq 1
+          cat dependency-audit.json
+          php .github/scripts/check-audit-report.php dependency-audit.json "$PROFILE"
+      - name: Run extension unit tests
+        run: php "$MAGENTO_ROOT/vendor/bin/phpunit" -c phpunit.xml.dist --fail-on-empty-test-suite
+      - name: Compile the installed extension
+        uses: graycoreio/github-actions-magento2/setup-di-compile@1be69caf86f87951729cca1975e13151267eeb3e # v9.5.0
+        with:
+          path: ${{ env.MAGENTO_ROOT }}
+      - name: Configure isolated integration tests
+        run: php .github/scripts/configure-integration.php "$MAGENTO_ROOT" "$PROFILE"
+      - name: Allow integration database routines in the disposable service
+        run: |
+          docker exec "${{ job.services.mysql.id }}" sh -c \
+            'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "SET GLOBAL log_bin_trust_function_creators = 1"'
+      - name: Run extension integration tests
+        run: |
+          cd "$MAGENTO_ROOT/dev/tests/integration"
+          php ../../../vendor/bin/phpunit -c phpunit.xml --testsuite ShoppingFeed --fail-on-empty-test-suite
+
   # Report every finding from the full lock file, including development tools.
   # Only the exact package/advisory pairs for this platform may remain.
   dependency-audit:
@@ -287,7 +367,7 @@ jobs:
       - name: Configure isolated integration tests
         env:
           MAGENTO_ROOT: ${{ steps.magento.outputs.path }}
-        run: php .github/scripts/configure-magento-247-integration.php "$MAGENTO_ROOT"
+        run: php .github/scripts/configure-integration.php "$MAGENTO_ROOT" "$PROFILE"
       - name: Allow integration database routines
         env:
           MYSQL_PWD: rootpassword

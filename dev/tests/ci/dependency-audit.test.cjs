@@ -90,7 +90,9 @@ const withPredis = () => ({
 for (const profile of [
     'magento/project-community-edition:2.4.9',
     'mage-os/project-community-edition:3.5.0',
-    'mage-os/project-community-edition:3.6.0'
+    'mage-os/project-community-edition:3.6.0',
+    'mage-os/project-community-edition:4.0.0',
+    'mage-os/project-community-edition:4.1.0'
 ]) {
     test(`${profile} reports the Predis 2.x advisory`, () => {
         const result = runWith(withPredis(), profile);
@@ -112,6 +114,13 @@ for (const profile of [
         assert.match(result.stderr, /expected advisory PKSA-b567-hr8h-6y87 for predis\/predis is absent/);
     });
 }
+
+test('Mage-OS 4.2.0 requires a clean audit, including Predis 3.x', () => {
+    const profile = 'mage-os/project-community-edition:4.2.0';
+    const result = runWith(clean(), profile);
+    assert.equal(result.status, 0, result.stderr);
+    assert.notEqual(runWith(withPredis(), profile).status, 0);
+});
 
 test('the Predis advisory fails on 2.4.8-p5, which does not list it', () => {
     const fixture = withJwt();

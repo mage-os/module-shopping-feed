@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented here.
 
-## 1.3.0
+## 1.3.0 - 2026-12-22
 
 [Release notes and upgrade requirements](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md).
 
@@ -56,7 +56,7 @@ All notable changes to this project will be documented here.
 ### CI
 
 - Remove the Predis 3.x advisory from the 2.x profiles. Track `PKSA-nv2f-trh5-8mb7` only in the PHP 8.1 tool profile that locks `laminas/laminas-db` to 2.21.0.
-- Restore Magento fixture setup and PHPStan checks. Verify the exact upstream findings for each [dependency audit profile](docs/wiki/Development-and-CI.md#dependency-audits).
+- Restore Magento fixture setup and PHPStan checks. Verify the exact upstream findings for each [dependency audit profile](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Development-and-CI.md#dependency-audits).
 - Accept the laminas-session advisory `PKSA-1hv9-tg79-ww3r` in the PHP 8.1 tool audit. Its fixed releases require PHP 8.2 or newer.
 
 ### Documentation

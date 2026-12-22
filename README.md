@@ -10,7 +10,7 @@ The module consolidates four Rocket Web modules (generic, Google Shopping, Googl
 
 | Area | Support |
 | --- | --- |
-| Mage-OS | 3.5.0 and 3.6.0 are CI targets. |
+| Mage-OS | CI tests 3.5.0, 3.6.0, 4.0.0, 4.1.0 and 4.2.0. The 4.x targets bundle Shopping Feed 1.2.5. See [installation](#installation) before upgrading. |
 | Magento Open Source | 2.4.8-p5 and 2.4.9 are CI targets. The dedicated [2.4.7-p10 profile](https://github.com/mage-os/module-shopping-feed/blob/main/docs/compatibility/magento-2.4.7-p10.md) also tests the optional Flysystem backport. |
 | Declared floor | `magento/framework` 103.0.6-p15 (Magento Open Source 2.4.6-p15) and PHP 8.1. CI checks PHP syntax, dependency resolution and the locked dependencies on PHP 8.1. It does not install a 2.4.6 store. |
 | PHP | 8.1 through 8.5, limited to what the chosen platform release supports. |
@@ -26,7 +26,7 @@ The [Check Extension workflow](https://github.com/mage-os/module-shopping-feed/a
 
 ## Installation
 
-Check that [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed) lists **1.3.0** and that your distribution allows it. Mage-OS 4.0.0, 4.1.0 and 4.2.0 pin this module to 1.2.5. Review the [1.3.0 release notes](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md) before upgrading.
+Check that [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed) lists **1.3.0** and that your distribution allows it. Mage-OS 4.0.0, 4.1.0 and 4.2.0 require exactly 1.2.5. The [4.x CI jobs](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Development-and-CI.md#mage-os-4x) test this checkout using a Composer alias in disposable projects. A standard upgrade to 1.3.0 requires a distribution that allows it. Review the [1.3.0 release notes](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md) before upgrading.
 
 ```bash
 composer require 'mage-os/module-shopping-feed:^1.3.0'
@@ -46,11 +46,11 @@ In production mode, also run `bin/magento setup:di:compile` and `bin/magento set
 * **SHO-3: [Product Selection](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Product-Selection.md)** includes only products matching attribute conditions, with product/parent scope, SKU wildcards, and image checks. Existing eligibility filters still apply.
 * **SHO-5: [Per-column modifiers](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Columns-and-Directives.md#per-column-modifiers-130)** apply ordered text, numeric, date, price, HTML, and URL transformations before the final column limit.
 
-Use the [acceptance plan](ACCEPTANCE-TEST-PLAN.md) and [browser-testing guide](dev/tests/browser/README.md) to check editor switching, default mappings, save/reopen, selection, and generated output on the target store.
+Use the [acceptance plan](https://github.com/mage-os/module-shopping-feed/blob/main/ACCEPTANCE-TEST-PLAN.md) and [browser-testing guide](https://github.com/mage-os/module-shopping-feed/blob/main/dev/tests/browser/README.md) to check editor switching, default mappings, save/reopen, selection, and generated output on the target store.
 
 ## Configuration
 
-The screenshots show 1.2.4. For the 1.3.0 controls, see the [Admin forms guide](docs/wiki/Admin-UI-Component-Forms.md).
+The screenshots show 1.2.4. For the 1.3.0 controls, see the [Admin forms guide](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Admin-UI-Component-Forms.md).
 
 Store-wide settings live in **Stores > Configuration > Mage-OS > Mage-OS Shopping Feed**. Everything else is set per feed in the feed editor.
 
@@ -257,7 +257,7 @@ Start with the [documentation index](https://github.com/mage-os/module-shopping-
 - Developer contract for the editor: [UI component editor guide](https://github.com/mage-os/module-shopping-feed/blob/main/docs/ui-component-editor.md).
 - [CHANGELOG.md](CHANGELOG.md), [release notes](https://github.com/mage-os/module-shopping-feed/tree/main/docs/releases), and dated [review records](https://github.com/mage-os/module-shopping-feed/tree/v1.2.5/docs/reviews).
 - Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
-- Contributing and local checks: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Contributing and local checks: [CONTRIBUTING.md](https://github.com/mage-os/module-shopping-feed/blob/main/CONTRIBUTING.md).
 - For setup and troubleshooting, use the [Shopping Feed support bot on Rocket Web](https://rocketweb.com/mage-os-shopping-feeds). Select **Open support chat** on the product page.
 
 ## Provenance and license

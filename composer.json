@@ -85,7 +85,7 @@
         }
     ],
     "support": {
-        "issues": "https://github.com/mage-os-lab/module-shopping-feed/issues",
-        "source": "https://github.com/mage-os-lab/module-shopping-feed"
+        "issues": "https://github.com/mage-os/module-shopping-feed/issues",
+        "source": "https://github.com/mage-os/module-shopping-feed"
     }
 }

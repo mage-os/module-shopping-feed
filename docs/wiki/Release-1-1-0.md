@@ -41,6 +41,6 @@ The [Google/custom-feed report](https://github.com/mage-os-lab/module-shopping-f
 
 The follow-up [issue acceptance report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-github-issues.md) records 433 unit tests, 19 JavaScript tests, 42 feed/stock checks, and browser verification for issues #3 through #7, including quantity-one pricing, both child ID orders, legacy stock, custom output settings, and tab notices.
 
-Check the [CI history](https://github.com/mage-os-lab/module-shopping-feed/actions/workflows/ci.yml) for the exact release commit. Mage-OS 3.4.0 and supported Magento Open Source versions are CI targets; Mage-OS 3.5.0 is a local acceptance profile. Local checks are not Merchant Center approval or proof of a live FTP/SFTP transfer.
+Check the [1.1.0 CI run](https://github.com/mage-os/module-shopping-feed/actions/runs/36572394625) for the exact release commit. Mage-OS 3.4.0 and supported Magento Open Source versions are CI targets; Mage-OS 3.5.0 is a local acceptance profile. Local checks are not Merchant Center approval or proof of a live FTP/SFTP transfer.
 
 For setup and troubleshooting, use the [Shopping Feed support bot on Rocket Web](https://rocketweb.com/rocket-shopping-feeds) and select **Open support chat**.

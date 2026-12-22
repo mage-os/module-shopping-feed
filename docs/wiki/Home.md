@@ -1,6 +1,6 @@
 # Mage-OS Shopping Feed
 
-**Version 1.3.0 is being prepared for release.** It combines [XML output](XML-Output), [Conditional Value](Conditional-Values), [Product Selection](Product-Selection), and [per-column modifiers](Columns-and-Directives#per-column-modifiers-130). See [Release 1.3.0](Release-1-3-0) and the [upgrade checklist](Installation-and-Upgrade#upgrading-to-130). The tag and Composer package are not published yet.
+**Version 1.3.0** combines [XML output](XML-Output), [Conditional Value](Conditional-Values), [Product Selection](Product-Selection), and [per-column modifiers](Columns-and-Directives#per-column-modifiers-130). See [Release 1.3.0](Release-1-3-0) and the [upgrade checklist](Installation-and-Upgrade#upgrading-to-130).
 
 **Migrating from Rocket Shopping Feeds?** Use the separate [Rocket Web migration companion](https://github.com/rocketweb/module-shopping-feed-migration-rocketweb). See the [installation and migration guide](Rocket-Web-Migration) for preview, import, output comparison, activation, and rollback.
 
@@ -12,7 +12,7 @@ Mage-OS Shopping Feed generates product feeds from Mage-OS and Magento Open Sour
 
 The [1.1 upgrade checklist](Installation-and-Upgrade#upgrading-from-10-to-11) covers the required schema update and changes to saved Google and comma-delimited feeds. [Release 1.0.0](Release-1-0-0) remains available as a historical record.
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-11-12.
 
 The [Admin UI Component forms](Admin-UI-Component-Forms) in 1.2.0 change the editor and its customization hooks. The historical 1.2.0 runtime `133af71` was verified on `mageos-latest`, with form, grid-permission, preview, stock-selection, Local Inventory, frontend-scope, and currency-preservation corrections. Magento Open Source 2.4.8 and 2.4.9 retain production-mode form/output and six-role acceptance. The repository's [`docs/reviews/2026-10-03-local-acceptance.md`](https://github.com/mage-os/module-shopping-feed/blob/v1.2.5/docs/reviews/2026-10-03-local-acceptance.md) records that historical acceptance, including extended operational checks and remaining limits. Historical version 1.1 continues to use the previous editor.
 

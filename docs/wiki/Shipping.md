@@ -2,7 +2,7 @@
 
 The Shipping section configures the output produced by a column mapped to the **Shipping** directive. It does nothing unless that directive is present in Columns Map.
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-11-12.
 
 Version 1.2.4 handles configurable products without a minimum-price product list and fixes the catalog tax helper used when the including-tax flag is omitted. Regenerate representative configurable weights and taxed shipping after upgrading; see [Release 1.2.4](Release-1-2-4).
 

@@ -26,7 +26,7 @@ The [Check Extension workflow](https://github.com/mage-os/module-shopping-feed/a
 
 ## Installation
 
-This branch prepares **1.3.0**. The tag and Composer package have not been published. After publication, install or upgrade from [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed) using the commands below. Review the [1.3.0 release notes](https://github.com/mage-os/module-shopping-feed/blob/release/1.3.0/docs/releases/1.3.0.md) first:
+Check that [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed) lists **1.3.0** and that your distribution allows it. Mage-OS 4.0.0, 4.1.0 and 4.2.0 pin this module to 1.2.5. Review the [1.3.0 release notes](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md) before upgrading.
 
 ```bash
 composer require 'mage-os/module-shopping-feed:^1.3.0'
@@ -35,18 +35,16 @@ bin/magento setup:upgrade
 bin/magento cache:clean
 ```
 
-**Upgrading to 1.3.0:** back up code, database, Composer lock and accepted feeds; run `setup:upgrade` and compare complete output on staging. There are no new schema/data patches in 1.3.0. If upgrading from before 1.2.5, `setup:upgrade` also creates the **Skip from Being Submitted** product attribute. Upgrading from 1.2.3 or earlier also needs the 1.2.4 step: enter a trusted SHA256 host-key fingerprint for every SFTP destination, because destinations without a matching fingerprint cannot authenticate or upload. See [Uploads](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Uploads.md).
+**Upgrading to 1.3.0** requires a backup of your code, database, Composer lock and accepted feeds. Run `setup:upgrade` to widen the shipping cache value column from `varchar(255)` to `text`. Compare complete output on staging, especially feeds that use zero as a replacement value. If upgrading from before 1.2.5, `setup:upgrade` also creates the **Skip from Being Submitted** product attribute. Upgrading from 1.2.3 or earlier also needs the 1.2.4 step: enter a trusted SHA256 host-key fingerprint for every SFTP destination, because destinations without a matching fingerprint cannot authenticate or upload. See [Uploads](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Uploads.md).
 
-In production mode, also run `bin/magento setup:di:compile` and `bin/magento setup:static-content:deploy`. For a source checkout, use `v1.3.0` after publication at `app/code/MageOS/ShoppingFeed`, ensure its runtime Composer requirements (including `phpseclib/phpseclib:^3.0`) are installed in the application, and run the Magento commands without installing a second copy of this package. See [source installation](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Installation-and-Upgrade.md#source-installation).
+In production mode, also run `bin/magento setup:di:compile` and `bin/magento setup:static-content:deploy`. For a source checkout, install tag `v1.3.0` at `app/code/MageOS/ShoppingFeed`, ensure its runtime Composer requirements (including `magento/module-rule` and `phpseclib/phpseclib:^3.0`) are installed in the application, and run the Magento commands without installing a second copy of this package. See [source installation](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Installation-and-Upgrade.md#source-installation).
 
 ## New in 1.3.0
 
-The 1.3.0 candidate brings these features together:
-
-* **SHO-1: [XML output](https://github.com/mage-os/module-shopping-feed/blob/release/1.3.0/docs/wiki/XML-Output.md)** adds six destination presets and configurable Generic XML.
-* **SHO-2: [Conditional Value](https://github.com/mage-os/module-shopping-feed/blob/release/1.3.0/docs/wiki/Conditional-Values.md)** chooses a column's fixed text, product attribute, or percentage-adjusted value using one All/Any condition group. It also works in Replace Empty Values.
-* **SHO-3: [Product Selection](https://github.com/mage-os/module-shopping-feed/blob/release/1.3.0/docs/wiki/Product-Selection.md)** includes only products matching attribute conditions, with product/parent scope, SKU wildcards, and image checks. Existing eligibility filters still apply.
-* **SHO-5: [Per-column modifiers](https://github.com/mage-os/module-shopping-feed/blob/release/1.3.0/docs/wiki/Columns-and-Directives.md#per-column-modifiers-130)** apply ordered text, numeric, date, price, HTML, and URL transformations before the final column limit.
+* **SHO-1: [XML output](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/XML-Output.md)** adds six destination presets and configurable Generic XML.
+* **SHO-2: [Conditional Value](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Conditional-Values.md)** chooses a column's fixed text, product attribute, or percentage-adjusted value using one All/Any condition group. It also works in Replace Empty Values.
+* **SHO-3: [Product Selection](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Product-Selection.md)** includes only products matching attribute conditions, with product/parent scope, SKU wildcards, and image checks. Existing eligibility filters still apply.
+* **SHO-5: [Per-column modifiers](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Columns-and-Directives.md#per-column-modifiers-130)** apply ordered text, numeric, date, price, HTML, and URL transformations before the final column limit.
 
 Use the [acceptance plan](ACCEPTANCE-TEST-PLAN.md) and [browser-testing guide](dev/tests/browser/README.md) to check editor switching, default mappings, save/reopen, selection, and generated output on the target store.
 
@@ -98,7 +96,7 @@ Choose **Create New Feed** and a preset, or open an existing feed. Every setting
 | Store View | Default store view | Store context for the whole feed. Save and reopen after changing it to refresh store-dependent options. |
 | Feed Currency | Store default currency | Currency used for prices and microdata. |
 | Feed Path | `pub/media/mageos-shopping-feed` | Output directory; must stay inside that directory. |
-| Output Format (1.3.0) | Delimited | XML uses automatic structure for six channel presets, or manual configuration for Generic. See [XML Output](https://github.com/mage-os/module-shopping-feed/blob/release/1.3.0/docs/wiki/XML-Output.md). |
+| Output Format (1.3.0) | Delimited | XML uses automatic structure for six channel presets, or manual configuration for Generic. See [XML Output](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/XML-Output.md). |
 | Delimiter | Tab (TikTok: comma) | Delimited output separator: tab, comma or **Other**. |
 | Other Delimiter | Empty | Custom separator when Delimiter is Other. |
 | Apply Catalog Price Rules | Yes | Uses catalog price rules when calculating sale prices. |
@@ -111,7 +109,7 @@ Choose **Create New Feed** and a preset, or open an existing feed. Every setting
 | Cell Enclosure, Enclosure Escape, Empty Cell Value (Generic only) | Empty | CSV quoting and the value written for empty cells. A comma feed without an enclosure is quoted with `"` automatically. |
 | Use for microdata (Google Shopping only) | Yes for a new Google Shopping feed | Makes this feed the source of storefront microdata. Only one feed per store view can have it. |
 
-**Columns Map**: rows of Order, Column, Attribute or Directive, and Parameters. Version 1.3.0 adds [Conditional Value](https://github.com/mage-os/module-shopping-feed/blob/release/1.3.0/docs/wiki/Conditional-Values.md) for if/else output; new rows default to Static Value. Each preset starts with its required columns. Directives compute values such as prices, availability, URLs, images, categories and identifiers; the Parameters control changes with the directive. See [Columns and directives](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Columns-and-Directives.md).
+**Columns Map**: rows of Order, Column, Attribute or Directive, and Parameters. Version 1.3.0 adds [Conditional Value](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Conditional-Values.md) for if/else output; new rows default to Static Value. Each preset starts with its required columns. Directives compute values such as prices, availability, URLs, images, categories and identifiers; the Parameters control changes with the directive. See [Columns and directives](https://github.com/mage-os-lab/module-shopping-feed/blob/main/docs/wiki/Columns-and-Directives.md).
 
 **Categories Map**
 
@@ -129,7 +127,7 @@ See [Categories and taxonomy](https://github.com/mage-os-lab/module-shopping-fee
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Product selection conditions (1.3.0) | None | Include products matching one All/Any group of attribute conditions. See [Product selection](https://github.com/mage-os/module-shopping-feed/blob/release/1.3.0/docs/wiki/Product-Selection.md). |
+| Product selection conditions (1.3.0) | None | Include products matching one All/Any group of attribute conditions. See [Product selection](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Product-Selection.md). |
 | Allow Out of Stock | Yes | When No, out-of-stock products are left out. |
 | Submit only products of these types | All standard types | Product types included. |
 | Submit only products that have these attribute sets | All | Attribute sets included. |

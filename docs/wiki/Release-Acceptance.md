@@ -2,11 +2,11 @@
 
 Release acceptance proves the extension on representative Magento runtimes and proves each generated artifact at the boundary where it is consumed.
 
-> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-12-15.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 Review the [known upstream findings for your platform](Development-and-CI#dependency-audits) and audit the store’s own lock file. The optional [Magento 2.4.7-p10 Flysystem backport](Status-and-Compatibility#platform-requirements) requires a separate installation step.
 
-## 1.3.0 candidate
+## 1.3.0 verification
 
 Use the repository acceptance plan and [Development and CI](Development-and-CI) to check the combined candidate, including XML with conditional values, product selection, and modifiers. Record the exact commit, environments, commands, results, and remaining limits in the [release PR](https://github.com/mage-os/module-shopping-feed/pull/28), with supporting logs as artifacts. Earlier feature checks do not establish acceptance of the final combined candidate. Remote CI, merge, tagging, Packagist indexing, wiki publication and external recipient acceptance remain distinct states.
 

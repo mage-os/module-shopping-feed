@@ -2,9 +2,9 @@
 
 All notable changes to this project will be documented here.
 
-## 1.3.0 - Unreleased
+## 1.3.0
 
-[Release notes and upgrade requirements](https://github.com/mage-os/module-shopping-feed/blob/release/1.3.0/docs/releases/1.3.0.md).
+[Release notes and upgrade requirements](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md).
 
 ### Added
 
@@ -15,6 +15,7 @@ All notable changes to this project will be documented here.
 
 ### Changed
 
+- Composer now requires `magento/module-rule` for the condition editor. The PHP and Magento framework constraints are unchanged.
 - The XML writer validates wrapper instructions and namespace declarations on save and generation. Only XML feeds can use `.xml` filenames. Delimited feeds and promotions accept `.txt`, `.csv` and `.tsv`.
 - **Replace Empty Values now treats `0` as a value. This can change the output of existing feeds.** Up to 1.2.5 a replacement rule that produced `0` (a zero quantity, fee or price) was treated as empty: the next rule for that column ran, and a static replacement of `0` was ignored. A rule that produces `0` now ends the chain and `0` is written. Feeds with more than one replacement rule for a column, or with `0` as a static replacement, should be compared before and after the upgrade. Parent value inheritance is unchanged.
 - XML output removes characters that XML 1.0 cannot carry (control characters such as a pasted vertical tab, and the noncharacters U+FFFE and U+FFFF) from product values and keeps the row. Text that is not valid UTF-8 still skips the row, with the SKU and column in the log.
@@ -54,6 +55,7 @@ All notable changes to this project will be documented here.
 
 ### CI
 
+- Remove the Predis 3.x advisory from the 2.x profiles. Track `PKSA-nv2f-trh5-8mb7` only in the PHP 8.1 tool profile that locks `laminas/laminas-db` to 2.21.0.
 - Restore Magento fixture setup and PHPStan checks. Verify the exact upstream findings for each [dependency audit profile](docs/wiki/Development-and-CI.md#dependency-audits).
 - Accept the laminas-session advisory `PKSA-1hv9-tg79-ww3r` in the PHP 8.1 tool audit. Its fixed releases require PHP 8.2 or newer.
 

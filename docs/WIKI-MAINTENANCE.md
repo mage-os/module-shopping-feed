@@ -83,6 +83,6 @@ Release 1.2.0 includes the UI Component editor and five catalog presets. Release
 
 When preparing publication, update every linked candidate notice, the README, changelog, developer guide, and acceptance record together. Verify that the referenced commit and evidence are publicly available before copying pages into the wiki. Local documentation edits and local deployment do not publish the wiki or establish external recipient acceptance.
 
-## 1.3.0 candidate publication
+## 1.3.0 publication
 
-The release branch includes XML, Conditional Value, Product Selection and modifiers, plus `Release-1-3-0` and the cumulative upgrade guide. The checked-in pages describe a candidate until the package is published. After approval, merge and verify the final CI, publish `v1.3.0`, confirm Packagist, then replace candidate notices with the actual release date and evidence. Synchronize the public wiki using the procedure above. Do not treat the branch push or PR as a package or wiki release.
+Verify CI on the merged commit before tagging `v1.3.0`. Confirm the tag and Packagist source reference match that commit before recording the release date and verification evidence. Synchronize the public wiki separately using the procedure above.

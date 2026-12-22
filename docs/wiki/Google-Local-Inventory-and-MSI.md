@@ -2,7 +2,7 @@
 
 Google Local Inventory output connects a product ID with store-level availability, quantity, and price. With Magento Multi-Source Inventory enabled, the module can produce source-specific rows for sources linked to the selected website stock.
 
-> Documentation baseline: 1.3.0 release candidate. Last reviewed: 2026-11-12.
+> Documentation baseline: 1.3.0. Last reviewed: 2026-11-12.
 
 Version 1.2.3 includes the source and reservation corrections below. The [Mage-OS 3.5.0 hardening report](https://github.com/mage-os-lab/module-shopping-feed/blob/v1.2.3/docs/reviews/2026-10-08-hardening-and-mageos-3.5-verification.md) records native quantities, website-stock isolation, compensation, disabled sources, and generated Local Inventory rows. Versions through 1.2.2 deducted reservations per source; review changed quantities after upgrading.
 

@@ -1,8 +1,8 @@
 # Status and compatibility
 
-This branch prepares Mage-OS Shopping Feed 1.3.0; it is not yet published. The preceding stable release is 1.2.5. See [Release 1.3.0](Release-1-3-0) for the candidate scope. See [Release 1.2.5](Release-1-2-5) for changes and recorded verification. Users migrating from Rocket Shopping Feeds can install the separate [Rocket Web migration companion](Rocket-Web-Migration); installation alone does not import data.
+See [Release 1.3.0](Release-1-3-0) for the new feed formats, rules, modifiers and upgrade steps. See [Release 1.2.5](Release-1-2-5) for changes and recorded verification. Users migrating from Rocket Shopping Feeds can install the separate [Rocket Web migration companion](Rocket-Web-Migration); installation alone does not import data.
 
-> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-12-15.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 Version 1.2.5 creates the **Skip from Being Submitted** product attribute and reads store-view option labels for dropdown and multiselect columns. Its local Mage-OS 3.6.0 run passes 951 unit tests, 38 integration tests, four database persistence tests, and 84 JavaScript checks. `setup:upgrade` is required; the release commit's CI results and Packagist state are recorded after publication. See [Release 1.2.5](Release-1-2-5).
 
@@ -38,6 +38,7 @@ The package currently declares:
 * PHP 8.1 through PHP 8.5
 * `magento/framework` 103.0.6-p15 or later in the 103.x series
 * A PHP version supported by the selected Mage-OS or Magento Open Source release
+* `magento/module-rule` for the condition editor
 * Magento cron for scheduled queue creation and processing
 * Magento Inventory APIs for source-level Local Inventory output
 * `phpseclib/phpseclib:^3.0` for the module-scoped SFTP transport
@@ -79,7 +80,7 @@ A separate fresh Mage-OS 3.5.0 installation with no Nebula packages passed Compo
 
 ## Distribution status
 
-Version 1.2.4 is available on [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed), with source and dist references matching the published commit above; 1.2.5 is recorded here after publication. Install the stable 1.2 line with `composer require 'mage-os/module-shopping-feed:^1.2.5'`, or use the tagged source installation described in [Installation and upgrade](Installation-and-Upgrade). The optional [migration companion](https://packagist.org/packages/rocketweb/module-shopping-feed-migration-rocketweb) has its own 1.0.0 release.
+Check [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed) for indexed versions. Mage-OS 4.0.0, 4.1.0 and 4.2.0 require 1.2.5. Follow [Installation and upgrade](Installation-and-Upgrade) for Composer and tagged source installations.
 
 Do not infer release availability from the presence of source code alone. Check the repository's releases and the configured Composer repository at the point of installation.
 

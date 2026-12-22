@@ -1,6 +1,6 @@
 # Documentation
 
-These guides describe the 1.3.0 release candidate and retain versioned history for earlier releases. Version 1.3.0 is not yet tagged or published. Check each page's documentation baseline and review date before applying it to an installed version. Dated verification reports describe their tested revision; documentation commits do not publish a package release or synchronize the separate public wiki.
+These guides cover 1.3.0 and retain versioned history for earlier releases. Check the documentation baseline and review date on each page. Verification reports apply to the tested revision.
 
 ## Current guides
 

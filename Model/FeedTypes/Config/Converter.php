@@ -88,8 +88,7 @@ class Converter implements \Magento\Framework\Config\ConverterInterface
                             $name = $this->getAttributeValue($directive, 'name');
                             $directiveData = [
                             'mappers' => [],
-                            'allow_output_limit' =>
-                                $this->getAttributeValue($directive, 'allow_output_limit', false)
+                            'allow_output_limit' => $this->getBooleanAttribute($directive, 'allow_output_limit')
                             ];
 
                             foreach ($directive->childNodes as $directiveNode) {
@@ -155,7 +154,7 @@ class Converter implements \Magento\Framework\Config\ConverterInterface
     private function getDirectiveMappers(\DOMNode $node)
     {
         $data = [];
-        $filter = $this->getAttributeValue($node, 'filter', false);
+        $filter = $this->getBooleanAttribute($node, 'filter');
         foreach ($node->childNodes as $mapper) {
             if ($mapper->nodeType != XML_ELEMENT_NODE) {
                 continue;
@@ -269,6 +268,19 @@ class Converter implements \Magento\Framework\Config\ConverterInterface
     {
         $node = $input->attributes->getNamedItem($attributeName);
         return $node ? $node->nodeValue : $default;
+    }
+
+    /**
+     * Read an xs:boolean attribute. Only "true" and "1" are true; a missing attribute is false.
+     *
+     * @param \DOMNode $input
+     * @param string   $attributeName
+     * @return bool
+     */
+    private function getBooleanAttribute(\DOMNode $input, string $attributeName): bool
+    {
+        $value = $this->getAttributeValue($input, $attributeName);
+        return $value !== null && in_array(trim((string)$value), ['true', '1'], true);
     }
 
     /**

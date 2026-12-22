@@ -101,4 +101,20 @@ class ActionContractTest extends TestCase
             [\MageOS\ShoppingFeed\Controller\Adminhtml\Feed\Save::class],
         ];
     }
+
+    /**
+     * Messages built from admin input (column names) must go through the escaping message API.
+     */
+    public function testAdminControllersUseEscapingMessageApi(): void
+    {
+        $files = glob(dirname(__DIR__, 5) . '/Controller/Adminhtml/Feed/*.php') ?: [];
+        self::assertNotEmpty($files);
+        foreach ($files as $file) {
+            self::assertDoesNotMatchRegularExpression(
+                '/messageManager->add(Error|Success|Warning|Notice|Exception)\(/',
+                (string)file_get_contents($file),
+                basename($file) . ' renders a message as raw HTML'
+            );
+        }
+    }
 }

@@ -11,7 +11,7 @@ function templateScript(theme) {
     const html = execFileSync('php', [path.join(__dirname, 'render-autoselect.php'), theme], {
         encoding: 'utf8'
     });
-    return html.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1];
+    return html.match(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/i)[1];
 }
 
 function control(name, type, values = []) {

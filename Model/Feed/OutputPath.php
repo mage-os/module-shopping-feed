@@ -16,6 +16,9 @@ class OutputPath
 
     private const MEDIA_BASE_DIRECTORY = 'mageos-shopping-feed';
 
+    private const DELIMITED_EXTENSIONS = ['txt', 'csv', 'tsv'];
+    private const FEED_EXTENSIONS = [...self::DELIMITED_EXTENSIONS, 'xml'];
+
     /**
      * @var DirectoryList
      */
@@ -52,13 +55,29 @@ class OutputPath
     public function validateFeed(Feed $feed): void
     {
         $directory = (string) $feed->getConfig('general_feed_dir');
-        $this->validatePath($directory, (string) $feed->getConfig('file_feed'), ['txt', 'csv', 'tsv', 'xml']);
+        $this->validatePath($directory, $this->getFeedTemplate($feed), self::FEED_EXTENSIONS);
         $this->validateFilename((string) $feed->getConfig('file_log'), ['log']);
 
         $promotionTemplate = (string) $feed->getConfig('file_promotion');
         if ($promotionTemplate !== '') {
-            $this->validatePath($directory, $promotionTemplate, ['txt', 'csv', 'tsv', 'xml']);
+            $this->validatePath($directory, $promotionTemplate, self::DELIMITED_EXTENSIONS);
         }
+    }
+
+    /**
+     * Only the XML writer can publish an XML file, including for previously saved feeds.
+     *
+     * @param Feed $feed
+     * @return string
+     * @throws LocalizedException
+     */
+    private function getFeedTemplate(Feed $feed): string
+    {
+        $template = (string) $feed->getConfig('file_feed');
+        if (str_ends_with($template, '.xml') && $feed->getConfig('output_params_format') !== 'xml') {
+            throw new LocalizedException(__('Select XML output or use a .txt, .csv or .tsv file name.'));
+        }
+        return $template;
     }
 
     /**
@@ -73,7 +92,7 @@ class OutputPath
     {
         return $this->resolveFeedFile(
             (string) $feed->getConfig('general_feed_dir'),
-            (string) $feed->getConfig('file_feed'),
+            $this->getFeedTemplate($feed),
             (int) $feed->getId(),
             $absolute
         );
@@ -106,7 +125,7 @@ class OutputPath
             (string) $feed->getConfig('general_feed_dir'),
             (string) $feed->getConfig('file_promotion'),
             (int) $feed->getId(),
-            ['txt', 'csv', 'tsv', 'xml'],
+            self::DELIMITED_EXTENSIONS,
             $absolute
         );
     }
@@ -131,7 +150,7 @@ class OutputPath
             $configuredDirectory,
             $filenameTemplate,
             $feedId,
-            ['txt', 'csv', 'tsv', 'xml'],
+            self::FEED_EXTENSIONS,
             $absolute
         );
     }

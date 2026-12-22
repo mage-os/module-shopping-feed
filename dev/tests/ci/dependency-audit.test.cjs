@@ -81,10 +81,10 @@ for (const [name, edit, profile] of [
     });
 }
 
-const predisAdvisories = ['PKSA-b567-hr8h-6y87', 'PKSA-f9j7-4qg7-xnh7'];
+const predisAdvisory = 'PKSA-b567-hr8h-6y87';
 const withPredis = () => ({
     ...clean(),
-    advisories: {'predis/predis': predisAdvisories.map(advisoryId => ({advisoryId}))}
+    advisories: {'predis/predis': [{advisoryId: predisAdvisory}]}
 });
 
 for (const profile of [
@@ -92,24 +92,30 @@ for (const profile of [
     'mage-os/project-community-edition:3.5.0',
     'mage-os/project-community-edition:3.6.0'
 ]) {
-    test(`${profile} passes with exactly its known predis advisories and names them`, () => {
+    test(`${profile} reports the Predis 2.x advisory`, () => {
         const result = runWith(withPredis(), profile);
         assert.equal(result.status, 0, result.stderr);
-        for (const id of predisAdvisories) {
-            assert.match(result.stdout, new RegExp(id));
-        }
+        assert.match(result.stdout, new RegExp(predisAdvisory));
     });
 
-    test(`${profile} fails when a predis advisory is resolved`, () => {
+    test(`${profile} rejects the Predis 3.x-only advisory`, () => {
         const fixture = withPredis();
-        fixture.advisories['predis/predis'].pop();
-        assert.notEqual(runWith(fixture, profile).status, 0);
+        fixture.advisories['predis/predis'].push({advisoryId: 'PKSA-f9j7-4qg7-xnh7'});
+        const result = runWith(fixture, profile);
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /unexpected advisory PKSA-f9j7-4qg7-xnh7/);
+    });
+
+    test(`${profile} flags a missing Predis 2.x advisory`, () => {
+        const result = runWith(clean(), profile);
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /expected advisory PKSA-b567-hr8h-6y87 for predis\/predis is absent/);
     });
 }
 
-test('the predis advisories fail on 2.4.8-p5, which does not list them', () => {
+test('the Predis advisory fails on 2.4.8-p5, which does not list it', () => {
     const fixture = withJwt();
-    fixture.advisories['predis/predis'] = predisAdvisories.map(advisoryId => ({advisoryId}));
+    Object.assign(fixture.advisories, withPredis().advisories);
     assert.notEqual(runWith(fixture, magento248).status, 0);
 });
 

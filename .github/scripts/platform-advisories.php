@@ -8,10 +8,7 @@ $jwtFramework = [
     'PKSA-nw7t-jkd4-nbqj' => 'web-token/jwt-framework',
     'PKSA-v91r-5yvq-6fb3' => 'web-token/jwt-framework',
 ];
-$predis = [
-    'PKSA-b567-hr8h-6y87' => 'predis/predis',
-    'PKSA-f9j7-4qg7-xnh7' => 'predis/predis',
-];
+$predis = ['PKSA-b567-hr8h-6y87' => 'predis/predis'];
 
 return [
     // Magento requires Flysystem 2.x on 2.4.7 and jwt-framework 3.x on both older branches.
@@ -24,6 +21,7 @@ return [
     // The fixed Laminas releases require PHP 8.2 or newer. Check the lock in check-development-audit.php.
     'php-8.1-tools:magento/magento2-base:2.4.7-p10' => $flysystem + [
         'PKSA-zmjp-cr5p-m9p4' => 'laminas/laminas-db',
+        'PKSA-nv2f-trh5-8mb7' => 'laminas/laminas-db',
         'PKSA-xn7j-m1zk-v6f1' => 'laminas/laminas-filter',
         'PKSA-1hv9-tg79-ww3r' => 'laminas/laminas-session',
     ],

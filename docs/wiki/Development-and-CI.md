@@ -2,7 +2,7 @@
 
 The repository validates module identity, configuration integrity, PHP behavior, and supported Magento-family platforms. Run focused checks before requesting review.
 
-> Documentation baseline: release 1.2.5 (`v1.2.5`); earlier acceptance is identified by version. Last reviewed: 2026-12-15.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
 ## 1.2.5 product attribute fixes
 
@@ -112,11 +112,13 @@ CI prints the full locked audit and checks the package and advisory ID against [
 | --- | --- |
 | Magento 2.4.7-p10 | [Flysystem 2.x](https://github.com/thephpleague/flysystem/security/advisories/GHSA-cxf4-7mrp-vvpr) and jwt-framework 3.x |
 | Magento 2.4.8-p5 | jwt-framework 3.x ([PKSA-nw7t-jkd4-nbqj](https://github.com/web-token/jwt-framework/security/advisories/GHSA-47cp-rxmj-fwr5), [PKSA-v91r-5yvq-6fb3](https://github.com/web-token/jwt-framework/security/advisories/GHSA-9wrh-rc32-f9pr)) |
-| Magento 2.4.9, Mage-OS 3.5.0 and 3.6.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9), [PKSA-f9j7-4qg7-xnh7](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38)) |
-| PHP 8.1 tools | Flysystem 2.5.0, [laminas-db 2.21.0](https://github.com/laminas/laminas-db/security/advisories/GHSA-5qjh-6q87-93pm), [laminas-filter 2.41.0](https://github.com/laminas/laminas-filter/security/advisories/GHSA-322h-373j-vqfm) and [laminas-session 2.25.1](https://github.com/laminas/laminas-session/security/advisories/GHSA-6m7g-c5jv-w9g5) with Magento base 2.4.7-p10 and framework 103.0.7-p10 |
+| Magento 2.4.9, Mage-OS 3.5.0 and 3.6.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9)) |
+| PHP 8.1 tools | Flysystem 2.5.0, laminas-db 2.21.0 ([PKSA-zmjp-cr5p-m9p4](https://github.com/laminas/laminas-db/security/advisories/GHSA-5qjh-6q87-93pm), [PKSA-nv2f-trh5-8mb7](https://github.com/laminas/laminas-db/security/advisories/GHSA-r2h8-qxc7-p29f)), [laminas-filter 2.41.0](https://github.com/laminas/laminas-filter/security/advisories/GHSA-322h-373j-vqfm) and [laminas-session 2.25.1](https://github.com/laminas/laminas-session/security/advisories/GHSA-6m7g-c5jv-w9g5) with Magento base 2.4.7-p10 and framework 103.0.7-p10 |
 | PHP 8.5 tools and unlisted profiles | None |
 
-The platform constraints exclude the patched major versions. The fixed Laminas releases require PHP 8.2 or newer. These exceptions apply only to CI. Check the store's own lock file before deployment.
+The three Predis profiles require 2.x. The [cluster and replication advisory](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38) applies only to 3.x. The MONITOR advisory still applies to 2.x.
+
+The PHP 8.1 tool profile checks the exact locked versions before accepting the listed findings. The [Laminas DB fix for array values in inserts and updates](https://github.com/laminas/laminas-db/security/advisories/GHSA-r2h8-qxc7-p29f) requires [2.22.2 and PHP 8.2 or later](https://packagist.org/packages/laminas/laminas-db#2.22.2). These CI exceptions do not patch dependencies. Audit the store's own lock file before deployment.
 
 Magento test projects also exclude `colinmollenhour/cache-backend-file` 1.4.9 because [a file-cache warning interrupts fixture setup](https://github.com/colinmollenhour/Cm_Cache_Backend_File/issues/43) on Magento 2.4.7 and 2.4.8. The module's Composer requirements stay unchanged.
 

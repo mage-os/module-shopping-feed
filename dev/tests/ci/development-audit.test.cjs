@@ -16,7 +16,7 @@ const legacyLock = () => ({packages: [], 'packages-dev': [
 ]});
 const advisory = () => ({advisories: {
     'league/flysystem': [{advisoryId: 'PKSA-w9tt-7782-78jx'}],
-    'laminas/laminas-db': [{advisoryId: 'PKSA-zmjp-cr5p-m9p4'}],
+    'laminas/laminas-db': [{advisoryId: 'PKSA-zmjp-cr5p-m9p4'}, {advisoryId: 'PKSA-nv2f-trh5-8mb7'}],
     'laminas/laminas-filter': [{advisoryId: 'PKSA-xn7j-m1zk-v6f1'}],
     'laminas/laminas-session': [{advisoryId: 'PKSA-1hv9-tg79-ww3r'}]
 }});
@@ -37,9 +37,10 @@ function run(report, lock = legacyLock(), profile = '8.1') {
 test('the exact PHP 8.1 legacy tool graph retains its known advisories', () => {
     const result = run(advisory());
     assert.equal(result.status, 0, result.stderr);
-    for (const [name, [finding]] of Object.entries(advisory().advisories)) {
-        assert.ok(result.stdout.includes(name));
-        assert.ok(result.stdout.includes(finding.advisoryId));
+    for (const [name, findings] of Object.entries(advisory().advisories)) {
+        for (const finding of findings) {
+            assert.ok(result.stdout.includes(`${finding.advisoryId} for ${name}`));
+        }
     }
 });
 
@@ -69,6 +70,10 @@ for (const [name, edit] of [
     ['unreachable repositories', r => {r['unreachable-repositories'] = ['offline'];}],
     ['a malformed advisory group', r => {r.advisories.other = 'invalid';}],
     ['an absent advisory', r => {delete r.advisories['laminas/laminas-filter'];}],
+    ['a missing second Laminas DB advisory', r => {r.advisories['laminas/laminas-db'].pop();}],
+    ['an additional Laminas DB advisory', r => {
+        r.advisories['laminas/laminas-db'].push({advisoryId: 'PKSA-unrelated'});
+    }],
     ['a platform-only advisory', r => {
         r.advisories['web-token/jwt-framework'] = [{advisoryId: 'PKSA-nw7t-jkd4-nbqj'}];
     }]

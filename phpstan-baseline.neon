@@ -1,18 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Cannot call method addChild\(\) on SimpleXMLElement\|false\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: .github/scripts/configure-magento-247-integration.php
-
-		-
-			message: '#^Cannot call method asXML\(\) on SimpleXMLElement\|false\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: .github/scripts/configure-magento-247-integration.php
-
-		-
 			message: '#^Method MageOS\\ShoppingFeed\\Block\\Adminhtml\\Feed\:\:__construct\(\) has parameter \$data with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1

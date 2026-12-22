@@ -10,7 +10,7 @@ Upgrade checklists are cumulative. If skipping releases, review every section be
 
 ## Upgrading to 1.3.0
 
-[Version 1.3.0](Release-1-3-0) adds XML, conditional values, product selection and modifiers. Composer now requires `magento/module-rule`. Mage-OS 4.0.0, 4.1.0 and 4.2.0 pin this module to 1.2.5. Check the distribution constraint before updating.
+[Version 1.3.0](Release-1-3-0) adds XML, conditional values, product selection and modifiers. Composer now requires `magento/module-rule`. Mage-OS 4.0.0, 4.1.0 and 4.2.0 pin this module to 1.2.5. Run `composer prohibits mage-os/module-shopping-feed 1.3.0` once the package is indexed to identify blocking dependencies. The [4.x CI jobs](Development-and-CI#mage-os-4x) use a test-only alias. For a normal production upgrade, wait for a distribution that permits 1.3.0.
 
 Run `setup:upgrade` to widen `mageos_shopping_feed_shipping.value` from `varchar(255)` to `text`. Check replacement rules that return `0` and compare CLI and scheduled availability for configurable products on each website.
 

@@ -101,6 +101,7 @@ The `.github/workflows/check-extension.yaml` workflow runs on pushes to `main` a
 * Hyva and Luma storefront auto-selection checks and the CI-policy script tests
 * The pinned Magento coding standard, PHPStan level 8 with the reviewed baseline, and a check that the baseline did not grow compared with the base commit
 * Graycore's reusable check-extension workflow for the supported Magento Open Source releases and for Mage-OS 3.5.0 and 3.6.0: installation, unit and integration tests, DI compilation, the coding standard and PHPStan (enabled in `.github/check-extension.json`)
+* Dedicated [Mage-OS 4.x jobs](#mage-os-4x) for 4.0.0, 4.1.0 and 4.2.0
 * A locked `composer audit` for each platform and for the extension with its development tools on PHP 8.1 and 8.5
 * The dedicated Magento 2.4.7-p10 profile described below
 
@@ -110,6 +111,16 @@ The exact supported PHP constraint remains authoritative in `composer.json`. The
 
 The earlier Google/custom-feed acceptance profile on Mage-OS 3.5.0 passed 413 unit tests with 955 assertions, 10 application integration tests with 26 assertions, 14 frontend tests, and 33 generation checks. See [Release 1.1.0](Release-1-1-0) for the separate earlier Nebula, no-Nebula, and storefront runs. PHPUnit 9, 10, and 12 use the same data-provider coverage; compatibility fixtures explicitly configure optional arguments and date modification. The follow-up issue review passed 433 unit tests, 19 JavaScript tests, and 42 feed/stock checks and is recorded in the [issue acceptance report](https://github.com/mage-os/module-shopping-feed/blob/v1.1.0/docs/reviews/2026-09-28-github-issues.md). Those historical local results do not establish CI or recipient acceptance for the current release. Use the [Check Extension run history](https://github.com/mage-os/module-shopping-feed/actions/workflows/check-extension.yaml) for recent commits. The [1.1.0 CI run](https://github.com/mage-os/module-shopping-feed/actions/runs/36572394625) shows the checks for that release.
 
+## Mage-OS 4.x
+
+Mage-OS 4.0.0, 4.1.0 and 4.2.0 each require `mage-os/module-shopping-feed` at 1.2.5. A passing test against that bundled copy would say nothing about a change in this repository.
+
+Each [4.x job](https://github.com/mage-os/module-shopping-feed/blob/main/.github/workflows/check-extension.yaml) creates a fresh project outside the checkout on PHP 8.5. A Composer path repository symlinks the checkout as `dev-ci`. The root project requires `dev-ci as 1.2.5` to satisfy the distribution pin for this test only. The module's own version constraints stay unchanged.
+
+Before the test bootstrap runs, [the verification script](https://github.com/mage-os/module-shopping-feed/blob/main/.github/scripts/verify-mageos-checkout.php) checks the installed platform version, Composer package and path, Magento module registration, and the source file of the Product Selection class. Each job audits the resolved lock, runs the unit suite, enables all modules, compiles DI and runs the integration suite with MySQL 8.4 and OpenSearch 3.8.0.
+
+Use the [upgrade checklist](Installation-and-Upgrade#upgrading-to-130) for an existing store. The CI alias does not change what Composer can install on that store.
+
 ## Dependency audits
 
 CI prints the full locked audit and checks the package and advisory ID against [the exact profile](https://github.com/mage-os/module-shopping-feed/blob/main/.github/scripts/platform-advisories.php). An extra, hidden, duplicated or missing finding fails the job. A missing finding prompts removal of the stale exception. Unreachable repositories, malware and filter matches also fail. Abandoned packages are reported for review.
@@ -118,11 +129,11 @@ CI prints the full locked audit and checks the package and advisory ID against [
 | --- | --- |
 | Magento 2.4.7-p10 | [Flysystem 2.x](https://github.com/thephpleague/flysystem/security/advisories/GHSA-cxf4-7mrp-vvpr) and jwt-framework 3.x |
 | Magento 2.4.8-p5 | jwt-framework 3.x ([PKSA-nw7t-jkd4-nbqj](https://github.com/web-token/jwt-framework/security/advisories/GHSA-47cp-rxmj-fwr5), [PKSA-v91r-5yvq-6fb3](https://github.com/web-token/jwt-framework/security/advisories/GHSA-9wrh-rc32-f9pr)) |
-| Magento 2.4.9, Mage-OS 3.5.0 and 3.6.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9)) |
+| Magento 2.4.9, Mage-OS 3.5.0, 3.6.0, 4.0.0 and 4.1.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9)) |
 | PHP 8.1 tools | Flysystem 2.5.0, laminas-db 2.21.0 ([PKSA-zmjp-cr5p-m9p4](https://github.com/laminas/laminas-db/security/advisories/GHSA-5qjh-6q87-93pm), [PKSA-nv2f-trh5-8mb7](https://github.com/laminas/laminas-db/security/advisories/GHSA-r2h8-qxc7-p29f)), [laminas-filter 2.41.0](https://github.com/laminas/laminas-filter/security/advisories/GHSA-322h-373j-vqfm) and [laminas-session 2.25.1](https://github.com/laminas/laminas-session/security/advisories/GHSA-6m7g-c5jv-w9g5) with Magento base 2.4.7-p10 and framework 103.0.7-p10 |
-| PHP 8.5 tools and unlisted profiles | None |
+| Mage-OS 4.2.0, PHP 8.5 tools and unlisted profiles | None |
 
-The three Predis profiles require 2.x. The [cluster and replication advisory](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38) applies only to 3.x. The MONITOR advisory still applies to 2.x.
+The listed Predis 2.x profiles require that major version. Mage-OS 4.2.0 requires Predis `^3.8` and has no advisory exception. The [cluster and replication advisory](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38) applies only to 3.x. The MONITOR advisory still applies to 2.x.
 
 The PHP 8.1 tool profile checks the exact locked versions before accepting the listed findings. The [Laminas DB fix for array values in inserts and updates](https://github.com/laminas/laminas-db/security/advisories/GHSA-r2h8-qxc7-p29f) requires [2.22.2 and PHP 8.2 or later](https://packagist.org/packages/laminas/laminas-db#2.22.2). These CI exceptions do not patch dependencies. Audit the store's own lock file before deployment.
 

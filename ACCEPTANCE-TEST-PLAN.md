@@ -6,7 +6,7 @@ Use this plan to decide whether a `MageOS_ShoppingFeed` release candidate is rea
 
 See the [1.3.0 release notes](docs/releases/1.3.0.md) for upgrade requirements. Record the tested commit, environment, results, and remaining limits in the release PR, with supporting logs attached as artifacts. External recipient, target-store, and release approval remain separate gates. The checkboxes below are a reusable plan, not a completed acceptance record.
 
-The current platform acceptance target is Mage-OS 3.6.0; Mage-OS 3.5.0 remains in CI coverage. Add another currently supported Magento Open Source store when available. A store with Multi-Source Inventory is required for Local Inventory acceptance.
+Include Mage-OS 4.2.0 in store acceptance. Record the installed Shopping Feed version and source, including any staging alias used to replace the bundled 1.2.5 package. CI also covers Mage-OS 4.0.0, 4.1.0, 3.5.0 and 3.6.0. Include a currently supported Magento Open Source store when available. A store with Multi-Source Inventory is required for Local Inventory acceptance.
 
 ## Release record
 
@@ -392,7 +392,8 @@ No open High or Medium defect may be accepted for the first production release w
 ## Final release gates
 
 - [ ] The exact candidate passes all automated checks and required GitHub jobs.
-- [ ] Mage-OS 3.6.0 installation, compilation, and full functional acceptance pass. Record Mage-OS 3.5.0 CI coverage separately from any store acceptance repeated on that version.
+- [ ] Record installation, compilation and functional acceptance for Mage-OS 3.6.0 and 4.2.0 separately from the CI results for all five Mage-OS versions.
+- [ ] On an isolated 4.2.0 copy, verify Shopping Feed 1.2.5 before upgrading. Confirm the candidate is registered once, run `setup:upgrade`, check that `mageos_shopping_feed_shipping.value` changed from `varchar(255)` to `text` and compare generated files with delivery disabled.
 - [ ] Generic, Google Shopping, Local Inventory, and Promotions outputs pass where configured.
 - [ ] Local Inventory parent and associated quantities pass on real MSI data.
 - [ ] Same-day schedule edits and duplicate prevention pass in the store timezone.

@@ -10,7 +10,7 @@ The module consolidates four Rocket Web modules (generic, Google Shopping, Googl
 
 | Area | Support |
 | --- | --- |
-| Mage-OS | 3.5.0 and 3.6.0 are CI targets. |
+| Mage-OS | CI tests 3.5.0, 3.6.0, 4.0.0, 4.1.0 and 4.2.0. The 4.x targets bundle Shopping Feed 1.2.5. See [installation](#installation) before upgrading. |
 | Magento Open Source | 2.4.8-p5 and 2.4.9 are CI targets. The dedicated [2.4.7-p10 profile](https://github.com/mage-os/module-shopping-feed/blob/main/docs/compatibility/magento-2.4.7-p10.md) also tests the optional Flysystem backport. |
 | Declared floor | `magento/framework` 103.0.6-p15 (Magento Open Source 2.4.6-p15) and PHP 8.1. CI checks PHP syntax, dependency resolution and the locked dependencies on PHP 8.1. It does not install a 2.4.6 store. |
 | PHP | 8.1 through 8.5, limited to what the chosen platform release supports. |
@@ -26,7 +26,7 @@ The [Check Extension workflow](https://github.com/mage-os/module-shopping-feed/a
 
 ## Installation
 
-Check that [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed) lists **1.3.0** and that your distribution allows it. Mage-OS 4.0.0, 4.1.0 and 4.2.0 pin this module to 1.2.5. Review the [1.3.0 release notes](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md) before upgrading.
+Check that [Packagist](https://packagist.org/packages/mage-os/module-shopping-feed) lists **1.3.0** and that your distribution allows it. Mage-OS 4.0.0, 4.1.0 and 4.2.0 require exactly 1.2.5. The [4.x CI jobs](https://github.com/mage-os/module-shopping-feed/blob/main/docs/wiki/Development-and-CI.md#mage-os-4x) test this checkout using a Composer alias in disposable projects. A standard upgrade to 1.3.0 requires a distribution that allows it. Review the [1.3.0 release notes](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md) before upgrading.
 
 ```bash
 composer require 'mage-os/module-shopping-feed:^1.3.0'

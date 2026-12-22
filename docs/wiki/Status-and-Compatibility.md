@@ -33,6 +33,8 @@ For the 1.2.0 scope and upgrade requirements, see [Release 1.2.0](Release-1-2-0)
 
 ## Platform requirements
 
+CI covers Mage-OS 3.5.0, 3.6.0, 4.0.0, 4.1.0 and 4.2.0. The [4.x tests](Development-and-CI#mage-os-4x) use a local checkout in place of the bundled 1.2.5 package. Check [installation requirements](Installation-and-Upgrade#upgrading-to-130) before planning a store upgrade.
+
 The package currently declares:
 
 * PHP 8.1 through PHP 8.5
@@ -43,7 +45,7 @@ The package currently declares:
 * Magento Inventory APIs for source-level Local Inventory output
 * `phpseclib/phpseclib:^3.0` for the module-scoped SFTP transport
 
-Release 1.2.4 passed all 37 [post-merge CI jobs](https://github.com/mage-os/module-shopping-feed/actions/runs/39372608509) at `75dd335f930aef78ae693f62c3039e469c2d26f6`. The platform profiles cover Mage-OS 3.5.0/3.6.0 and Magento Open Source 2.4.7-p10, 2.4.8-p5, and 2.4.9. Checks include installation, unit and integration tests, DI compilation, coding standards, PHPStan level 8 with baseline-growth enforcement, and locked dependency audits. The declared Magento 2.4.6-p15 floor has dependency/syntax checks, not installed-store acceptance; the PHP 8.1 development graph resolves the exact legacy 2.4.7-p10/Flysystem set described below.
+Release 1.2.4 passed all 37 [post-merge CI jobs](https://github.com/mage-os/module-shopping-feed/actions/runs/39372608509) at `75dd335f930aef78ae693f62c3039e469c2d26f6`. Those 1.2.4 profiles covered Mage-OS 3.5.0/3.6.0 and Magento Open Source 2.4.7-p10, 2.4.8-p5, and 2.4.9. Checks include installation, unit and integration tests, DI compilation, coding standards, PHPStan level 8 with baseline-growth enforcement, and locked dependency audits. The declared Magento 2.4.6-p15 floor has dependency/syntax checks, not installed-store acceptance; the PHP 8.1 development graph resolves the exact legacy 2.4.7-p10/Flysystem set described below.
 
 Mage-OS 3.5.0 on PHP 8.4.24 was also verified locally on Magebox with Hyva, including full-store Google Shopping generation, price and stock comparisons, and configurable deep links. See [Release 1.0.0](Release-1-0-0) for that historical scope and its limits. The October 8 hardening candidate has separate PHP 8.4.26, Hyvä 1.5.2, and Nebula 0.9.0 acceptance evidence.
 

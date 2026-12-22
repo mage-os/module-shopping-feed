@@ -18,6 +18,8 @@ return [
     'magento/project-community-edition:2.4.9' => $predis,
     'mage-os/project-community-edition:3.5.0' => $predis,
     'mage-os/project-community-edition:3.6.0' => $predis,
+    'mage-os/project-community-edition:4.0.0' => $predis,
+    'mage-os/project-community-edition:4.1.0' => $predis,
     // The fixed Laminas releases require PHP 8.2 or newer. Check the lock in check-development-audit.php.
     'php-8.1-tools:magento/magento2-base:2.4.7-p10' => $flysystem + [
         'PKSA-zmjp-cr5p-m9p4' => 'laminas/laminas-db',

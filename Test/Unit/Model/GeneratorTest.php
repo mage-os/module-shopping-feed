@@ -441,7 +441,7 @@ class GeneratorTest extends ModelFramework
         self::assertSame(1, (new \ReflectionProperty($generator, 'currentIteration'))->getValue($generator));
         $skipped = (new \ReflectionProperty($generator, 'skippedData'))->getValue($generator);
         self::assertSame([['SKU KIT-1']], array_values($skipped));
-        self::assertStringContainsString('not in the price index', (string)array_key_first($skipped));
+        self::assertStringContainsString('bundle without a price index row', (string)array_key_first($skipped));
     }
 
     public function testDestructionDoesNotCommitPartialBatchProgress(): void

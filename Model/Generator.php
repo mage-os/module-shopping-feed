@@ -462,8 +462,8 @@ class Generator extends DataObject
         if (!empty($row[CollectionProvider::PRICE_UNCONFIRMED])) {
             $this->updateCountSkip();
             $this->addSkippedProduct(
-                'not in the price index of the website, so the price or stock cannot be confirmed. Check that the '
-                . 'product is enabled for the website\'s default store view and in stock, then reindex Product Price.',
+                'bundle without a price index row, so its price cannot be confirmed. Check that it is enabled '
+                . 'for the default store view of the website, then reindex Product Price.',
                 'SKU ' . $row['sku']
             );
             $this->currentIteration++;
@@ -1076,13 +1076,7 @@ class Generator extends DataObject
             && ($this->currentIteration % $this->batch->getLimit() == 0
             || $this->memory->isCloseToPhpLimit($this->getData('started_at'), false)            )))
         ) {
-            // Log skipped products
-            foreach ($this->skippedData as $message => $ids) {
-                $this->logger->warning(
-                    sprintf("Skipped product(s) [%s] - %s", implode(', ', $ids), $message)
-                );
-            }
-            $this->skippedData = [];
+            $this->logSkippedProducts();
 
             // Log no. of products
             $percent = sprintf('%d', round($this->currentIteration / $this->getTotalItems() * 100));
@@ -1107,6 +1101,21 @@ class Generator extends DataObject
             $this->setProgressTiming($time);
         }
         return $this;
+    }
+
+    /**
+     * Log the products skipped since the last call, grouped by reason.
+     *
+     * @return void
+     */
+    private function logSkippedProducts(): void
+    {
+        foreach ($this->skippedData as $message => $ids) {
+            $this->logger->warning(
+                sprintf("Skipped product(s) [%s] - %s", implode(', ', $ids), $message)
+            );
+        }
+        $this->skippedData = [];
     }
 
     /**
@@ -1247,6 +1256,8 @@ class Generator extends DataObject
      */
     public function updateBatchQueue()
     {
+        // The next worker starts with an empty list, so name the products this one skipped.
+        $this->logSkippedProducts();
         // Flush output before making the next offset available to another worker.
         $this->closeTemporaryHandle();
         $this->batch->setOffset($this->currentIteration);

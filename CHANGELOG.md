@@ -6,7 +6,9 @@ All notable changes to this project will be documented here.
 
 ### Fixed
 
-- Stop leaving out in-stock products that have no price index row. With out of stock products excluded, such a product was missing from the feed and from the log, for example when it is disabled in the default scope and enabled in the feed's store view. Simple, configurable and grouped products are now exported with the price of their product page. Bundles, and products of a website whose stock differs from the default website's, are skipped instead, and the log names their SKUs and what to check. **Feeds can gain products, and the processed and skipped counts can rise, after the upgrade** (#57).
+- Stop leaving out in-stock products that have no price index row. With out of stock products excluded, such a product was missing from the feed and from the log, for example when it is disabled in the default scope and enabled in the feed's store view. Simple, configurable and grouped products are now exported with the price of their product page. Bundles read their price from the index, so they are skipped and the log names their SKUs and what to check (#57).
+- Check the stock of the feed's website when out of stock products are excluded. Scheduled and command line runs checked the default website's stock, so a feed for a website with its own inventory stock left out products that are in stock only there. **Feeds can gain products after the upgrade** (#57).
+- Log the products a batch skipped before it pauses at a PHP limit; their names were lost (#57).
 
 ## 1.3.0 - 2026-12-22
 

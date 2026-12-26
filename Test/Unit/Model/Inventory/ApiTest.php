@@ -63,43 +63,6 @@ class ApiTest extends TestCase
         self::assertSame([$items[0]], $api->getItems(new \Magento\Framework\DataObject(), 'website'));
     }
 
-    /** @dataProvider stockComparisons */
-    #[\PHPUnit\Framework\Attributes\DataProvider('stockComparisons')]
-    public function testWebsitesShareAStockOnlyWhenBothResolveToIt(bool $msi, string $other, bool $expected): void
-    {
-        $resolver = $this->createMock(\Magento\InventorySalesApi\Api\StockResolverInterface::class);
-        $resolver->method('execute')->willReturnCallback(function (string $type, string $code) {
-            $ids = ['base' => 1, 'outlet' => 1, 'second' => 2];
-            if (!isset($ids[$code])) {
-                throw new \Magento\Framework\Exception\NoSuchEntityException();
-            }
-            $stock = $this->createMock(\Magento\InventoryApi\Api\Data\StockInterface::class);
-            $stock->method('getStockId')->willReturn($ids[$code]);
-            return $stock;
-        });
-        $objects = $this->createMock(ObjectManagerInterface::class);
-        $objects->method('create')->willReturn($resolver);
-        $modules = $this->createMock(Manager::class);
-        $modules->method('isEnabled')->willReturn($msi);
-        $api = new Api(
-            $modules,
-            $objects,
-            $this->createMock(SearchCriteriaBuilder::class),
-            $this->createMock(ResourceConnection::class)
-        );
-        self::assertSame($expected, $api->isSameStock('base', $other));
-    }
-
-    /** @return array<string, array{bool, string, bool}> */
-    public static function stockComparisons(): array
-    {
-        return [
-            'same website' => [true, 'base', true], 'shared stock' => [true, 'outlet', true],
-            'own stock' => [true, 'second', false], 'no stock assigned' => [true, 'unassigned', false],
-            'without MSI' => [false, 'second', true],
-        ];
-    }
-
     public function testReservationsUseTheResolvedWebsiteStockWithoutFilteringEventMetadata(): void
     {
         $manager = $this->createMock(Manager::class);

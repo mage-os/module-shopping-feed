@@ -34,10 +34,15 @@ class RecoveryTest extends TestCase
         $generator = $this->getMockBuilder(Generator::class)->disableOriginalConstructor()
             ->onlyMethods(['logProgress', 'getLogger'])->getMock();
         $generator->method('getLogger')->willReturn($this->createMock(\MageOS\ShoppingFeed\Model\Logger::class));
+        $warnings = [];
+        $logger = $this->createMock(\MageOS\ShoppingFeed\Model\Logger::class);
+        $logger->method('warning')->willReturnCallback(static function ($message) use (&$warnings): void {
+            $warnings[] = (string)$message;
+        });
         foreach ([
             'feed' => $feed, 'productFactory' => $productFactory, 'adapterFactory' => $adapters,
             'memory' => $memory, 'scheduleFactory' => $scheduleFactory, 'batch' => $batch, 'queue' => $queue,
-            'logger' => $this->createMock(\MageOS\ShoppingFeed\Model\Logger::class),
+            'logger' => $logger, 'skippedData' => ['no price' => ['SKU KIT-1']],
         ] as $key => $value) {
             (new \ReflectionProperty($generator, $key))->setValue($generator, $value);
         }
@@ -52,6 +57,7 @@ class RecoveryTest extends TestCase
         self::assertTrue($queue->getBatch()->isEnabled());
         self::assertSame(1, $queue->getBatch()->getOffset());
         self::assertSame(1, $queue->getBatch()->getLimit());
+        self::assertSame(['Skipped product(s) [SKU KIT-1] - no price'], $warnings, 'The next worker cannot log it.');
     }
     private function generator(Batch $batch, Queue $queue): Generator
     {

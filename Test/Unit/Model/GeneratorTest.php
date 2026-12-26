@@ -472,9 +472,10 @@ class GeneratorTest extends ModelFramework
         array $columns,
         array $fields,
         string $header,
-        string $row
+        string $row,
+        string $delimiter = '\\t'
     ): void {
-        $settings = ['output_params_delimiter' => '\\t', 'output_params_default_value' => 'none'];
+        $settings = ['output_params_delimiter' => $delimiter, 'output_params_default_value' => 'none'];
         /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
         $feed = $this->feedMock;
         /** @var \Magento\Framework\Filesystem\Driver\File&\PHPUnit\Framework\MockObject\MockObject $driver */
@@ -500,7 +501,7 @@ class GeneratorTest extends ModelFramework
         self::assertSame([$header, PHP_EOL . $row], $written);
     }
 
-    /** @return array<string, array{string, string[], array<string, mixed>, string, string}> */
+    /** @return array<string, array{0: string, 1: string[], 2: array<string, mixed>, 3: string, 4: string, 5?: string}> */
     public static function repeatedColumns(): array
     {
         return [
@@ -533,6 +534,15 @@ class GeneratorTest extends ModelFramework
             ],
             'a list from one mapping stays in its cell' => [
                 'generic', ['extra', 'id'], ['id' => 7, 'extra' => ['A', 'B']], "extra\tid", "A,B\t7",
+            ],
+            'a list does not split an unenclosed comma row' => [
+                'google_shopping', ['extra', 'id'], ['id' => 7, 'extra' => ['A', 'B']], 'extra,id', 'A|B,7', ',',
+            ],
+            'a list in a repeated column' => [
+                'generic', ['extra', 'extra'], ['extra' => ['A', ['B', 'C']]], "extra\textra", "A\tB,C",
+            ],
+            'a formatter cleared the repeated column' => [
+                'generic', ['cost', 'id', 'cost'], ['id' => 7, 'cost' => ''], "cost\tid\tcost", "none\t7\tnone",
             ],
         ];
     }

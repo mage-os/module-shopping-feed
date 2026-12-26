@@ -740,9 +740,11 @@ class Generator extends DataObject
 
         $columns = $this->getOutputColumns($isGoogleFeed || $isMicrosoftFeed);
         $mappings = array_count_values(array_column($columns, 'column'));
+        // Joins a list inside one cell. Without an enclosure it must not look like the cell delimiter.
+        $glue = $encloseCell === '' && str_contains($delimiter, ',') ? '|' : ',';
         foreach ($columns as $arr) {
             $column = $arr['column'];
-            $value = $this->getCellValue($fields[$column] ?? '', $arr['occurrence'], $mappings[$column]);
+            $value = $this->getCellValue($fields[$column] ?? '', $arr['occurrence'], $mappings[$column], $glue);
             if ($value === null || $value == "") {
                 $value = $defaultValue;
             }
@@ -806,17 +808,34 @@ class Generator extends DataObject
      * @param mixed $values
      * @param int $occurrence zero-based position of this mapping among the mappings of its column
      * @param int $mappings number of mappings of the column
+     * @param string $glue joins a list that has to stay in one cell
      * @return mixed
      */
-    private function getCellValue(mixed $values, int $occurrence, int $mappings): mixed
+    private function getCellValue(mixed $values, int $occurrence, int $mappings, string $glue): mixed
     {
         if (!is_array($values)) {
-            // A processor set one value for the whole column.
+            // A processor or formatter set one value for the whole column.
             return $values;
         }
         $values = array_slice(array_values($values), $occurrence);
-        // The last mapping keeps any surplus, such as a list returned by a custom mapper, in its one cell.
-        return $occurrence === $mappings - 1 && count($values) > 1 ? implode(',', $values) : $values[0] ?? '';
+        // The last mapping keeps any surplus, such as a list returned by a custom mapper.
+        $value = $occurrence === $mappings - 1 && count($values) > 1 ? $values : $values[0] ?? '';
+        return is_array($value) ? $this->joinCell($value, $glue) : $value;
+    }
+
+    /**
+     * Join a possibly nested list into one cell.
+     *
+     * @param array<mixed> $values
+     * @param string $glue
+     * @return string
+     */
+    private function joinCell(array $values, string $glue): string
+    {
+        return implode($glue, array_map(
+            fn ($value): string => is_array($value) ? $this->joinCell($value, $glue) : (string)$value,
+            $values
+        ));
     }
 
     /**

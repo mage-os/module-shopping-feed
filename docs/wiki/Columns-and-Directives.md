@@ -122,9 +122,14 @@ Its default columns are:
 
 ## Map a column more than once
 
-Add several rows with the same column name to send several values for it. XML output writes one element for each row. Delimited output writes one header cell and one value cell for each row, in Columns Map order, and a row without a value keeps its cell. Google Shopping, Local Inventory and Microsoft still move the first `id` column to the end.
+Generic, Google Shopping, Local Inventory and Meta feeds accept several rows with the same column name, for example to send several values of a custom label. Microsoft, Pinterest, TikTok and OpenAI reject a row that has more than one value in a column. Meta also rejects repeated values in its required fields.
 
-Up to 1.3.0, delimited output wrote every value once for each mapping, so two rows produced four cells. If an importer reads cells by position, check it after upgrading. Modifiers, output limits and find-and-replace rules apply to every value of the column.
+* Delimited output writes one header cell and one value cell for each mapping row, in Columns Map order. A mapping without a value keeps its cell. Google Shopping, Local Inventory and Microsoft still move the first `id` column to the end.
+* XML output writes one element for each value. Channel presets omit empty optional values, so they can have fewer elements than mapping rows.
+
+Do not repeat a column for the Price, Sale Price or Tier Price directives: their formatter handles one value per column and leaves a repeated column empty. Use a separate column name for each.
+
+Up to 1.3.0, delimited output wrote every value once for each mapping, so two rows produced four cells. If an importer reads cells by position, check it after upgrading.
 
 ## Sale-price behavior
 

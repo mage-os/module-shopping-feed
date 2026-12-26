@@ -6,8 +6,7 @@ All notable changes to this project will be documented here.
 
 ### Fixed
 
-- Write one cell for each mapping when a delimited feed maps a column more than once. Two mappings wrote four header cells and four values, three wrote nine. The cells are now in Columns Map order, and a blank value keeps its place. **The number and position of cells change for feeds that map a column twice; check importers that read cells by position.** XML output already had one element per mapping (#59).
-- Format each value of a repeated price column. The currency formatter received all of the column's values at once and left the cells empty, in delimited and XML output (#59).
+- Write one cell for each mapping when a delimited feed maps a column more than once. Two mappings wrote four header cells and four values, three wrote nine. The cells are now in Columns Map order, and a blank value keeps its place. **The number and position of cells change for feeds that map a column twice; check importers that read cells by position.** XML output is unchanged (#59).
 
 ## 1.3.0 - 2026-12-22
 

@@ -119,6 +119,37 @@ class SpecialPriceDatesTest extends TestCase
         ];
     }
 
+    /** @dataProvider midnightTransitions */
+    #[DataProvider('midnightTransitions')]
+    public function testRangeCoversDaysOnWhichClocksChangeAtMidnight(
+        string $zone,
+        string $now,
+        string $to,
+        string $end
+    ): void {
+        $adapter = $this->adapter($now, null, $to, $zone);
+        self::assertTrue($adapter->hasSpecialPrice());
+        $dates = $adapter->getSalePriceEffectiveDates();
+        self::assertIsArray($dates);
+        self::assertSame($end, $dates['end']->format('c'));
+    }
+
+    /** @return array<string, array{string, string, string, string}> */
+    public static function midnightTransitions(): array
+    {
+        return [
+            'day without a midnight' => [
+                'America/Santiago', '2026-09-06T12:00:00-03:00', '2026-09-06 00:00:00', '2026-09-06T23:59:59-03:00',
+            ],
+            'day before the one without a midnight' => [
+                'America/Santiago', '2026-09-05T12:00:00-04:00', '2026-09-05 00:00:00', '2026-09-05T23:59:59-04:00',
+            ],
+            'day whose last hour repeats' => [
+                'America/Santiago', '2026-04-04T12:00:00-03:00', '2026-04-04 00:00:00', '2026-04-04T23:59:59-04:00',
+            ],
+        ];
+    }
+
     public function testEastOfUtcUsesTheSameLocalDays(): void
     {
         // 2026-12-26 08:00 in Tokyo is still 2026-12-25 in UTC.

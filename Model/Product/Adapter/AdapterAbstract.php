@@ -748,9 +748,12 @@ class AdapterAbstract extends \Magento\Framework\DataObject
 
         if (!$this->date->isEmptyDate($specialToDate)) {
             $toDate = new \DateTime($specialToDate, $timezone);
-            if ($toDate->format('H:i:s') === '00:00:00') {
-                // The To date is included. Setting the time keeps this right on days with 23 or 25 hours.
-                $toDate->setTime(23, 59, 59);
+            // Read the stored text itself: where clocks change at midnight, that local time may not exist.
+            $stored = new \DateTime($specialToDate, new \DateTimeZone('UTC'));
+            if ($stored->format('H:i:s') === '00:00:00') {
+                // The To date is included, so it ends one second before the next local day starts.
+                $nextDay = new \DateTime($stored->modify('+1 day')->format('Y-m-d'), $timezone);
+                $toDate = $nextDay->setTimestamp($nextDay->getTimestamp() - 1);
             }
         } else {
             $toDate = clone $fromDate;

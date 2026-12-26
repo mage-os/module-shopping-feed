@@ -22,6 +22,13 @@ When enabled, the feed can include products without an applicable enabled catego
 
 Products can belong to several categories. Category priority controls which applicable category wins when the feed needs one mapped value. Review products assigned across several category depths before relying on a global result.
 
+* **Priority through all category depths** uses the lowest priority number among the product's mapped categories, whatever their depth.
+* **Priority on categories of the same depth** uses the deepest mapped category first. The priority number decides only between mapped categories of the same depth.
+
+Only categories with a value for the mapped output count: a category with a product type but no taxonomy cannot win for taxonomy. A mapped category outside the feed's root category or below its **Category Depth** counts as the shallowest.
+
+Up to 1.3.0, the second mode often read the wrong depth and could choose a shallower category, even with every priority at 0. Compare category values after upgrading a feed that uses it.
+
 ## Mapping fields
 
 The category tree can provide two distinct outputs:

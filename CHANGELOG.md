@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented here.
 
+## Unreleased
+
+### Fixed
+
+- Use the real category level when the Categories Map sorts by priority within the same depth. The level was read by list position instead of category ID, so many products got the taxonomy or product type of a shallower mapped category. The deepest mapped category now wins, and priority decides between categories of the same level. **Taxonomy and product type values can change for feeds that use this mode** (#62).
+
+
 ## 1.3.0 - 2026-12-22
 
 [Release notes and upgrade requirements](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md).

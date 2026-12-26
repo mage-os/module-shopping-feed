@@ -20,11 +20,11 @@ class CollectionProvider
     protected $testSku = null;
 
     /**
-     * Row field that is 1 for a product whose price cannot be confirmed without its missing price index row.
+     * Row field that is 1 for a bundle whose price cannot be confirmed; absent when there is none.
      */
     public const PRICE_UNCONFIRMED = 'price_unconfirmed';
 
-    /** @var \Magento\Store\Model\StoreManagerInterface */
+    /** @var \Magento\Store\Model\StoreManagerInterface|null */
     private $storeManager;
 
     /**
@@ -42,11 +42,6 @@ class CollectionProvider
 
         $this->collectionFactory = $collectionFactory;
         $this->stock = $stock;
-        if ($storeManager === null) {
-            /** @var \Magento\Store\Model\StoreManagerInterface $storeManager */
-            $storeManager = \Magento\Framework\App\ObjectManager::getInstance()
-                ->get(\Magento\Store\Model\StoreManagerInterface::class);
-        }
         $this->storeManager = $storeManager;
     }
 
@@ -104,9 +99,9 @@ class CollectionProvider
             $collection->addAttributeToFilter('attribute_set_id', $attributeSets);
         }
 
+        $this->markBundlesWithUnpricedComponents($collection, $feed);
         if (!$feed->getConfig('filters_add_out_of_stock')) {
-            $collection->addPriceData(null);
-            $this->keepProductsWithoutPriceIndex($collection);
+            $this->addPriceIndex($collection);
             $this->addStockFilter($collection, (int)$feed->getStoreId());
         }
 
@@ -118,31 +113,70 @@ class CollectionProvider
     }
 
     /**
-     * Keep products that have no price index row, and mark the ones the generator must not price.
+     * Join the price index without dropping the products that have no row in it.
      *
-     * An inner join drops them without a trace. Prices of simple, configurable and grouped products are
-     * calculated from the products themselves, as on the product page, so the row is not needed. The price of
-     * a bundle is read from the index rows of its components.
+     * The feed calculates prices from the products themselves, so a missing row is no reason to leave one out.
      *
      * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
      * @return void
      */
-    private function keepProductsWithoutPriceIndex($collection): void
+    private function addPriceIndex($collection): void
     {
+        $collection->addPriceData(null);
         $select = $collection->getSelect();
         $from = $select->getPart(\Magento\Framework\DB\Select::FROM);
-        if (!isset($from['price_index'])) {
+        if (isset($from['price_index'])) {
+            $from['price_index']['joinType'] = \Magento\Framework\DB\Select::LEFT_JOIN;
+            $select->setPart(\Magento\Framework\DB\Select::FROM, $from);
+        }
+    }
+
+    /**
+     * Mark bundles whose price would silently leave out a component.
+     *
+     * Magento adds up a bundle's price from the price index rows of its components. It ignores a component
+     * without a row, which is right for one that is disabled or out of stock, but gives a wrong price when the
+     * component can be bought.
+     *
+     * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
+     * @param \MageOS\ShoppingFeed\Model\Feed $feed
+     * @return void
+     */
+    private function markBundlesWithUnpricedComponents($collection, $feed): void
+    {
+        if (!in_array(
+            \Magento\Catalog\Model\Product\Type::TYPE_BUNDLE,
+            (array)$feed->getConfig('filters_product_types', []),
+            true
+        )) {
             return;
         }
-        $from['price_index']['joinType'] = \Magento\Framework\DB\Select::LEFT_JOIN;
-        $select->setPart(\Magento\Framework\DB\Select::FROM, $from);
+        $components = $this->collectionFactory->create();
+        $components->setFlag('has_stock_status_filter', true);
+        $components->setStoreId($feed->getStoreId())->addStoreFilter($feed->getStoreId());
+        $components->addAttributeToFilter(
+            'status',
+            ['eq' => \Magento\Catalog\Model\Product\Attribute\Source\Status::STATUS_ENABLED]
+        );
+        $this->addPriceIndex($components);
+        $this->addStockFilter($components, (int)$feed->getStoreId());
         $connection = $collection->getConnection();
-        $select->columns([
+        $selections = $collection->getTable('catalog_product_bundle_selection');
+        $unpriced = $components->getSelect()
+            ->reset(\Magento\Framework\DB\Select::COLUMNS)
+            ->columns('e.entity_id')
+            ->where('price_index.entity_id IS NULL')
+            ->where('e.entity_id IN (?)', $connection->select()->from($selections, 'product_id'));
+        $ids = $connection->fetchCol($unpriced);
+        if ($ids === []) {
+            return;
+        }
+        $bundles = $connection->select()->from($selections, 'parent_product_id')
+            ->where('product_id IN (?)', $ids, \Zend_Db::INT_TYPE);
+        $collection->getSelect()->columns([
             self::PRICE_UNCONFIRMED => $connection->getCheckSql(
-                $connection->quoteInto(
-                    'price_index.entity_id IS NULL AND e.type_id = ?',
-                    \Magento\Catalog\Model\Product\Type::TYPE_BUNDLE
-                ),
+                $connection->quoteInto('e.type_id = ?', \Magento\Catalog\Model\Product\Type::TYPE_BUNDLE)
+                    . sprintf(' AND e.%s IN (%s)', $collection->getEntity()->getLinkField(), $bundles),
                 '1',
                 '0'
             ),
@@ -153,8 +187,7 @@ class CollectionProvider
      * Keep products that are in stock on the feed's website.
      *
      * Magento picks the stock of the current website, which is the default one in cron and on the command line.
-     * The price index join used to hide products that are out of stock on another website, because Magento
-     * removes them from the index.
+     * Magento removes out of stock products from the price index too, so joining it used to hide the difference.
      *
      * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
      * @param int $storeId
@@ -162,12 +195,18 @@ class CollectionProvider
      */
     private function addStockFilter($collection, int $storeId): void
     {
-        $currentStoreId = (int)$this->storeManager->getStore()->getId();
-        $this->storeManager->setCurrentStore($storeId);
+        $storeManager = $this->storeManager;
+        if ($storeManager === null) {
+            /** @var \Magento\Store\Model\StoreManagerInterface $storeManager */
+            $storeManager = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\Magento\Store\Model\StoreManagerInterface::class);
+        }
+        $currentStoreId = (int)$storeManager->getStore()->getId();
+        $storeManager->setCurrentStore($storeId);
         try {
             $this->stock->addInStockFilterToCollection($collection);
         } finally {
-            $this->storeManager->setCurrentStore($currentStoreId);
+            $storeManager->setCurrentStore($currentStoreId);
         }
     }
 

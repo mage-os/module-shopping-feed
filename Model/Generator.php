@@ -399,6 +399,7 @@ class Generator extends DataObject
             $collection->getSelect(),
             [[$this, 'processProductCallback']]
         );
+        $this->logSkippedProducts();
 
         $addedItems = $this->currentIteration;
         if ($this->batch->isEnabled()) {
@@ -462,8 +463,8 @@ class Generator extends DataObject
         if (!empty($row[CollectionProvider::PRICE_UNCONFIRMED])) {
             $this->updateCountSkip();
             $this->addSkippedProduct(
-                'bundle without a price index row, so its price cannot be confirmed. Check that it is enabled '
-                . 'for the default store view of the website, then reindex Product Price.',
+                'bundle with a component that has no price index row, so its price would be wrong. Check that its '
+                . 'components are enabled for the default store view of the website, then reindex Product Price.',
                 'SKU ' . $row['sku']
             );
             $this->currentIteration++;

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented here.
 
+## Unreleased
+
+### Fixed
+
+- Stop leaving out in-stock products that have no price index row. With out of stock products excluded, such a product was missing from the feed and from the log, for example when it is disabled in the default scope and enabled in the feed's store view. Simple, configurable and grouped products are now exported with the price of their product page. Bundles, and products of a website whose stock differs from the default website's, are skipped instead, and the log names their SKUs and what to check. **Feeds can gain products, and the processed and skipped counts can rise, after the upgrade** (#57).
+
 ## 1.3.0 - 2026-12-22
 
 [Release notes and upgrade requirements](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md).

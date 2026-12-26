@@ -459,6 +459,18 @@ class Generator extends DataObject
             return false;
         }
 
+        if (!empty($row[CollectionProvider::PRICE_UNCONFIRMED])) {
+            $this->updateCountSkip();
+            $this->addSkippedProduct(
+                'not in the price index of the website, so the price or stock cannot be confirmed. Check that the '
+                . 'product is enabled for the website\'s default store view and in stock, then reindex Product Price.',
+                'SKU ' . $row['sku']
+            );
+            $this->currentIteration++;
+            $this->logProgress();
+            return;
+        }
+
         $this->getLogger()->debug(
             sprintf(
                 '%s | adding product - SKU #%s, ID %s',

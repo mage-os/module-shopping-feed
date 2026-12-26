@@ -71,6 +71,27 @@ class Api
     }
 
     /**
+     * Whether two websites sell from the same stock. Without MSI there is only one.
+     *
+     * @param string $websiteCode
+     * @param string $otherWebsiteCode
+     * @return bool false also when a website has no stock assigned
+     */
+    public function isSameStock(string $websiteCode, string $otherWebsiteCode): bool
+    {
+        if ($websiteCode === $otherWebsiteCode || !$this->isMsiEnabled()) {
+            return true;
+        }
+        $stockResolver = $this->objectManager->create(\Magento\InventorySalesApi\Api\StockResolverInterface::class);
+        try {
+            return (int)$stockResolver->execute('website', $websiteCode)->getStockId()
+                === (int)$stockResolver->execute('website', $otherWebsiteCode)->getStockId();
+        } catch (\Magento\Framework\Exception\NoSuchEntityException $exception) {
+            return false;
+        }
+    }
+
+    /**
      * Source items of the product whose enabled sources are linked to the website's stock.
      *
      * @param mixed $product catalog product

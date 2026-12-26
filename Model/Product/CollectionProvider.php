@@ -20,18 +20,45 @@ class CollectionProvider
     protected $testSku = null;
 
     /**
+     * Row field that is 1 for a product without a price index row whose price or stock cannot be confirmed.
+     */
+    public const PRICE_UNCONFIRMED = 'price_unconfirmed';
+
+    /** @var \MageOS\ShoppingFeed\Model\Inventory\Api */
+    private $inventory;
+
+    /** @var \Magento\Store\Model\StoreManagerInterface */
+    private $storeManager;
+
+    /**
      * Product collection provider constructor.
      *
      * @param \Magento\Catalog\Model\ResourceModel\Product\CollectionFactory $collectionFactory
      * @param \Magento\CatalogInventory\Helper\Stock $stock
+     * @param \MageOS\ShoppingFeed\Model\Inventory\Api|null $inventory Optional for 1.3 subclasses
+     * @param \Magento\Store\Model\StoreManagerInterface|null $storeManager Optional for 1.3 subclasses
      */
     public function __construct(
         \Magento\Catalog\Model\ResourceModel\Product\CollectionFactory $collectionFactory,
-        \Magento\CatalogInventory\Helper\Stock $stock
+        \Magento\CatalogInventory\Helper\Stock $stock,
+        ?\MageOS\ShoppingFeed\Model\Inventory\Api $inventory = null,
+        ?\Magento\Store\Model\StoreManagerInterface $storeManager = null
     ) {
 
         $this->collectionFactory = $collectionFactory;
         $this->stock = $stock;
+        if ($inventory === null) {
+            /** @var \MageOS\ShoppingFeed\Model\Inventory\Api $inventory */
+            $inventory = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\MageOS\ShoppingFeed\Model\Inventory\Api::class);
+        }
+        $this->inventory = $inventory;
+        if ($storeManager === null) {
+            /** @var \Magento\Store\Model\StoreManagerInterface $storeManager */
+            $storeManager = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\Magento\Store\Model\StoreManagerInterface::class);
+        }
+        $this->storeManager = $storeManager;
     }
 
     /**
@@ -90,6 +117,7 @@ class CollectionProvider
 
         if (!$feed->getConfig('filters_add_out_of_stock')) {
             $collection->addPriceData(null);
+            $this->keepProductsWithoutPriceIndex($collection, $feed);
             $this->stock->addInStockFilterToCollection($collection);
         }
 
@@ -98,6 +126,45 @@ class CollectionProvider
         }
 
         return $collection;
+    }
+
+    /**
+     * Keep products that have no price index row, and mark the ones the generator must not price.
+     *
+     * An inner join drops them without a trace. Prices of simple, configurable and grouped products are
+     * calculated from the products themselves, as on the product page, so the row is not needed. The price of
+     * a bundle is read from the index rows of its components. Magento also removes out of stock products from
+     * the index, which matters when the stock filter does not look at the stock of the feed's website.
+     *
+     * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
+     * @param \MageOS\ShoppingFeed\Model\Feed $feed
+     * @return void
+     */
+    private function keepProductsWithoutPriceIndex($collection, $feed): void
+    {
+        $select = $collection->getSelect();
+        $from = $select->getPart(\Magento\Framework\DB\Select::FROM);
+        if (!isset($from['price_index'])) {
+            return;
+        }
+        $from['price_index']['joinType'] = \Magento\Framework\DB\Select::LEFT_JOIN;
+        $select->setPart(\Magento\Framework\DB\Select::FROM, $from);
+
+        // The stock filter uses the current website, which is the default one in cron and on the command line.
+        $stockConfirmed = $this->inventory->isSameStock(
+            (string)$this->storeManager->getWebsite($feed->getStore()->getWebsiteId())->getCode(),
+            (string)$this->storeManager->getWebsite()->getCode()
+        );
+        $unconfirmed = 'price_index.entity_id IS NULL';
+        if ($stockConfirmed) {
+            $unconfirmed .= $collection->getConnection()->quoteInto(
+                ' AND e.type_id = ?',
+                \Magento\Catalog\Model\Product\Type::TYPE_BUNDLE
+            );
+        }
+        $select->columns([
+            self::PRICE_UNCONFIRMED => $collection->getConnection()->getCheckSql($unconfirmed, '1', '0'),
+        ]);
     }
 
     /**

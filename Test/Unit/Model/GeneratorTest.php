@@ -420,6 +420,30 @@ class GeneratorTest extends ModelFramework
         );
     }
 
+    public function testProductWithAnUnconfirmedPriceIsCountedAndNamedWithoutLoadingIt(): void
+    {
+        $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
+        $feed->method('isProductTypeEnabled')->willReturn(true);
+        $products = $this->createMock(\Magento\Catalog\Model\ProductFactory::class);
+        $products->expects(self::never())->method('create');
+        $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
+            ->disableOriginalConstructor()->onlyMethods(['logProgress'])->getMock();
+        foreach (['feed' => $feed, 'productFactory' => $products] as $name => $value) {
+            (new \ReflectionProperty($generator, $name))->setValue($generator, $value);
+        }
+
+        $generator->processProductCallback(['row' => [
+            'type_id' => 'bundle', 'entity_id' => 5, 'sku' => 'KIT-1',
+            \MageOS\ShoppingFeed\Model\Product\CollectionProvider::PRICE_UNCONFIRMED => '1',
+        ]]);
+
+        self::assertSame(1, $generator->getCountProductsSkipped());
+        self::assertSame(1, (new \ReflectionProperty($generator, 'currentIteration'))->getValue($generator));
+        $skipped = (new \ReflectionProperty($generator, 'skippedData'))->getValue($generator);
+        self::assertSame([['SKU KIT-1']], array_values($skipped));
+        self::assertStringContainsString('not in the price index', (string)array_key_first($skipped));
+    }
+
     public function testDestructionDoesNotCommitPartialBatchProgress(): void
     {
         $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)

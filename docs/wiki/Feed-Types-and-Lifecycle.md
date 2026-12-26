@@ -46,7 +46,7 @@ The grid also supports mass enable, disable, clone, and delete operations when t
 | Pending | Work is waiting in the generation queue. |
 | Processing | A worker is generating the feed. |
 | Completed | The last generation completed. Review the file and counts. |
-| Error | Processing failed. Open the feed log before retrying. |
+| Error | Processing failed and the last published file was kept. Open the feed log, correct the cause, then run the feed again. |
 
 ## Recommended lifecycle
 

@@ -7,9 +7,11 @@ namespace MageOS\ShoppingFeed\Test\Unit\Cron;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Filesystem\Driver\File;
+use Magento\Framework\Phrase;
 use MageOS\ShoppingFeed\Cron\Process;
-use MageOS\ShoppingFeed\Model\Feed\Source\Status;
+use MageOS\ShoppingFeed\Model\Exception as FeedException;
 use MageOS\ShoppingFeed\Model\Generator;
+use MageOS\ShoppingFeed\Model\Generator\PausedException;
 use MageOS\ShoppingFeed\Model\Generator\Queue;
 use MageOS\ShoppingFeed\Model\Logger;
 use MageOS\ShoppingFeed\Model\Product\Markup;
@@ -24,10 +26,10 @@ class ProcessTest extends CompatibilityTestCase
     {
         $generator = $this->getMockBuilder(Generator::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['run', 'updateStatus'])
+            ->onlyMethods(['run', 'fail'])
             ->getMock();
         $generator->method('run')->willThrowException(new \Error('generation failed'));
-        $generator->expects($this->once())->method('updateStatus')->with(Status::STATUS_ERROR);
+        $generator->expects($this->once())->method('fail');
 
         $logger = $this->createMock(Logger::class);
         $logger->expects($this->once())->method('error')->with('generation failed');
@@ -43,7 +45,7 @@ class ProcessTest extends CompatibilityTestCase
     {
         $generator = $this->getMockBuilder(Generator::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['run', 'updateStatus'])
+            ->onlyMethods(['run', 'fail'])
             ->getMock();
         $generator->method('run')->willReturnCallback(static function (): void {
             $jit = ini_get('pcre.jit');
@@ -57,12 +59,85 @@ class ProcessTest extends CompatibilityTestCase
                 ini_set('pcre.backtrack_limit', (string)$limit);
             }
         });
-        $generator->expects($this->once())->method('updateStatus')->with(Status::STATUS_ERROR);
+        $generator->expects($this->once())->method('fail');
 
         $subject = $this->createProcess($generator, $this->createMock(Logger::class));
 
         $this->assertFalse($subject->execute());
         $this->assertTrue($subject->released);
+    }
+
+    public function testFeedExceptionFailsTheGenerationInsteadOfPausing(): void
+    {
+        $generator = $this->getMockBuilder(Generator::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['run', 'fail'])
+            ->getMock();
+        $generator->method('run')->willThrowException(
+            new FeedException(new Phrase('Couldn\'t find attribute \'%1\'.', ['removed_attribute']))
+        );
+        $generator->expects($this->once())->method('fail');
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->once())->method('error')->with('Couldn\'t find attribute \'removed_attribute\'.');
+
+        $subject = $this->createProcess($generator, $logger);
+
+        $this->assertFalse($subject->execute());
+        $this->assertTrue($subject->released);
+    }
+
+    public function testPausedBatchSucceedsWithoutFailingTheFeed(): void
+    {
+        $generator = $this->getMockBuilder(Generator::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['run', 'fail'])
+            ->getMock();
+        $generator->method('run')->willThrowException(new PausedException(new Phrase('paused')));
+        $generator->expects($this->never())->method('fail');
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->never())->method('error');
+        $logger->expects($this->once())->method('notice')->with('paused');
+
+        $subject = $this->createProcess($generator, $logger);
+
+        $this->assertTrue($subject->execute());
+        $this->assertTrue($subject->released);
+    }
+
+    public function testFailureBeforeTheGeneratorExistsFailsTheQueueItem(): void
+    {
+        $failure = new \RuntimeException('feed could not be loaded');
+        $queue = $this->createCompatibleMock(Queue::class, ['getGenerator', 'setRunning', 'getFeedId', 'fail']);
+        $queue->method('getFeedId')->willReturn(17);
+        $queue->method('setRunning')->willReturnSelf();
+        $queue->method('getGenerator')->willThrowException($failure);
+        $queue->expects($this->once())->method('fail')->with($failure, 17);
+
+        $subject = $this->createProcess(null, $this->createMock(Logger::class), $queue);
+
+        $this->assertFalse($subject->execute());
+        $this->assertTrue($subject->released);
+    }
+
+    public function testCleanupFailureKeepsTheResultAndReleasesTheLock(): void
+    {
+        $generator = $this->getMockBuilder(Generator::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['run', 'fail'])
+            ->getMock();
+        $generator->method('run')->willThrowException(new \RuntimeException('first failure'));
+        $generator->method('fail')->willThrowException(new \RuntimeException('cleanup failure'));
+        $messages = [];
+        $logger = $this->createMock(Logger::class);
+        $logger->method('error')->willReturnCallback(static function ($message) use (&$messages): void {
+            $messages[] = (string)$message;
+        });
+
+        $subject = $this->createProcess($generator, $logger);
+
+        $this->assertFalse($subject->execute());
+        $this->assertTrue($subject->released);
+        $this->assertSame(['first failure', 'cleanup failure'], $messages);
     }
 
     public function testSuccessfulGenerationAlwaysReleasesLock(): void
@@ -121,14 +196,16 @@ class ProcessTest extends CompatibilityTestCase
      * @param (Queue&MockObject)|null $queue
      * @return Process&object{released: bool}
      */
-    private function createProcess(Generator $generator, Logger $logger, ?Queue $queue = null): Process
+    private function createProcess(?Generator $generator, Logger $logger, ?Queue $queue = null): Process
     {
         $queue = $queue ?? $this->createCompatibleMock(
             Queue::class,
             ['getGenerator', 'setRunning', 'getFeedId']
         );
         $queue->method('getFeedId')->willReturn(17);
-        $queue->method('getGenerator')->willReturn($generator);
+        if ($generator !== null) {
+            $queue->method('getGenerator')->willReturn($generator);
+        }
         $queue->method('setRunning')->willReturnSelf();
 
         $collection = $this->getMockBuilder(Collection::class)

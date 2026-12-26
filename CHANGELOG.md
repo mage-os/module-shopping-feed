@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented here.
 
+## Unreleased
+
+### Fixed
+
+- Report a generation that stops on an error as failed. A feed exception, such as a mapped attribute that no longer exists, was treated as a batch pause: the command exited successfully, the feed stayed on Processing, and cron restarted the same failure every minute. The feed now goes to Error with the reason in its log, the command returns a failure, and the queue item and partial file are removed. The last published file stays in place, and the next schedule or manual request starts a new run. A direct command run that reaches PHP limits without a queue item also fails, because nothing could resume it (#55).
+
 ## 1.3.0 - 2026-12-22
 
 [Release notes and upgrade requirements](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md).

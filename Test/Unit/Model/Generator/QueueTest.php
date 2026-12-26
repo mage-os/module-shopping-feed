@@ -74,6 +74,28 @@ class QueueTest extends ModelFramework
         );
     }
 
+    public function testFailureWithoutAGeneratorMarksTheFeedAndDeletesTheItem(): void
+    {
+        $failure = new \RuntimeException('feed could not be loaded');
+        $logger = $this->createMock(\Psr\Log\LoggerInterface::class);
+        $logger->expects($this->once())->method('critical')->with($failure);
+        $resource = $this->createMock(\MageOS\ShoppingFeed\Model\ResourceModel\Feed::class);
+        $resource->expects($this->once())->method('updateStatus')
+            ->with(17, \MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_ERROR);
+        $resource->expects($this->once())->method('deleteQueueItem')->with(3);
+        $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
+        $feed->method('getResource')->willReturn($resource);
+        $feedFactory = $this->createMock(\MageOS\ShoppingFeed\Model\FeedFactory::class);
+        $feedFactory->method('create')->willReturn($feed);
+        $queue = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator\Queue::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        (new \ReflectionProperty($queue, '_logger'))->setValue($queue, $logger);
+        (new \ReflectionProperty($queue, 'feedFactory'))->setValue($queue, $feedFactory);
+        $queue->setId(3);
+
+        $queue->fail($failure, 17);
+    }
+
     public function testGetGenerator()
     {
         $this->assertEquals($this->generatorMock, $this->model->getGenerator());

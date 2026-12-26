@@ -447,7 +447,8 @@ class Generator extends DataObject
      * Iterator callback: add one product row to the feed; switches to batch mode near PHP limits.
      *
      * @param array<string,mixed> $args iterator arguments; "row" holds the product row
-     * @throws FeedException when PHP time or memory limits are close
+     * @throws Generator\PausedException when PHP limits are close and the queue holds the checkpoint
+     * @throws FeedException when PHP limits are close and nothing can resume the generation
      */
     public function processProductCallback($args)
     {
@@ -522,12 +523,17 @@ class Generator extends DataObject
                 );
             }
 
-            $this->updateBatchQueue();
-
-            // Exit the iterator but don't set the feed as failed
-            throw new FeedException(
-                new \Magento\Framework\Phrase('EARLY END / PHP Limits reached')
-            );
+            if ($this->updateBatchQueue()) {
+                // Exit the iterator but don't set the feed as failed
+                throw new Generator\PausedException(
+                    new \Magento\Framework\Phrase('EARLY END / PHP Limits reached')
+                );
+            }
+            // Without a saved queue item, such as a direct CLI run, no worker can continue.
+            throw new FeedException(__(
+                'PHP limits were reached before every product was processed. '
+                . 'Raise memory_limit or max_execution_time, or use Run Now to generate the feed in batches.'
+            ));
         }
 
         unset($product, $adapter, $row);
@@ -1334,6 +1340,49 @@ class Generator extends DataObject
             return true;
         }
         return false;
+    }
+
+    /**
+     * End a failed generation: mark the feed as Error, delete its queue item and discard its partial file.
+     *
+     * The last published file is not touched. Deleting the queue item keeps cron from starting the same
+     * failure again every minute; the next schedule or manual request starts from the first product.
+     *
+     * @return void
+     */
+    public function fail(): void
+    {
+        // Saving the status of a feed that does not exist would create an empty one.
+        if ($this->isTestMode() || !$this->feed->getId()) {
+            return;
+        }
+        $steps = [
+            fn () => $this->updateStatus(\MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_ERROR),
+            fn () => $this->removeQueue(),
+            fn () => $this->removeTemporaryFile(),
+        ];
+        foreach ($steps as $step) {
+            try {
+                $step();
+            } catch (\Throwable $exception) {
+                // One failed step must not leave the others undone or hide the original error.
+                $this->logger->error(sprintf('Cleanup after a failed generation: %s', $exception->getMessage()));
+            }
+        }
+    }
+
+    /**
+     * Close and delete the partial feed file when there is one.
+     *
+     * @return void
+     */
+    private function removeTemporaryFile(): void
+    {
+        $this->closeTemporaryHandle();
+        $file = $this->getFeedFile() . '.tmp';
+        if ($this->fileDriver->isExists($file)) {
+            $this->fileDriver->deleteFile($file);
+        }
     }
 
     /**

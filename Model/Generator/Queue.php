@@ -99,6 +99,25 @@ class Queue extends AbstractModel
     }
 
     /**
+     * Drop this item and mark its feed as Error when the generation failed before a generator existed.
+     *
+     * The feed log is bound by the generator, so the reason goes to the Magento log instead.
+     *
+     * @param \Throwable $reason
+     * @param int|string $feedId kept by the caller, because a failed reload leaves this item empty
+     * @return void
+     */
+    public function fail(\Throwable $reason, $feedId): void
+    {
+        $this->_logger->critical($reason);
+        $feedResource = $this->feedFactory->create()->getResource();
+        $feedResource->updateStatus((int)$feedId, \MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_ERROR);
+        if ($this->getId()) {
+            $feedResource->deleteQueueItem((int)$this->getId());
+        }
+    }
+
+    /**
      * Save a new unread queue item for the feed, linked to the schedule when it has an id.
      *
      * @param \MageOS\ShoppingFeed\Model\Feed|int $feed

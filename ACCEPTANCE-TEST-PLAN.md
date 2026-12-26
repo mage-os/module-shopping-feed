@@ -286,6 +286,7 @@ Acceptance: the promotion file and product promotion IDs agree, saved settings p
 - [ ] Run `bin/magento mage-os:shopping-feed:generate` and confirm it processes the queue successfully.
 - [ ] Enable batch mode with a small limit. Confirm offsets advance, the final file contains every expected row once, and completion status is correct.
 - [ ] Interrupt a batch between chunks. Restart processing and confirm it resumes or restarts safely without a truncated accepted file.
+- [ ] Map a column to an attribute that does not exist, then run the feed from the command line and from the queue. Confirm the command returns a failure, the feed shows Error with the reason in its log, the queue item and `.tmp` file are gone, and the published file is unchanged. Run the process command again and confirm the failure is not repeated. Correct the mapping and confirm a new run completes.
 - [ ] Run overlapping process attempts. Confirm locking prevents concurrent writers from corrupting the file or processing the same queue twice.
 - [ ] Run the `mageos_shopping_feed` cron group for at least two complete hourly schedule cycles and monitor queue age, process state, and logs.
 

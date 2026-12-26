@@ -125,6 +125,43 @@ class ColumnModifiersTest extends TestCase
         ], $result);
     }
 
+    public function testRepeatedColumnFormatsEachValueWithItsOwnDirective(): void
+    {
+        $feed = $this->feed(['columns_product_columns' => [
+            ['column' => 'price', 'attribute' => 'directive_price', 'order' => 1],
+            ['column' => 'price', 'attribute' => 'name', 'order' => 2],
+            ['column' => 'price', 'attribute' => 'directive_price', 'order' => 3],
+        ]]);
+        $types = $this->createMock(\MageOS\ShoppingFeed\Model\FeedTypes\Config::class);
+        $types->method('isAllowedDirective')->willReturnCallback(
+            static fn ($type, $attribute): bool => $attribute === 'directive_price'
+        );
+        $types->method('getDirective')->willReturn(['name' => 'directive_price']);
+        $formatter = $this->createMock(\MageOS\ShoppingFeed\Model\Product\Formatter\Price\Currency::class);
+        $formatter->method('setColumn')->willReturnSelf();
+        $formatter->method('run')->willReturnCallback(
+            static fn ($value): string => is_numeric($value) ? $value . ' USD' : ''
+        );
+        $formatters = $this->createMock(\MageOS\ShoppingFeed\Model\Product\Formatter\FormatterFactory::class);
+        $formatters->method('getFormatterData')->willReturn(['type' => 'currency']);
+        $formatters->method('create')->willReturn($formatter);
+        $adapter = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        foreach ([
+            'feed' => $feed, 'feedTypesConfig' => $types, 'formatterFactory' => $formatters,
+            'mapperFactory' => $this->createMock(\MageOS\ShoppingFeed\Model\Product\Mapper\MapperFactory::class),
+        ] as $name => $value) {
+            (new \ReflectionProperty($adapter, $name))->setValue($adapter, $value);
+        }
+
+        $rows = (new \ReflectionMethod($adapter, 'filterAndFormatRows'))->invoke(
+            $adapter,
+            [['price' => ['10.00', 'Red', '12.00']]]
+        );
+
+        self::assertSame([['price' => ['10.00 USD', 'Red', '12.00 USD']]], $rows);
+    }
+
     public function testInvalidTextRejectsOnlyItsOwnVariantRow(): void
     {
         $feed = $this->feed([ModifierChain::CONFIG_KEY => [

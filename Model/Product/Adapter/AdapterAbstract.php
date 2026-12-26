@@ -1149,7 +1149,11 @@ class AdapterAbstract extends \Magento\Framework\DataObject
     protected function filterAndFormatRows(array $rows)
     {
         $feedType = $this->feed->getData('type');
-        foreach ($this->feed->getColumnsMap() as $arr) {
+        $columnsMap = $this->feed->getColumnsMap();
+        $mappings = array_count_values(array_column($columnsMap, 'column'));
+        $occurrences = [];
+        foreach ($columnsMap as $arr) {
+            $occurrence = $occurrences[$arr['column']] = ($occurrences[$arr['column']] ?? -1) + 1;
             $isAllowed = $this->feedTypesConfig->isAllowedDirective($feedType, $arr['attribute']);
             if (!$isAllowed) {
                 continue;
@@ -1176,6 +1180,14 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             if ($hasFormat) {
                 $formatter = $this->formatterFactory->create($directive, $this);
                 foreach ($rows as &$row) {
+                    if ($mappings[$column] > 1 && is_array($row[$column])) {
+                        // A repeated column holds one value per mapping; format only the one of this directive.
+                        if (array_key_exists($occurrence, $row[$column])) {
+                            $row[$column][$occurrence] = $formatter->setColumn($column)
+                                ->run($row[$column][$occurrence]);
+                        }
+                        continue;
+                    }
                     $row[$column] = $formatter->setColumn($column)->run($row[$column]);
                 }
             }

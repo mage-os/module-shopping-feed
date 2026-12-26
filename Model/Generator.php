@@ -738,26 +738,22 @@ class Generator extends DataObject
         $encloseEscape = $params['encloseEscape'];
         $row = [];
 
-        foreach ($this->getOutputColumns($isGoogleFeed || $isMicrosoftFeed) as $arr) {
+        $columns = $this->getOutputColumns($isGoogleFeed || $isMicrosoftFeed);
+        $mappings = array_count_values(array_column($columns, 'column'));
+        foreach ($columns as $arr) {
             $column = $arr['column'];
-            $values = isset($fields[$column]) ? $fields[$column] : '';
-            if (!is_array($values)) {
-                $values = [$values];
+            $value = $this->getCellValue($fields[$column] ?? '', $arr['occurrence'], $mappings[$column]);
+            if ($value === null || $value == "") {
+                $value = $defaultValue;
             }
-
-            foreach ($values as $value) {
-                if ($value === null || $value == "") {
-                    $value = $defaultValue;
+            if (!$this->isTestMode()) {
+                if ($encloseCell !== '') {
+                    $value = str_replace($encloseCell, $encloseEscape . $encloseCell, $value);
+                    $value = sprintf('%s%s%s', $encloseCell, $value, $encloseCell);
                 }
-                if (!$this->isTestMode()) {
-                    if ($encloseCell !== '') {
-                        $value = str_replace($encloseCell, $encloseEscape . $encloseCell, $value);
-                        $value = sprintf('%s%s%s', $encloseCell, $value, $encloseCell);
-                    }
-                    $row[] = $value;
-                } else {
-                    $row[] = ['label' => $column, 'value' => $value];
-                }
+                $row[] = $value;
+            } else {
+                $row[] = ['label' => $column, 'value' => $value];
             }
         }
 
@@ -805,7 +801,28 @@ class Generator extends DataObject
     }
 
     /**
+     * Value of one delimited cell. A column mapped several times holds its values in mapping order.
+     *
+     * @param mixed $values
+     * @param int $occurrence zero-based position of this mapping among the mappings of its column
+     * @param int $mappings number of mappings of the column
+     * @return mixed
+     */
+    private function getCellValue(mixed $values, int $occurrence, int $mappings): mixed
+    {
+        if (!is_array($values)) {
+            // A processor set one value for the whole column.
+            return $values;
+        }
+        $values = array_slice(array_values($values), $occurrence);
+        // The last mapping keeps any surplus, such as a list returned by a custom mapper, in its one cell.
+        return $occurrence === $mappings - 1 && count($values) > 1 ? implode(',', $values) : $values[0] ?? '';
+    }
+
+    /**
      * Columns map in output order, optionally with the id column moved last.
+     *
+     * Each entry also has its "occurrence" among the mappings of the same column, counted before the move.
      *
      * @param bool $putIdLast
      * @return array
@@ -813,6 +830,11 @@ class Generator extends DataObject
     private function getOutputColumns(bool $putIdLast): array
     {
         $columns = $this->feed->getColumnsMap();
+        $counts = [];
+        foreach ($columns as $key => $column) {
+            $counts[$column['column']] = ($counts[$column['column']] ?? -1) + 1;
+            $columns[$key]['occurrence'] = $counts[$column['column']];
+        }
         if (!$putIdLast) {
             return $columns;
         }

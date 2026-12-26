@@ -461,6 +461,82 @@ class GeneratorTest extends ModelFramework
         $method->invoke($this->model, ['id' => '1']);
     }
 
+    /**
+     * @dataProvider repeatedColumns
+     * @param string[] $columns
+     * @param array<string, mixed> $fields
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('repeatedColumns')]
+    public function testRepeatedColumnsWriteOneCellPerMapping(
+        string $type,
+        array $columns,
+        array $fields,
+        string $header,
+        string $row
+    ): void {
+        $settings = ['output_params_delimiter' => '\\t', 'output_params_default_value' => 'none'];
+        /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
+        $feed = $this->feedMock;
+        /** @var \Magento\Framework\Filesystem\Driver\File&\PHPUnit\Framework\MockObject\MockObject $driver */
+        $driver = $this->fileDriverMock;
+        $feed->method('getData')->willReturn($type);
+        $feed->method('getConfig')->willReturnCallback(static fn ($key, $default = '') => $settings[$key] ?? $default);
+        $feed->method('getColumnsMap')->willReturn(
+            array_map(static fn (string $column): array => ['column' => $column], $columns)
+        );
+        $written = [];
+        $driver->method('fileWrite')->willReturnCallback(static function ($handle, $line) use (&$written): int {
+            $written[] = $line;
+            return strlen($line);
+        });
+        $this->createModel();
+        $model = $this->model;
+        self::assertNotNull($model);
+        $model->setData('temporary_handle', 'handle');
+        $write = new \ReflectionMethod($model, 'writeFeed');
+        $write->invoke($model, (new \ReflectionMethod($model, 'getHeader'))->invoke($model), false);
+        $write->invoke($model, $fields);
+
+        self::assertSame([$header, PHP_EOL . $row], $written);
+    }
+
+    /** @return array<string, array{string, string[], array<string, mixed>, string, string}> */
+    public static function repeatedColumns(): array
+    {
+        return [
+            'adjacent' => [
+                'generic', ['id', 'extra', 'extra'], ['id' => 7, 'extra' => ['A', 'B']],
+                "id\textra\textra", "7\tA\tB",
+            ],
+            'interleaved' => [
+                'generic', ['extra', 'id', 'extra', 'title', 'extra'],
+                ['id' => 7, 'title' => 'T', 'extra' => ['A', 'B', 'C']],
+                "extra\tid\textra\ttitle\textra", "A\t7\tB\tT\tC",
+            ],
+            'blank first value keeps its cell' => [
+                'generic', ['extra', 'extra', 'extra'], ['extra' => ['', 'B', 0]],
+                "extra\textra\textra", "none\tB\t0",
+            ],
+            'missing values' => [
+                'generic', ['extra', 'id', 'extra'], ['id' => 7], "extra\tid\textra", "none\t7\tnone",
+            ],
+            'id is moved last' => [
+                'google_shopping', ['id', 'extra', 'extra'], ['id' => 7, 'extra' => ['A', 'B']],
+                "extra\textra\tid", "A\tB\t7",
+            ],
+            'the first id mapping is moved with its own value' => [
+                'google_shopping', ['id', 'title', 'id'], ['id' => ['first', 'second'], 'title' => 'T'],
+                "title\tid\tid", "T\tsecond\tfirst",
+            ],
+            'one value set for the whole column' => [
+                'generic', ['size', 'size'], ['size' => 'XL'], "size\tsize", "XL\tXL",
+            ],
+            'a list from one mapping stays in its cell' => [
+                'generic', ['extra', 'id'], ['id' => 7, 'extra' => ['A', 'B']], "extra\tid", "A,B\t7",
+            ],
+        ];
+    }
+
     public function testWriteFeedPreservesGoogleColumnNames(): void
     {
         $this->expectReturn($this->feedMock, 'getData', 'google_shopping');

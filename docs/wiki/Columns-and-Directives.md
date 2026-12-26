@@ -120,6 +120,12 @@ Its default columns are:
 * `sale_price_effective_date`
 * `quantity`
 
+## Map a column more than once
+
+Add several rows with the same column name to send several values for it. XML output writes one element for each row. Delimited output writes one header cell and one value cell for each row, in Columns Map order, and a row without a value keeps its cell. Google Shopping, Local Inventory and Microsoft still move the first `id` column to the end.
+
+Up to 1.3.0, delimited output wrote every value once for each mapping, so two rows produced four cells. If an importer reads cells by position, check it after upgrading. Modifiers, output limits and find-and-replace rules apply to every value of the column.
+
 ## Sale-price behavior
 
 Google Shopping and Local Inventory leave `sale_price` and `sale_price_effective_date` empty when the rendered sale price is not lower than the regular price. In delimited output, the header remains present and every row retains the same number of positional columns. With 1.3.0 XML presets, empty optional fields are omitted as described in [XML Output](XML-Output).

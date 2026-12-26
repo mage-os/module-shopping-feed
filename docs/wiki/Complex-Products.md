@@ -100,6 +100,8 @@ Test fixed and dynamic price or weight bundles separately. Optional and required
 
 The **Complex Product Context Prioritization** setting in General Configuration (General in 1.2.0) can prioritize individually visible simple products in their complex-product context, including Search-only children. With it enabled, a child created before its parent retains the same parent grouping as a child created later. Enable it when standalone processing produces duplicate or contextually wrong rows, then measure the generation cost.
 
+A simple product counts as part of a complex product only when that parent is enabled in the feed's store view, belongs to the feed's website and has a product type that the feed includes. Up to 1.3.0, a parent that was disabled only in the feed's store view still counted, and on Adobe Commerce the setting could use the wrong parent. Compare the skipped products in the log after upgrading a feed that uses it.
+
 Version 1.2.4 resolves complex-parent lookup tables through Magento's resource connection, including an installation's table prefix, and handles configurable shipping weight when minimum-price product IDs are absent. Include both cases when validating customized or prefixed stores.
 
 ## Verification matrix

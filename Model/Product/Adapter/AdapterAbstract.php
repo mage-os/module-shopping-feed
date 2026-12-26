@@ -1578,7 +1578,8 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             return [];
         }
 
-        // Work around column migration from 'row_id' to 'entity_id'
+        // Link tables and attribute values refer to the parent's link field: row_id on Adobe Commerce, where a
+        // product has a row for each staged version, and entity_id otherwise. Websites and children use entity IDs.
         $linkField = $this->getEavLinkField();
         $connection = $this->getDbConnection();
         $resource = $this->getDbResource();
@@ -1597,7 +1598,7 @@ class AdapterAbstract extends \Magento\Framework\DataObject
                 ->from(['parent' => $resource->getTableName('catalog_product_entity')], ['entity_id'])
                 ->joinInner(
                     ['link' => $resource->getTableName($linkTable)],
-                    'parent.entity_id = link.' . $parentColumn,
+                    'parent.' . $linkField . ' = link.' . $parentColumn,
                     []
                 );
             if ($type === 'grouped') {
@@ -1607,24 +1608,29 @@ class AdapterAbstract extends \Magento\Framework\DataObject
                     []
                 )->where('cplt.code = ?', 'super');
             }
+            // The value of the store view decides the status; the default value applies only without one.
+            $statusJoin = '%1$s.' . $linkField . ' = parent.' . $linkField
+                . ' AND %1$s.attribute_id = ea_status.attribute_id AND %1$s.store_id = %2$d';
             $select->joinInner(
-                ['status_attr' => $resource->getTableName('catalog_product_entity_int')],
-                'parent.' . $linkField . ' = status_attr.' . $linkField,
-                []
-            )->joinInner(
                 ['ea_status' => $resource->getTableName('eav_attribute')],
-                'status_attr.attribute_id = ea_status.attribute_id',
+                "ea_status.attribute_code = 'status'",
+                []
+            )->joinLeft(
+                ['status_default' => $resource->getTableName('catalog_product_entity_int')],
+                sprintf($statusJoin, 'status_default', 0),
+                []
+            )->joinLeft(
+                ['status_store' => $resource->getTableName('catalog_product_entity_int')],
+                sprintf($statusJoin, 'status_store', (int)$storeId),
                 []
             )->joinInner(
                 ['cpw' => $resource->getTableName('catalog_product_website')],
                 'parent.entity_id = cpw.product_id',
                 []
             )->where('link.' . $childColumn . ' = ?', $productId)
-                ->where('ea_status.attribute_code = ?', 'status')
-                ->where('status_attr.value = ?', 1)
-                ->where('status_attr.store_id = 0 OR status_attr.store_id = ?', $storeId)
+                ->where('COALESCE(status_store.value, status_default.value) = ?', 1)
                 ->where('cpw.website_id = ?', $websiteId)
-                ->order('status_attr.store_id DESC')
+                ->order('parent.entity_id ASC')
                 ->limit(1);
             $parentId = $connection->fetchOne($select);
             if ($parentId) {

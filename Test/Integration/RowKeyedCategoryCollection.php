@@ -6,18 +6,24 @@ namespace MageOS\ShoppingFeed\Test\Integration;
 use Magento\Catalog\Model\ResourceModel\Category\Collection;
 
 /**
- * Category collection whose items are keyed by another ID than their entity_id, as Adobe Commerce keys by row_id.
+ * Category collection that exports its rows under another ID than their entity_id, as on Adobe Commerce.
  */
 class RowKeyedCategoryCollection extends Collection
 {
-    /** @var int added to the entity ID to get the item key */
+    /** @var int added to the entity ID to get the key */
     public int $rowOffset = 0;
 
     /**
-     * @inheritdoc
+     * Magento keys the exported array by the link field of the entity, which is row_id on Adobe Commerce.
+     *
+     * @return array<int, mixed>
      */
-    protected function _getItemId(\Magento\Framework\DataObject $item)
+    public function exportToArray()
     {
-        return (int)$item->getData('entity_id') + $this->rowOffset;
+        $result = [];
+        foreach (parent::exportToArray() as $id => $row) {
+            $result[(int)$id + $this->rowOffset] = $row;
+        }
+        return $result;
     }
 }

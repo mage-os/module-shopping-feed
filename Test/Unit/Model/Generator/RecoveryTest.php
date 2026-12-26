@@ -112,6 +112,25 @@ class RecoveryTest extends TestCase
         }
     }
 
+    public function testFailureBeforeOpeningOutputKeepsAPartialFileOfAnotherFeed(): void
+    {
+        $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
+        $feed->method('getId')->willReturn(7);
+        $queue = $this->getMockBuilder(Queue::class)->disableOriginalConstructor()->onlyMethods(['delete'])->getMock();
+        $file = tempnam(sys_get_temp_dir(), 'shopping-feed-shared-');
+        file_put_contents($file . '.tmp', 'checkpoint of a feed with the same file name');
+        $generator = $this->generator(new Batch(['enabled' => true, 'offset' => 0]), $queue);
+        (new \ReflectionProperty($generator, 'feed'))->setValue($generator, $feed);
+        $generator->setData('feed_file', $file);
+        try {
+            $generator->fail();
+            self::assertFileExists($file . '.tmp');
+        } finally {
+            unlink($file . '.tmp');
+            unlink($file);
+        }
+    }
+
     public function testFailureOfAMissingFeedDoesNotSaveAnEmptyOne(): void
     {
         $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);

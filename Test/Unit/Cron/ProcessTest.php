@@ -111,11 +111,46 @@ class ProcessTest extends CompatibilityTestCase
         $queue->method('getFeedId')->willReturn(17);
         $queue->method('setRunning')->willReturnSelf();
         $queue->method('getGenerator')->willThrowException($failure);
-        $queue->expects($this->once())->method('fail')->with($failure, 17);
+        $queue->expects($this->once())->method('fail')->with($failure, 17, 0);
 
         $subject = $this->createProcess(null, $this->createMock(Logger::class), $queue);
 
         $this->assertFalse($subject->execute());
+        $this->assertTrue($subject->released);
+    }
+
+    public function testFailedReloadStillFailsTheOriginalQueueItem(): void
+    {
+        $failure = new \RuntimeException('queue could not be reloaded');
+        $queue = $this->createCompatibleMock(Queue::class, ['load', 'getGenerator', 'setRunning', 'getFeedId', 'fail']);
+        $queue->setId(42);
+        $queue->method('load')->willThrowException($failure);
+        // The reload cleared the item, so the ID must come from before it.
+        $queue->expects($this->once())->method('fail')->with($failure, 17, 42);
+
+        $subject = $this->createProcess(null, $this->createMock(Logger::class), $queue);
+
+        $this->assertFalse($subject->execute());
+    }
+
+    public function testUnwritableLogDoesNotPreventCleanup(): void
+    {
+        $generator = $this->getMockBuilder(Generator::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['run', 'fail'])
+            ->getMock();
+        $generator->method('run')->willThrowException(new \RuntimeException('generation failed'));
+        $generator->expects($this->once())->method('fail');
+        $logger = $this->createMock(Logger::class);
+        $logger->method('error')->willThrowException(new \UnexpectedValueException('log is not writable'));
+        $subject = $this->createProcess($generator, $logger);
+
+        try {
+            $subject->execute();
+            $this->fail('An unwritable log is reported to the caller.');
+        } catch (\UnexpectedValueException $exception) {
+            $this->assertSame('log is not writable', $exception->getMessage());
+        }
         $this->assertTrue($subject->released);
     }
 

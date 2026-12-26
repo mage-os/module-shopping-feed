@@ -100,6 +100,9 @@ class Generator extends DataObject
     /** @var Output\Xml|null */
     private ?Output\Xml $xmlWriter = null;
 
+    /** @var bool whether this run has written to the partial file */
+    private bool $openedTemporaryFile = false;
+
     /** @var \MageOS\ShoppingFeed\Model\Feed\Validation\MetaCatalog */
     private $metaCatalogValidator;
 
@@ -890,6 +893,7 @@ class Generator extends DataObject
                 $mode = "w";
             }
             $handle = $this->fileDriver->fileOpen($this->getFeedFile() . '.tmp', $mode);
+            $this->openedTemporaryFile = true;
 
             // Microsoft TSV uses plain UTF-8 so the first header has no BOM prefix.
             if ($mode === "w" && !$this->isXmlOutput()
@@ -1345,7 +1349,7 @@ class Generator extends DataObject
     /**
      * End a failed generation: mark the feed as Error, delete its queue item and discard its partial file.
      *
-     * The last published file is not touched. Deleting the queue item keeps cron from starting the same
+     * This does not touch the published file. Deleting the queue item keeps cron from starting the same
      * failure again every minute; the next schedule or manual request starts from the first product.
      *
      * @return void
@@ -1358,27 +1362,38 @@ class Generator extends DataObject
         }
         $steps = [
             fn () => $this->updateStatus(\MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_ERROR),
-            fn () => $this->removeQueue(),
             fn () => $this->removeTemporaryFile(),
+            fn () => $this->removeQueue(),
         ];
+        $errors = [];
         foreach ($steps as $step) {
             try {
                 $step();
             } catch (\Throwable $exception) {
-                // One failed step must not leave the others undone or hide the original error.
-                $this->logger->error(sprintf('Cleanup after a failed generation: %s', $exception->getMessage()));
+                $errors[] = $exception->getMessage();
             }
+        }
+        // Log after the last step, because an unwritable log throws too.
+        foreach ($errors as $error) {
+            $this->logger->error(sprintf('Cleanup after a failed generation: %s', $error));
         }
     }
 
     /**
-     * Close and delete the partial feed file when there is one.
+     * Close and delete the partial feed file this generation wrote or was resuming.
+     *
+     * Feeds may share a literal file name. A run that failed before opening its output has no claim on
+     * a partial file at that path, which can be another feed's checkpoint.
      *
      * @return void
      */
     private function removeTemporaryFile(): void
     {
         $this->closeTemporaryHandle();
+        $resuming = $this->batch !== null && $this->batch->isEnabled() && !$this->batch->isNew();
+        if (!$this->openedTemporaryFile && !$resuming) {
+            return;
+        }
         $file = $this->getFeedFile() . '.tmp';
         if ($this->fileDriver->isExists($file)) {
             $this->fileDriver->deleteFile($file);

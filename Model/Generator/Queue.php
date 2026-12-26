@@ -103,17 +103,27 @@ class Queue extends AbstractModel
      *
      * The feed log is bound by the generator, so the reason goes to the Magento log instead.
      *
+     * The caller passes both IDs, because a failed reload leaves this item empty.
+     *
      * @param \Throwable $reason
-     * @param int|string $feedId kept by the caller, because a failed reload leaves this item empty
+     * @param int $feedId
+     * @param int $queueId 0 when the run has no saved queue item
      * @return void
      */
-    public function fail(\Throwable $reason, $feedId): void
+    public function fail(\Throwable $reason, int $feedId, int $queueId): void
     {
-        $this->_logger->critical($reason);
-        $feedResource = $this->feedFactory->create()->getResource();
-        $feedResource->updateStatus((int)$feedId, \MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_ERROR);
-        if ($this->getId()) {
-            $feedResource->deleteQueueItem((int)$this->getId());
+        // Each step runs even when an earlier one throws.
+        try {
+            $feedResource = $this->feedFactory->create()->getResource();
+            try {
+                $feedResource->updateStatus($feedId, \MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_ERROR);
+            } finally {
+                if ($queueId > 0) {
+                    $feedResource->deleteQueueItem($queueId);
+                }
+            }
+        } finally {
+            $this->_logger->critical($reason);
         }
     }
 

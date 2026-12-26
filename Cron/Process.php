@@ -124,9 +124,9 @@ class Process
             if ($this->acquireLock()) {
                 $succeeded = true;
                 $generator = null;
+                $queueId = $queue->getId();
                 try {
-                    if ($queue->getId()) {
-                        $queueId = $queue->getId();
+                    if ($queueId) {
                         $queue->unsetData()->load($queueId);
                         if (!$queue->getId()) {
                             // A worker completed this row between lookup and lock.
@@ -141,15 +141,20 @@ class Process
                     $this->logger->notice($e->getMessage());
                 } catch (\Throwable $e) {
                     $succeeded = false;
-                    $this->logger->error($e->getMessage());
+                    $cleanupError = null;
+                    // Clean up first: an unwritable log also throws, and must not leave the queue item behind.
                     try {
                         if ($generator !== null) {
                             $generator->fail();
                         } else {
-                            $queue->fail($e, $this->feedId);
+                            $queue->fail($e, (int)$this->feedId, (int)$queueId);
                         }
                     } catch (\Throwable $cleanup) {
-                        $this->logger->error($cleanup->getMessage());
+                        $cleanupError = $cleanup->getMessage();
+                    }
+                    $this->logger->error($e->getMessage());
+                    if ($cleanupError !== null) {
+                        $this->logger->error($cleanupError);
                     }
                 } finally {
                     $this->releaseLock();

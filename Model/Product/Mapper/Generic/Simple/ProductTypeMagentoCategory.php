@@ -85,10 +85,12 @@ class ProductTypeMagentoCategory extends MapperAbstract
         $rootCategoryId = $this->getAdapter()->getStore()->getRootCategoryId();
         // EAV addFieldToFilter() returns the collection itself; keep the typed variable.
         $storeCategories = $this->categoryCollectionFactory->create();
-        $storeCategories->addAttributeToSelect('id')
+        $storeCategories->setStoreId($this->getAdapter()->getStore()->getId())
+            ->addAttributeToSelect('id')
             ->addIsActiveFilter()
             ->addFieldToFilter('path', ['like' => "1/{$rootCategoryId}/%"]);
-        $storeCategoryIds = array_keys($storeCategories->exportToArray());
+        // The collection is keyed by row_id on Adobe Commerce, while products refer to category entity IDs.
+        $storeCategoryIds = $storeCategories->getColumnValues('entity_id');
         $categoryIds = array_intersect($categoryIds, $storeCategoryIds);
 
         // Compose the category paths
@@ -122,8 +124,9 @@ class ProductTypeMagentoCategory extends MapperAbstract
      */
     protected function getCategoryNames($categoryId)
     {
+        // setStoreId() selects the store view that load() reads; setStore() would only add a data field.
         $category = $this->categoryFactory->create()
-            ->setStore($this->getAdapter()->getStore())
+            ->setStoreId($this->getAdapter()->getStore()->getId())
             ->load($categoryId);
 
         $names = [];

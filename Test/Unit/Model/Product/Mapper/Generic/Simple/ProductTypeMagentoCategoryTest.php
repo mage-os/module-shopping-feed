@@ -62,12 +62,7 @@ class ProductTypeMagentoCategoryTest extends ModelFramework
             ['addAttributeToSelect', 'setStoreId', 'addPathFilter', 'addLevelFilter',
                 'addAttributeToSort', 'addIsActiveFilter', 'addFieldToFilter']
         );
-        $this->expectReturn($collection, 'exportToArray', [
-            4 => ['path' => '1/2/4'],
-            5 => ['path' => '1/2/5'],
-            6 => ['path' => '1/3/6'],
-            7 => ['path' => '1/3/4']
-        ]);
+        $collection->method('getColumnValues')->with('entity_id')->willReturn(['4', '5', '6', '7']);
         $this->expectReturn($this->categoryCollectionFactoryMock, 'create', $collection);
 
         $this->model = $this->objectManagerHelper->getObject(

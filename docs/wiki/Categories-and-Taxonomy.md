@@ -31,6 +31,10 @@ The category tree can provide two distinct outputs:
 
 The mapped output only appears when Columns Map contains the matching directive.
 
+**Type by Magento Category Path** does not use the mapped values. It writes the names of the product's own categories, for example `Shop > Lighting > Path Lights`, longest path first. Only categories that are active in the feed's store view and below its root category are used, and categories disabled in the category tree are left out.
+
+Up to 1.3.0, this directive returned empty or wrong paths on Adobe Commerce, and on every edition it checked in the default store view whether a category is active.
+
 ## Filtering with the category tree
 
 Use the category tree to include or exclude the intended catalog scope. Test:

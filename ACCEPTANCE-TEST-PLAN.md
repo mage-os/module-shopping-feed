@@ -167,6 +167,7 @@ Acceptance: the modules can be evaluated together without migration, overwrite, 
 
 - [ ] Begin with a category that has no saved mapping; set priority zero, taxonomy, and product type, then save and reopen.
 - [ ] Confirm the saved category object carries its embedded ID as well as priority and mapped values. Do not rely on the numeric map key surviving generator sorting.
+- [ ] Map **Type by Magento Category Path** and compare it with the category tree for a nested category, an inactive one, and one that is active only in the feed's store view. On Adobe Commerce, use categories whose row ID differs from the entity ID, including one with a scheduled update.
 - [ ] Preview a product assigned to that category and generate the full disposable feed; verify taxonomy and product-type output without warnings or exceptions.
 - [ ] Repeat with inherited values, exclusion, inactive categories, store-root changes, and existing mappings. Preserve unknown saved category entries.
 - [ ] On disposable fixtures, send malformed category containers, scalar rows, and rows missing required fields through both the JSON envelope and legacy JSON-string request form. Require a recoverable validation message and unchanged stored data, without a warning or uncaught `TypeError`. The original candidate failed this check; local repair coverage now includes controlled Admin requests. A normal UI round trip does not exercise it.

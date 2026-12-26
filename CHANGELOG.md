@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented here.
 
+## Unreleased
+
+### Fixed
+
+- Build **Type by Magento Category Path** from category entity IDs. On Adobe Commerce the IDs were read from collection keys, which are row IDs there, so products got an empty path or the path of another category (#61).
+- Read whether a category is active from the feed's store view for these paths. The default store view was checked instead, so a feed for another store view left out categories that are active only there. **Product type values can change for feeds of additional store views, on every edition** (#61).
+
 ## 1.3.0 - 2026-12-22
 
 [Release notes and upgrade requirements](https://github.com/mage-os/module-shopping-feed/blob/main/docs/releases/1.3.0.md).

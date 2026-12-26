@@ -6,7 +6,7 @@ All notable changes to this project will be documented here.
 
 ### Fixed
 
-- Keep products without a category when **Include products without a category** is on and a category is disabled in the Categories Map. Disabling any one category removed all of them from the feed. Products that are only in disabled categories are still left out. **Feeds with both settings can gain products after the upgrade** (#56).
+- Keep products without a category when **Include products without a category** is on and a category is disabled in the Categories Map. Disabling any one category removed all of them from the feed. Products selected from the catalog that are only in disabled categories are still left out. **Feeds with both settings can gain products after the upgrade** (#56).
 
 ## 1.3.0 - 2026-12-22
 

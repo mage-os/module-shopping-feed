@@ -24,6 +24,8 @@ When enabled, the feed can include products without an applicable enabled catego
 | Only disabled categories | Left out | Left out |
 | An enabled category, with or without disabled ones | Included | Included |
 
+The table describes the products the feed selects from the catalog. Rows for the associated products of a selected configurable, grouped or bundle product follow the settings of that product type; their own categories are not checked.
+
 Up to 1.3.0, disabling any category also removed every product without a category, even with this setting on. Compare product counts after upgrading a feed that uses both.
 
 ## Category priority

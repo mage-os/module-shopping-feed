@@ -507,20 +507,32 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             $has = true;
         } else {
             $specialPrice = $product->getSpecialPrice();
-            $locale = $this->localeResolver->getLocale();
-            if ($specialPrice > 0) {
-                $dates = $this->getSpecialPriceEffectiveDates($product, false);
-                $cDate = $this->timezone->date(null, $locale);
-                $start = $dates['start'];
-                $end = $dates['end'];
-
-                if ($start <= $cDate && $end >= $cDate && $specialPrice < $product->getPrice()) {
-                    $has = true;
-                }
-            }
+            $has = $specialPrice > 0
+                && $specialPrice < $product->getPrice()
+                && $this->isSpecialPriceActive($product);
         }
 
         return $has || $this->getSingleUnitTierPrice($product) !== null;
+    }
+
+    /**
+     * Whether today is within the product's special price dates, as Magento decides it for the storefront.
+     *
+     * The price model is asked with fixed amounts, so the result depends on the dates only and also holds
+     * for bundles, whose special price is a percentage.
+     *
+     * @param \Magento\Catalog\Model\Product|null $product
+     * @return bool
+     */
+    protected function isSpecialPriceActive(?\Magento\Catalog\Model\Product $product): bool
+    {
+        return $product !== null && $product->getPriceModel()->calculateSpecialPrice(
+            100.0,
+            50.0,
+            $product->getSpecialFromDate(),
+            $product->getSpecialToDate(),
+            \Magento\Store\Api\Data\WebsiteInterface::ADMIN_CODE
+        ) < 100.0;
     }
 
     /**
@@ -721,25 +733,30 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             return false;
         }
 
-        $locale = $this->localeResolver->getLocale();
+        // The dates are whole days in the timezone Magento prices with. That is the default scope's, even
+        // when the website overrides it.
+        $timezone = new \DateTimeZone(
+            $this->timezone->getConfigTimezone(null, \Magento\Store\Api\Data\WebsiteInterface::ADMIN_CODE) ?: 'UTC'
+        );
+        $now = (new \DateTime('@' . time()))->setTimezone($timezone);
 
-        $fromDate = null;
         if (!$this->date->isEmptyDate($specialFromDate)) {
-            $fromDate = \DateTime::createFromFormat('Y-m-d H:i:s', $specialFromDate);
+            $fromDate = new \DateTime($specialFromDate, $timezone);
         } else {
-            $fromDate = \DateTime::createFromFormat('Y-m-d H:i:s', date('Y-m-d H:i:s', time()-(30*86400)));
+            $fromDate = (clone $now)->modify('-30 days');
         }
 
-        /**
- * @var \DateTime $fromDate
-*/
-        $fromDate = $this->timezone->date($fromDate, $locale);
-
         if (!$this->date->isEmptyDate($specialToDate)) {
-            $toDate = \DateTime::createFromFormat('Y-m-d H:i:s', $specialToDate);
+            $toDate = new \DateTime($specialToDate, $timezone);
+            if ($toDate->format('H:i:s') === '00:00:00') {
+                // The To date is included. Setting the time keeps this right on days with 23 or 25 hours.
+                $toDate->setTime(23, 59, 59);
+            }
         } else {
             $toDate = clone $fromDate;
-            $toDate->add(new \DateInterval('P5Y'));
+            do {
+                $toDate->modify('+5 years');
+            } while ($toDate <= $now);
         }
 
         return [

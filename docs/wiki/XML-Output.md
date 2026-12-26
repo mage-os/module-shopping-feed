@@ -82,7 +82,7 @@ The XML declaration is optional. Other processing instructions are unsupported. 
 
 Output uses XML 1.0 and UTF-8. The existing product text cleanup still applies before serialization. CDATA controls serialization, not whether product HTML is retained. Saving validates element names, declared namespaces, and wrapper syntax. Unicode XML names are supported. DTDs and entity declarations are prohibited. Characters that XML 1.0 cannot carry, such as a vertical tab pasted into a description, are removed from the value and the row is kept. Text that is not valid UTF-8 or a malformed mapped compound value skips only the affected row; View Log and Test Feed identify the source SKU, mapped row ID, and column. Correct the product data or mapping and regenerate. Configuration and file-write errors still stop generation and preserve the previously published feed.
 
-The header is written once at the start. The footer is written after the final batch, before the temporary file is published. A generation without any rows is not published: see [feeds without rows](Feed-Types-and-Lifecycle#feeds-without-rows). Test SKU continues to show mapped values in the admin preview and validates XML serialization; it does not display the full XML document.
+The header is written once at the start. The footer is written after the final batch, before the temporary file is published. After 1.3.0, a generation without any rows is not published; 1.3.0 and earlier publish a complete document without items. See [feeds without rows](Feed-Types-and-Lifecycle#feeds-without-rows). Test SKU continues to show mapped values in the admin preview and validates XML serialization; it does not display the full XML document.
 
 ## Preset configuration
 

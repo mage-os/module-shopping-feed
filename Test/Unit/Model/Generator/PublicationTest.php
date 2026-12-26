@@ -104,19 +104,13 @@ class PublicationTest extends TestCase
         self::assertSame(0, $queue->getBatch()->getData('exported'));
     }
 
-    /**
-     * The progress messages can be older than the checkpoint, and an older version saved no counts in it.
-     *
-     * @dataProvider resumedCounts
-     * @param array<string, int> $checkpoint
-     */
-    #[DataProvider('resumedCounts')]
-    public function testResumedBatchCountsTheRowsOfEarlierBatches(array $checkpoint, int $exported, int $skipped): void
+    public function testResumedBatchCountsTheRowsOfEarlierBatches(): void
     {
         $feed = $this->feed();
+        // Progress messages are saved at intervals and can be older than the checkpoint.
         $feed->method('getMessages')->willReturn(['exported' => 0, 'skipped' => 1]);
         $queue = $this->getMockBuilder(Queue::class)->disableOriginalConstructor()->onlyMethods(['save'])->getMock();
-        $queue->setBatch(new Batch($checkpoint + ['enabled' => true, 'limit' => 5, 'offset' => 5]));
+        $queue->setBatch(new Batch(['exported' => 4, 'skipped' => 3, 'enabled' => true, 'limit' => 5, 'offset' => 5]));
         $arguments = [];
         foreach ((new \ReflectionMethod(Generator::class, '__construct'))->getParameters() as $parameter) {
             $type = $parameter->getType();
@@ -131,17 +125,44 @@ class PublicationTest extends TestCase
         $generator = (new \ReflectionClass(Generator::class))
             ->newInstanceArgs(['feed' => $feed, 'queue' => $queue] + $arguments);
 
-        self::assertSame($exported, $generator->getCountProductsExported());
-        self::assertSame($skipped, $generator->getCountProductsSkipped());
+        self::assertSame(4, $generator->getCountProductsExported());
+        self::assertSame(3, $generator->getCountProductsSkipped());
     }
 
-    /** @return array<string, array{array<string, int>, int, int}> */
-    public static function resumedCounts(): array
+    /**
+     * @dataProvider rejectedProducts
+     */
+    #[DataProvider('rejectedProducts')]
+    public function testRejectedProductAdvancesTheBatch(bool $typeEnabled): void
     {
-        return [
-            'counts from the checkpoint' => [['exported' => 4, 'skipped' => 3], 4, 3],
-            'checkpoint of 1.3.0' => [[], 0, 1],
-        ];
+        $feed = $this->feed();
+        $feed->method('isProductTypeEnabled')->willReturn($typeEnabled);
+        $product = $this->createMock(\Magento\Catalog\Model\Product::class);
+        $product->method('setStoreId')->willReturnSelf();
+        $product->method('load')->willThrowException(new \RuntimeException('broken product'));
+        $factory = $this->createMock(\Magento\Catalog\Model\ProductFactory::class);
+        $factory->method('create')->willReturn($product);
+        $generator = $this->generator($feed, new Batch(['enabled' => true, 'limit' => 1]), 1, 0);
+        foreach ([
+            'productFactory' => $factory,
+            'memory' => $this->createMock(\MageOS\ShoppingFeed\Model\Generator\Memory::class),
+            'currentIteration' => 0,
+        ] as $name => $value) {
+            (new \ReflectionProperty($generator, $name))->setValue($generator, $value);
+        }
+
+        $generator->processProductCallback(['row' => ['type_id' => 'custom', 'sku' => 'SKU', 'entity_id' => 1]]);
+
+        // The page is consumed, so the generation ends here instead of queueing the same page again.
+        $this->expectException(FeedException::class);
+        $this->expectExceptionMessage('None of the 1 matching products');
+        $this->publish($generator);
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function rejectedProducts(): array
+    {
+        return ['disabled type' => [false], 'product cannot be loaded' => [true]];
     }
 
     /** @return Feed&MockObject */

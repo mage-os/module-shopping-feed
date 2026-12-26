@@ -8,7 +8,8 @@ All notable changes to this project will be documented here.
 
 - Report a generation that stops on an error as failed. A feed exception, such as a mapped attribute that no longer exists, was treated as a batch pause: the command exited successfully, the feed stayed on Processing, and cron restarted the same failure every minute. The feed now goes to Error with the reason in its log, the command returns a failure, and the queue item and partial file are removed. A failure before publication leaves the last published file in place, and the next schedule or manual request starts a new run. A direct command run that reaches PHP limits without a queue item also fails, because nothing could resume it (#55).
 - Keep the published file when a generation exports no rows. An attribute set, category or stock filter that matched nothing, or an index that was empty at that moment, replaced the file with an empty one, uploaded it and marked the feed Completed. The feed now goes to Error, uploads are skipped, and the log says whether no products matched or every matching product was skipped. This applies to every feed type and format. **A feed that is meant to be empty now reports an error on each run; disable it and remove its published file instead** (#53).
-- Store the exported and skipped row counts in the batch checkpoint. After an automatic switch to batch mode the next batch could continue from older counts (#53).
+- Store the exported and skipped row counts in the batch checkpoint. After an automatic switch to batch mode the next batch could continue from older counts. A batch that was waiting during the upgrade starts again from the first product (#53).
+- Advance the batch offset past products that cannot be loaded or whose type is not enabled. A batch made up only of such products was repeated forever, and one at the end of a feed could write the last rows twice (#53).
 
 ## 1.3.0 - 2026-12-22
 

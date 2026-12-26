@@ -40,7 +40,7 @@ Version 1.2.3 also checkpoints and resumes manual feeds with no saved schedules 
 * A worker handles one queue item per invocation.
 * A schedule does not enqueue the same feed again while queued or running work for that feed exists.
 * Queue lookups remain independent across feeds. An already queued feed does not suppress another due feed, and a previously empty lookup does not hide newly queued work.
-* In 1.3.0 the next worker resumes at the saved offset when the partial file and feed settings still match. If the partial file is missing, the settings change or a checkpoint predates the configuration signature, the worker logs a restart and begins at the first product. If a run restarts, check the feed name, store, output path, filename and, for RSS, the preset and store base URL. The previous final file stays in place until the last batch completes.
+* In 1.3.0 the next worker resumes at the saved offset when the partial file and feed settings still match. If the partial file is missing, the settings change or a checkpoint predates the configuration signature or, after 1.3.0, has no row counts, the worker logs a restart and begins at the first product. If a run restarts, check the feed name, store, output path, filename and, for RSS, the preset and store base URL. The previous final file stays in place until the last batch completes.
 
 **Recovery in 1.1:** a queue row left marked running is eligible on the next worker invocation, including the same day. The worker acquires the feed lock and reloads the row before starting. If another worker completed it, no duplicate generation starts. An interrupted run restarts from the beginning so partially appended output cannot duplicate rows. Completed batches still resume normally.
 

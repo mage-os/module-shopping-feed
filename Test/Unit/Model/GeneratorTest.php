@@ -266,7 +266,9 @@ class GeneratorTest extends ModelFramework
         $feed->method('getData')->willReturnCallback(static function ($key = '') use (&$name) {
             return $key === 'name' ? $name : null;
         });
-        $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(['enabled' => true, 'offset' => 100]);
+        $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(
+            ['enabled' => true, 'offset' => 100] + ($change === 'no_counts' ? [] : ['exported' => 0])
+        );
         $this->objectData['batch'] = $batch;
         $driver->method('isExists')->with('/tmp/feed.xml.tmp')->willReturn($partialFileExists);
         // The published file is only replaced after a complete run.
@@ -298,6 +300,7 @@ class GeneratorTest extends ModelFramework
             'store view changed' => ['store', true, 0],
             'feed name changed' => ['name', true, 0],
             'partial file missing' => ['', false, 0],
+            'checkpoint of 1.3.0 without row counts' => ['no_counts', true, 0],
         ];
     }
 
@@ -1079,7 +1082,7 @@ class GeneratorTest extends ModelFramework
         $feed->method('getId')->willReturn(1);
         $feed->method('getUploadCollection')->willReturn([]);
         $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch([
-            'enabled' => $enabled, 'offset' => $offset,
+            'enabled' => $enabled, 'offset' => $offset, 'exported' => $offset,
         ]);
         $this->objectData['batch'] = $batch;
         // Later batches resume a checkpoint written with the same settings and partial file.

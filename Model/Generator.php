@@ -284,11 +284,9 @@ class Generator extends DataObject
             $this->batch = $queue->getBatch();
             $this->currentIteration = $this->batch->getOffset();
             if ($this->batch->isEnabled() && $this->batch->getOffset() > 0) {
-                $feedData = $this->feed->getMessages();
-                $feedData = is_array($feedData) ? $feedData : [];
-                // Progress messages are saved at intervals and can miss rows. Checkpoints up to 1.3.0 have no counts.
-                $this->countProductsExported = (int)($this->batch->getData('exported') ?? $feedData['exported'] ?? 0);
-                $this->countProductsSkipped = (int)($this->batch->getData('skipped') ?? $feedData['skipped'] ?? 0);
+                // A checkpoint without counts restarts in prepareBatchResume().
+                $this->countProductsExported = (int)$this->batch->getData('exported');
+                $this->countProductsSkipped = (int)$this->batch->getData('skipped');
             }
         }
         $this->scheduleFactory = $scheduleFactory;
@@ -461,6 +459,8 @@ class Generator extends DataObject
 
         // Skip if product type is not enabled
         if (!$this->feed->isProductTypeEnabled($row['type_id'])) {
+            // The batch offset counts collection rows, so a rejected row must advance it too.
+            $this->currentIteration++;
             return false;
         }
 
@@ -480,6 +480,7 @@ class Generator extends DataObject
                 ->load($row['entity_id']);
         } catch (\Exception $e) {
             $this->logger->error(sprintf('Product ID %s - %s', $row['entity_id'], $e->getMessage()));
+            $this->currentIteration++;
             return;
         }
 
@@ -904,7 +905,8 @@ class Generator extends DataObject
             )
             : __(
                 'None of the %1 matching products produced a feed row, so the published file was not replaced '
-                . 'and nothing was uploaded. Review the skipped products above, the Columns Map and Product Selection.',
+                . 'and nothing was uploaded. Review the skipped products in the feed log, '
+                . 'the Columns Map and Product Selection.',
                 $total
             ));
     }
@@ -1308,15 +1310,18 @@ class Generator extends DataObject
         }
         $reason = null;
         if ($batch->getData('output_signature') !== $this->getOutputSignature()) {
-            $reason = 'the feed settings or file name changed';
+            $reason = 'the feed settings or file name changed since the previous batch';
         } elseif (!$this->fileDriver->isExists($this->getFeedFile() . '.tmp')) {
             $reason = 'its partial file is missing';
+        } elseif ($batch->getData('exported') === null) {
+            // Without the count of written rows a finished generation could be mistaken for an empty one.
+            $reason = 'an earlier version saved it without row counts';
         }
         if ($reason === null) {
             return;
         }
         $this->getLogger()->warning(sprintf(
-            'Restarting batch generation from the first product because %s since the previous batch.',
+            'Restarting batch generation from the first product because %s.',
             $reason
         ));
         $batch->setData('offset', 0);

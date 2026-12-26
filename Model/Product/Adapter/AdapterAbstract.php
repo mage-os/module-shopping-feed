@@ -1608,7 +1608,7 @@ class AdapterAbstract extends \Magento\Framework\DataObject
                     []
                 )->where('cplt.code = ?', 'super');
             }
-            // The value of the store view decides the status; the default value applies only without one.
+            // As in Magento's product collection, an existing store view value decides, else the default value.
             $statusJoin = '%1$s.' . $linkField . ' = parent.' . $linkField
                 . ' AND %1$s.attribute_id = ea_status.attribute_id AND %1$s.store_id = %2$d';
             $select->joinInner(
@@ -1628,7 +1628,7 @@ class AdapterAbstract extends \Magento\Framework\DataObject
                 'parent.entity_id = cpw.product_id',
                 []
             )->where('link.' . $childColumn . ' = ?', $productId)
-                ->where('COALESCE(status_store.value, status_default.value) = ?', 1)
+                ->where('IF(status_store.value_id > 0, status_store.value, status_default.value) = ?', 1)
                 ->where('cpw.website_id = ?', $websiteId)
                 ->order('parent.entity_id ASC')
                 ->limit(1);

@@ -26,7 +26,6 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class ComplexParentLookupTest extends TestCase
 {
-    private const PREFIX = 'sho60_';
     private const CHILD = 10;
     private const STATUS_ATTRIBUTE = 97;
     private const STORE = 5;
@@ -34,16 +33,27 @@ class ComplexParentLookupTest extends TestCase
     /** @var string */
     private $linkField = 'entity_id';
 
+    /** @var string own tables for each run, so parallel or interrupted runs cannot share them */
+    private $prefix = '';
+
+    /** @var int */
+    private $valueId = 0;
+
+    protected function setUp(): void
+    {
+        $this->prefix = 'sho60_' . bin2hex(random_bytes(4)) . '_';
+    }
+
     protected function tearDown(): void
     {
         foreach (array_keys($this->tables()) as $table) {
-            $this->connection()->dropTable(self::PREFIX . $table);
+            $this->connection()->dropTable($this->prefix . $table);
         }
     }
 
     /**
      * @dataProvider parents
-     * @param array<int, array{row: int, links: array<string, int>, status: array<int, int>, websites: int[]}> $parents
+     * @param array<int, array<string, mixed>> $parents Keyed by entity ID, with row, links, status and websites
      * @param array<int, string> $expected
      */
     #[DataProvider('parents')]
@@ -54,7 +64,7 @@ class ComplexParentLookupTest extends TestCase
     ): void {
         $this->linkField = $linkField;
         foreach ($this->tables() as $name => $columns) {
-            $table = $this->connection()->newTable(self::PREFIX . $name);
+            $table = $this->connection()->newTable($this->prefix . $name);
             foreach ($columns as $column) {
                 $table->addColumn($column, $column === 'code' || $column === 'attribute_code'
                     ? Table::TYPE_TEXT : Table::TYPE_INTEGER, 64);
@@ -82,8 +92,8 @@ class ComplexParentLookupTest extends TestCase
             }
             foreach ($parent['status'] as $store => $value) {
                 $this->insert('catalog_product_entity_int', [
-                    $linkField => $key, 'attribute_id' => self::STATUS_ATTRIBUTE, 'store_id' => $store,
-                    'value' => $value,
+                    'value_id' => ++$this->valueId, $linkField => $key, 'store_id' => $store,
+                    'attribute_id' => self::STATUS_ATTRIBUTE, 'value' => $value,
                 ]);
             }
             foreach ($parent['websites'] as $website) {
@@ -131,6 +141,9 @@ class ComplexParentLookupTest extends TestCase
                 [20 => $parent(520, ['configurable' => self::CHILD], [0 => 2, self::STORE => 1])],
                 [20 => 'configurable'],
             ],
+            'store view value without a status' => [
+                [20 => $parent(520, ['configurable' => self::CHILD], [0 => 1, self::STORE => null])], [],
+            ],
             'disabled in another store view' => [
                 [20 => $parent(520, ['configurable' => self::CHILD], [0 => 1, 9 => 2])], [20 => 'configurable'],
             ],
@@ -163,7 +176,7 @@ class ComplexParentLookupTest extends TestCase
         $feed->method('isProductTypeEnabled')->willReturn(true);
         $resource = $this->createMock(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($this->connection());
-        $resource->method('getTableName')->willReturnCallback(static fn ($table): string => self::PREFIX . $table);
+        $resource->method('getTableName')->willReturnCallback(fn ($table): string => $this->prefix . $table);
         $adapter = $this->getMockBuilder(Simple::class)->disableOriginalConstructor()
             ->onlyMethods(['getProduct', 'getFeed'])->getMock();
         $adapter->method('getProduct')->willReturn($product);
@@ -178,7 +191,7 @@ class ComplexParentLookupTest extends TestCase
     {
         return [
             'catalog_product_entity' => $this->linkField === 'row_id' ? ['row_id', 'entity_id'] : ['entity_id'],
-            'catalog_product_entity_int' => [$this->linkField, 'attribute_id', 'store_id', 'value'],
+            'catalog_product_entity_int' => ['value_id', $this->linkField, 'attribute_id', 'store_id', 'value'],
             'catalog_product_super_link' => ['parent_id', 'product_id'],
             'catalog_product_bundle_selection' => ['parent_product_id', 'product_id'],
             'catalog_product_link' => ['product_id', 'linked_product_id', 'link_type_id'],
@@ -188,10 +201,10 @@ class ComplexParentLookupTest extends TestCase
         ];
     }
 
-    /** @param array<string, int|string> $row */
+    /** @param array<string, int|string|null> $row */
     private function insert(string $table, array $row): void
     {
-        $this->connection()->insert(self::PREFIX . $table, $row);
+        $this->connection()->insert($this->prefix . $table, $row);
     }
 
     private function connection(): AdapterInterface

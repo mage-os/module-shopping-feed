@@ -7,7 +7,7 @@ All notable changes to this project will be documented here.
 ### Fixed
 
 - Find the right parent for **Complex Product Context Prioritization** on Adobe Commerce. The lookup compared the parent's entity ID with link tables that hold its row ID, so simple products were skipped for a product that is not their parent, and children of real parents were exported on their own (#60).
-- Use the status of the feed's store view in the same lookup. A parent that is enabled by default but disabled in the feed's store view no longer keeps its child out of the feed. **Such children are exported on their own after the upgrade, on every edition** (#60).
+- Use the status of the feed's store view in the same lookup. A parent that is enabled by default but disabled in the feed's store view no longer keeps its child out of the feed. **Children without another enabled parent are exported on their own after the upgrade, on every edition** (#60).
 
 ## 1.3.0 - 2026-12-22
 

@@ -1,6 +1,6 @@
 # FTP, SFTP, and gzip uploads
 
-Upload destinations run after a successful feed generation. Establish and validate the feed locally before enabling a transfer.
+Upload destinations run after a successful feed generation. A generation without any rows fails and uploads nothing. Establish and validate the feed locally before enabling a transfer.
 
 > Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 

@@ -286,8 +286,9 @@ class Generator extends DataObject
             if ($this->batch->isEnabled() && $this->batch->getOffset() > 0) {
                 $feedData = $this->feed->getMessages();
                 $feedData = is_array($feedData) ? $feedData : [];
-                $this->countProductsExported = (int)($feedData['exported'] ?? 0);
-                $this->countProductsSkipped = (int)($feedData['skipped'] ?? 0);
+                // Progress messages are saved at intervals and can miss rows. Checkpoints up to 1.3.0 have no counts.
+                $this->countProductsExported = (int)($this->batch->getData('exported') ?? $feedData['exported'] ?? 0);
+                $this->countProductsSkipped = (int)($this->batch->getData('skipped') ?? $feedData['skipped'] ?? 0);
             }
         }
         $this->scheduleFactory = $scheduleFactory;
@@ -865,18 +866,47 @@ class Generator extends DataObject
             if ($this->batch->isEnabled()) {
                 // if this was the last batch
                 if ($this->getTotalItems() <= $this->currentIteration) {
+                    $this->assertHasRows();
                     $this->moveFeedFile();
                     $this->processUploads();
                 } else {
                     $this->updateBatchQueue();
                 }
             } else {
+                $this->assertHasRows();
                 $this->moveFeedFile();
                 $this->processUploads();
             }
         }
 
         return $this;
+    }
+
+    /**
+     * Fail a finished generation that has no rows, instead of replacing the published file with an empty one.
+     *
+     * The count includes earlier batches, so a last batch without rows is not a failure by itself.
+     *
+     * @return void
+     * @throws FeedException
+     */
+    private function assertHasRows(): void
+    {
+        if ($this->getCountProductsExported() > 0) {
+            return;
+        }
+        $total = (int)$this->getTotalItems();
+        throw new FeedException($total === 0
+            ? __(
+                'No products match this feed, so the published file was not replaced and nothing was uploaded. '
+                . 'Check the feed\'s store view, product filters, category settings and stock settings, '
+                . 'and that the stock and price indexes are up to date.'
+            )
+            : __(
+                'None of the %1 matching products produced a feed row, so the published file was not replaced '
+                . 'and nothing was uploaded. Review the skipped products above, the Columns Map and Product Selection.',
+                $total
+            ));
     }
 
     /**
@@ -1249,6 +1279,8 @@ class Generator extends DataObject
         $this->closeTemporaryHandle();
         $this->batch->setOffset($this->currentIteration);
         $this->batch?->setData('output_signature', $this->getOutputSignature());
+        $this->batch?->setData('exported', $this->countProductsExported);
+        $this->batch?->setData('skipped', $this->countProductsSkipped);
 
         if ($this->queue !== null && $this->queue->getId()) {
             $this->queue->setBatch($this->batch);

@@ -902,6 +902,7 @@ class GeneratorTest extends ModelFramework
         $this->objectData['queue'] = $this->queueMock;
         $this->createModel();
 
+        $this->markRowExported();
         $this->assertInstanceOf('MageOS\ShoppingFeed\Model\Generator', $this->model->run());
     }
 
@@ -922,6 +923,7 @@ class GeneratorTest extends ModelFramework
         $path = tempnam(sys_get_temp_dir(), 'feed-log-');
         file_put_contents($path, 'original log');
         $this->model->setData('feed_log_file', $path);
+        $this->markRowExported();
         try {
             self::assertSame($this->model, $this->model->run());
             self::assertSame('original log', file_get_contents($path));
@@ -997,6 +999,17 @@ class GeneratorTest extends ModelFramework
         );
 
         $this->assertInstanceOf('MageOS\ShoppingFeed\Model\Generator', $this->model->run());
+    }
+
+    /**
+     * Count one written row, because the mocked iterator walks no products and an empty feed is not published.
+     */
+    private function markRowExported(): \MageOS\ShoppingFeed\Model\Generator
+    {
+        self::assertNotNull($this->model);
+        (new \ReflectionProperty(\MageOS\ShoppingFeed\Model\Generator::class, 'countProductsExported'))
+            ->setValue($this->model, 1);
+        return $this->model;
     }
 
     /**
@@ -1085,7 +1098,7 @@ class GeneratorTest extends ModelFramework
         $model->setData('total_items', $total);
         $batch->setData('output_signature', (new \ReflectionMethod($model, 'getOutputSignature'))->invoke($model));
         (new \ReflectionProperty($this->model, 'currentIteration'))->setValue($this->model, $offset);
-        $this->model->run();
+        $this->markRowExported()->run();
         self::assertSame($expected, implode('', $writes));
     }
 
@@ -1093,7 +1106,7 @@ class GeneratorTest extends ModelFramework
     public static function xmlBatchCases(): array
     {
         return [
-            'empty full feed' => [false, 0, 0, "<products>\n</products>\n"],
+            'full feed' => [false, 0, 0, "<products>\n</products>\n"],
             'first batch' => [true, 0, 2, "<products>\n"],
             'middle batch' => [true, 1, 2, ''],
             'last batch' => [true, 2, 2, "</products>\n"],

@@ -197,8 +197,8 @@ class ProductTypeByCategoryTest extends ModelFramework
             'row without a priority counts as zero' => [
                 $byLevel, [$row(3, 1), ['id' => '40'], $row(310, 0)], [310, 40, 3],
             ],
-            'blank and text priorities' => [
-                $byLevel, [['id' => '3', 'p' => '10'], ['id' => '40', 'p' => '']], [40, 3],
+            'blank priority still sorts before zero' => [
+                $byPriority, [['id' => '40', 'p' => '0'], ['id' => '310', 'p' => '']], [310, 40],
             ],
             'category outside the feed tree comes last' => [$byLevel, [$row(999, 0), $row(2, 0)], [2, 999]],
         ];

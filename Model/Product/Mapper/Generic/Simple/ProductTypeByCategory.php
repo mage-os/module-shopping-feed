@@ -89,8 +89,7 @@ class ProductTypeByCategory extends MapperAbstract
                 $map[$categoryId]['id'] = $id;
                 // Build a sort array by category level and priority
                 $sort['level'][$categoryId] = (int)($levels[$id] ?? 0);
-                // The editor may save a blank priority, which counts as zero.
-                $sort['priority'][$categoryId] = (int)($data['p'] ?? 0);
+                $sort['priority'][$categoryId] = $data['p'] ?? 0;
             }
 
             if ($this->getAdapter()->getFeed()->getConfig('categories_sort_mode')

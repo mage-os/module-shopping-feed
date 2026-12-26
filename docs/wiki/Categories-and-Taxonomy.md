@@ -25,7 +25,7 @@ Products can belong to several categories. Category priority controls which appl
 * **Priority through all category depths** uses the lowest priority number among the product's mapped categories, whatever their depth.
 * **Priority on categories of the same depth** uses the deepest mapped category first. The priority number decides only between mapped categories of the same depth.
 
-Only categories with a value for the mapped output count: a category with a product type but no taxonomy cannot win for taxonomy. A mapped category outside the feed's root category or below its **Category Depth** counts as the shallowest.
+Only categories with a value for the mapped output count: a category with a product type but no taxonomy cannot win for taxonomy. A blank priority sorts before `0`. Disabling a category only affects which products are selected: for a product that is also in an enabled category, the disabled category's own values can still win, so clear them if they should not be used. A mapped category outside the feed's root category or below its **Category Depth** counts as the shallowest.
 
 Up to 1.3.0, the second mode often read the wrong depth and could choose a shallower category, even with every priority at 0. Compare category values after upgrading a feed that uses it.
 

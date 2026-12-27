@@ -25,9 +25,20 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class SpecialPriceDatesTest extends TestCase
 {
+    /** @var string */
+    private string $defaultTimezone = 'UTC';
+
+    protected function setUp(): void
+    {
+        // Magento runs PHP in UTC, and its price dates rely on that. Its unit test configuration does not.
+        $this->defaultTimezone = date_default_timezone_get();
+        date_default_timezone_set('UTC');
+    }
+
     protected function tearDown(): void
     {
         FrozenClock::$now = null;
+        date_default_timezone_set($this->defaultTimezone);
     }
 
     /** @dataProvider activeCases */

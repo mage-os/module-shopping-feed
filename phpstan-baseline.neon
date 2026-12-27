@@ -5841,7 +5841,7 @@ parameters:
 		-
 			message: '#^Cannot call method run\(\) on MageOS\\ShoppingFeed\\Model\\Generator\|null\.$#'
 			identifier: method.nonObject
-			count: 6
+			count: 4
 			path: Test/Unit/Model/GeneratorTest.php
 
 		-

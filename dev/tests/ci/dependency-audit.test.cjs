@@ -81,10 +81,10 @@ for (const [name, edit, profile] of [
     });
 }
 
-const predisAdvisory = 'PKSA-b567-hr8h-6y87';
+const predisAdvisories = ['PKSA-b567-hr8h-6y87', 'PKSA-hqv4-17sz-1xjt', 'PKSA-9dc3-9gw5-3ypy'];
 const withPredis = () => ({
     ...clean(),
-    advisories: {'predis/predis': [{advisoryId: predisAdvisory}]}
+    advisories: {'predis/predis': predisAdvisories.map(advisoryId => ({advisoryId}))}
 });
 
 for (const profile of [
@@ -94,10 +94,12 @@ for (const profile of [
     'mage-os/project-community-edition:4.0.0',
     'mage-os/project-community-edition:4.1.0'
 ]) {
-    test(`${profile} reports the Predis 2.x advisory`, () => {
+    test(`${profile} reports the Predis 2.x advisories`, () => {
         const result = runWith(withPredis(), profile);
         assert.equal(result.status, 0, result.stderr);
-        assert.match(result.stdout, new RegExp(predisAdvisory));
+        for (const id of predisAdvisories) {
+            assert.match(result.stdout, new RegExp(id));
+        }
     });
 
     test(`${profile} rejects the Predis 3.x-only advisory`, () => {
@@ -108,11 +110,16 @@ for (const profile of [
         assert.match(result.stderr, /unexpected advisory PKSA-f9j7-4qg7-xnh7/);
     });
 
-    test(`${profile} flags a missing Predis 2.x advisory`, () => {
-        const result = runWith(clean(), profile);
-        assert.notEqual(result.status, 0);
-        assert.match(result.stderr, /expected advisory PKSA-b567-hr8h-6y87 for predis\/predis is absent/);
-    });
+    for (const missing of predisAdvisories) {
+        test(`${profile} flags a missing Predis 2.x advisory ${missing}`, () => {
+            const fixture = withPredis();
+            fixture.advisories['predis/predis'] = fixture.advisories['predis/predis']
+                .filter(({advisoryId}) => advisoryId !== missing);
+            const result = runWith(fixture, profile);
+            assert.notEqual(result.status, 0);
+            assert.match(result.stderr, new RegExp(`expected advisory ${missing} for predis/predis is absent`));
+        });
+    }
 }
 
 test('Mage-OS 4.2.0 requires a clean audit, including Predis 3.x', () => {
@@ -122,7 +129,7 @@ test('Mage-OS 4.2.0 requires a clean audit, including Predis 3.x', () => {
     assert.notEqual(runWith(withPredis(), profile).status, 0);
 });
 
-test('the Predis advisory fails on 2.4.8-p5, which does not list it', () => {
+test('the Predis advisories fail on 2.4.8-p5, which does not list them', () => {
     const fixture = withJwt();
     Object.assign(fixture.advisories, withPredis().advisories);
     assert.notEqual(runWith(fixture, magento248).status, 0);

@@ -31,9 +31,6 @@ class Bundle extends Composite implements AdapterInterface
     /** @var bool Whether a mapped column asked for the price of the bundle */
     private $usesPrice = false;
 
-    /** @var bool|null Whether the price is complete; null until it is checked */
-    private $isPriceComplete;
-
     /**
      * @inheritdoc
      */
@@ -85,32 +82,21 @@ class Bundle extends Composite implements AdapterInterface
     }
 
     /**
-     * Leave out the row of a bundle whose exported price would ignore a component that can be bought.
+     * Leave out a bundle whose exported price would ignore a component that can be bought.
      *
      * Decided after mapping, so a feed without the price keeps the row. The storefront markup maps columns with
      * this adapter as well and never gets here.
      *
-     * @return bool
+     * @return string|null
      */
-    protected function acceptParentRow(): bool
+    protected function getParentRowRejection(): ?string
     {
-        if (!$this->usesPrice) {
-            return true;
+        $reason = parent::getParentRowRejection();
+        if ($reason === null && $this->usesPrice && !$this->hasCompletePrice()) {
+            $reason = 'bundle with a component that has no price index row, so its price would be wrong. Check that '
+                . 'its components are enabled for the default store view of the website, then reindex Product Price.';
         }
-        if ($this->isPriceComplete === null) {
-            $this->isPriceComplete = $this->hasCompletePrice();
-            if (!$this->isPriceComplete) {
-                /** @var \Magento\Catalog\Model\Product $product */
-                $product = $this->product;
-                $this->getGenerator()->updateCountSkip();
-                $this->getGenerator()->addSkippedProduct(
-                    'bundle with a component that has no price index row, so its price would be wrong. Check that its '
-                    . 'components are enabled for the default store view of the website, then reindex Product Price.',
-                    'SKU ' . $product->getSku()
-                );
-            }
-        }
-        return $this->isPriceComplete;
+        return $reason;
     }
 
     /**
@@ -137,22 +123,25 @@ class Bundle extends Composite implements AdapterInterface
                 $required[(int)$option->getOptionId()] = true;
             }
         }
+        $state = $this->getComponentPriceIndexState();
+        $isMissing = false;
         $groups = [];
-        $productIds = [];
         foreach ($this->getData('associated_product_adapters') as $adapter) {
             $optionId = (int)$adapter->getProduct()->getData('option_id');
             if ($required === [] || isset($required[$optionId])) {
                 $groups[$required === [] ? 0 : $optionId][] = $adapter;
-                $productIds[] = (int)$adapter->getProduct()->getId();
+                $isMissing = $isMissing || ($state[(int)$adapter->getProduct()->getId()] ?? null) === false;
             }
         }
-        $state = $this->getGenerator()->getSaleablePriceIndexState(array_unique($productIds));
-        if (!in_array(false, $state, true)) {
+        if (!$isMissing) {
             return true;
         }
         $enoughStock = $this->getGenerator()->getSelectionIdsWithEnoughStock(
             $typeInstance->getSelectionsCollection($typeInstance->getOptionsIds($product), $product)
         );
+        // Magento compares catalog prices as entered: with tax, or without.
+        $codes = $this->taxHelper->priceIncludesTax($this->getStore())
+            ? ['p_incl_tax', 'sp_incl_tax'] : ['p_excl_tax', 'sp_excl_tax'];
         foreach ($groups as $adapters) {
             $lowest = [];
             foreach ([true, false] as $isIndexed) {
@@ -162,8 +151,8 @@ class Bundle extends Composite implements AdapterInterface
                     ) {
                         continue;
                     }
-                    $prices = $adapter->getPrices();
-                    foreach (['p_excl_tax', 'sp_excl_tax'] as $code) {
+                    $prices = $adapter->getProductPrices(clone $adapter->getProduct());
+                    foreach ($codes as $code) {
                         $price = $prices[$code] * (float)$adapter->getProduct()->getData('selection_qty');
                         if ($isIndexed) {
                             $lowest[$code] = min($lowest[$code] ?? $price, $price);

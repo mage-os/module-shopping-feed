@@ -97,6 +97,8 @@ class ConfigurableTest extends ModelFramework
             'getConfig',
             $this->returnCallback(function ($key, $default = '') {
                 switch ($key) {
+                    case 'filters_add_out_of_stock':
+                        return 1;
                     case 'configurable_associated_products_mode':
                         return 2;
                     case 'configurable_map_inherit':

@@ -64,6 +64,12 @@ class Composite extends AdapterAbstract
     /** @var \Magento\Catalog\Model\ResourceModel\Product\Link\Product\CollectionFactory */
     protected $linkedProductCollectionFactory;
 
+    /** @var bool|null Null until the first row of the parent is mapped */
+    private $isParentRowAccepted;
+
+    /** @var array<int, bool>|null */
+    private $componentPriceIndexState;
+
     /**
      * Composite adapter constructor.
      *
@@ -265,11 +271,58 @@ class Composite extends AdapterAbstract
     /**
      * Whether the mapped row of the parent can be exported; its associated products are not affected.
      *
+     * A row that is left out is counted and named once, also when the parent is mapped again for each store.
+     *
      * @return bool
      */
-    protected function acceptParentRow(): bool
+    private function acceptParentRow(): bool
     {
-        return true;
+        if ($this->isParentRowAccepted === null) {
+            $reason = $this->getParentRowRejection();
+            $this->isParentRowAccepted = $reason === null;
+            if ($reason !== null) {
+                /** @var \Magento\Catalog\Model\Product $product */
+                $product = $this->product;
+                $this->getGenerator()->updateCountSkip();
+                $this->getGenerator()->addSkippedProduct($reason, 'SKU ' . $product->getSku());
+            }
+        }
+        return $this->isParentRowAccepted;
+    }
+
+    /**
+     * Why the mapped row of the parent must be left out, or null when it can be exported.
+     *
+     * The stock status of the default stock is the same for every website, so it does not show that nothing in the
+     * product can be bought in the store of the feed.
+     *
+     * @return string|null
+     */
+    protected function getParentRowRejection(): ?string
+    {
+        if (!$this->getFeed()->getConfig('filters_add_out_of_stock') && $this->getComponentPriceIndexState() === []) {
+            return 'none of its associated products can be bought in the store of the feed. Check that they are '
+                . 'assigned to its website, enabled and in stock.';
+        }
+        return null;
+    }
+
+    /**
+     * Which associated products can be bought in the store of the feed, and whether each has a price index row there.
+     *
+     * @return array<int, bool>
+     */
+    protected function getComponentPriceIndexState(): array
+    {
+        if ($this->componentPriceIndexState === null) {
+            $productIds = [];
+            foreach ($this->getData('associated_product_adapters') ?: [] as $adapter) {
+                $productIds[] = (int)$adapter->getProduct()->getId();
+            }
+            $this->componentPriceIndexState = $this->getGenerator()
+                ->getSaleablePriceIndexState(array_unique($productIds));
+        }
+        return $this->componentPriceIndexState;
     }
 
     /**

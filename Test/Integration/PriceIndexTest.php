@@ -182,6 +182,63 @@ class PriceIndexTest extends TestCase
         self::assertSame([['feed-two' => '125.00 USD'], 0], $this->previewPrices('feed-two'));
     }
 
+    /**
+     * The stock status of the default stock is the same for every website and store view.
+     */
+    public function testACompositeWithNothingToBuyInTheStoreIsSkippedAndNamed(): void
+    {
+        $this->simple('feed-9', 9);
+        $this->simple('feed-25', 25);
+        $this->bundle('feed-kit', 0, [[1, ['feed-9']]]);
+        $this->grouped('feed-group', ['feed-9', 'feed-25']);
+        self::assertSame([['feed-kit' => '9.00 USD'], 0], $this->previewPrices('feed-kit'));
+        self::assertSame([['feed-group' => '34.00 USD'], 0], $this->previewPrices('feed-group'));
+
+        $action = Bootstrap::getObjectManager()->get(Action::class);
+        $action->updateAttributes([$this->id('feed-9')], ['status' => Status::STATUS_DISABLED], 0);
+        $this->index('feed-9', 'feed-kit', 'feed-group');
+        $this->setIndexedStatus('feed-kit', 1);
+        self::assertSame([[], 1], $this->previewPrices('feed-kit'));
+        self::assertSame([['feed-group' => '25.00 USD'], 0], $this->previewPrices('feed-group'));
+
+        $action->updateAttributes([$this->id('feed-25')], ['status' => Status::STATUS_DISABLED], 0);
+        $this->index('feed-25', 'feed-group');
+        $this->setIndexedStatus('feed-group', 1);
+        self::assertSame([[], 1], $this->previewPrices('feed-group'));
+        $rows = $this->previewSku('feed-group', ['filters_add_out_of_stock' => 1])[0];
+        self::assertSame(['feed-group'], array_column($rows, 'sku'), 'The feed asks for these products.');
+    }
+
+    /**
+     * Magento compares catalog prices as entered, so a taxed component must not look cheaper without its tax.
+     *
+     * @magentoConfigFixture current_store tax/calculation/price_includes_tax 1
+     */
+    public function testComponentsAreComparedByTheirCatalogPrices(): void
+    {
+        $om = Bootstrap::getObjectManager();
+        $rate = $om->create(\Magento\Tax\Model\Calculation\Rate::class);
+        $rate->setData([
+            'tax_country_id' => 'US', 'tax_region_id' => 0, 'tax_postcode' => '*', 'code' => 'feed-25', 'rate' => 25,
+        ])->save();
+        $om->create(\Magento\Tax\Model\Calculation\Rule::class)->setData([
+            'code' => 'feed-25', 'priority' => 0, 'position' => 0, 'customer_tax_class_ids' => [3],
+            'product_tax_class_ids' => [2], 'tax_rate_ids' => [$rate->getId()],
+        ])->save();
+        $this->simple('feed-9', 9);
+        $this->simple('feed-10', 10, 100, 2);
+        $this->bundle('feed-kit', 0, [[1, ['feed-9', 'feed-10']]]);
+        $complete = [['feed-kit' => '9.00 USD'], 0];
+        self::assertSame($complete, $this->previewPrices('feed-kit'));
+
+        $this->removeIndexRow($this->id('feed-10'));
+        self::assertSame($complete, $this->previewPrices('feed-kit'), 'Dearer, although 8.00 without tax.');
+
+        $this->index('feed-10');
+        $this->removeIndexRow($this->id('feed-9'));
+        self::assertSame([[], 1], $this->previewPrices('feed-kit'));
+    }
+
     public function testASkippedBundleStillStopsAtThePhpLimits(): void
     {
         $this->simple('feed-9', 9);
@@ -294,11 +351,12 @@ class PriceIndexTest extends TestCase
         ], $memory);
     }
 
-    private function simple(string $sku, float $price, int $qty = 100): void
+    private function simple(string $sku, float $price, int $qty = 100, int $taxClass = 0): void
     {
         $product = Bootstrap::getObjectManager()->create(\Magento\Catalog\Model\Product::class);
         $product->setTypeId('simple')->setAttributeSetId(4)->setWebsiteIds([1])->setName($sku)->setSku($sku)
-            ->setPrice($price)->setWeight(1)->setVisibility(4)->setStatus(Status::STATUS_ENABLED)
+            ->setPrice($price)->setTaxClassId($taxClass)->setWeight(1)->setVisibility(4)
+            ->setStatus(Status::STATUS_ENABLED)
             ->setStockData(['use_config_manage_stock' => 1, 'qty' => $qty, 'is_qty_decimal' => 0, 'is_in_stock' => 1]);
         Bootstrap::getObjectManager()->get(ProductRepositoryInterface::class)->save($product);
         $this->index($sku);
@@ -335,6 +393,27 @@ class PriceIndexTest extends TestCase
         }
         $product = $om->get(\Magento\TestFramework\Bundle\Model\PrepareBundleLinks::class)
             ->execute($product, $optionData, $selectionData);
+        $om->get(ProductRepositoryInterface::class)->save($product);
+        $this->index($sku);
+    }
+
+    /**
+     * @param string[] $children
+     */
+    private function grouped(string $sku, array $children): void
+    {
+        $om = Bootstrap::getObjectManager();
+        $links = [];
+        foreach ($children as $position => $child) {
+            $link = $om->create(\Magento\Catalog\Api\Data\ProductLinkInterface::class);
+            $link->setSku($sku)->setLinkType('associated')->setLinkedProductSku($child)
+                ->setLinkedProductType('simple')->setPosition($position)->getExtensionAttributes()->setQty(1);
+            $links[] = $link;
+        }
+        $product = $om->create(\Magento\Catalog\Model\Product::class);
+        $product->setTypeId('grouped')->setAttributeSetId(4)->setWebsiteIds([1])->setName($sku)->setSku($sku)
+            ->setVisibility(4)->setStatus(Status::STATUS_ENABLED)->setProductLinks($links)
+            ->setStockData(['use_config_manage_stock' => 1, 'is_in_stock' => 1]);
         $om->get(ProductRepositoryInterface::class)->save($product);
         $this->index($sku);
     }

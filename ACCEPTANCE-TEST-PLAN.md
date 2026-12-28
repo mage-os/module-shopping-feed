@@ -167,6 +167,7 @@ Acceptance: the modules can be evaluated together without migration, overwrite, 
 
 - [ ] Begin with a category that has no saved mapping; set priority zero, taxonomy, and product type, then save and reopen.
 - [ ] Confirm the saved category object carries its embedded ID as well as priority and mapped values. Do not rely on the numeric map key surviving generator sorting.
+- [ ] With one category disabled in the map, generate with **Include products without a category** on and off. Check a product without a category, one only in the disabled category, one only in an enabled category and one in both. With the setting on, the first, third and fourth must appear exactly once; with it off, only the third and fourth. Repeat in batches.
 - [ ] Map a category and one of its subcategories to different values with equal priorities, assign one product to both, and generate in both priority modes. In the same-depth mode the subcategory must win, also after saving and reopening the feed. Give two categories of the same depth different priorities and confirm the lower number wins.
 - [ ] Preview a product assigned to that category and generate the full disposable feed; verify taxonomy and product-type output without warnings or exceptions.
 - [ ] Repeat with inherited values, exclusion, inactive categories, store-root changes, and existing mappings. Preserve unknown saved category entries.

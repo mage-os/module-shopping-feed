@@ -6,8 +6,8 @@ All notable changes to this project will be documented here.
 
 ### Fixed
 
+- Keep products without a category when **Include products without a category** is on and a category is disabled in the Categories Map. Disabling any one category removed all of them from the feed. Products selected from the catalog that are only in disabled categories are still left out. **Feeds with both settings can gain products after the upgrade** (#56).
 - Use the real category level when the Categories Map sorts by priority within the same depth. The level was read by list position instead of category ID, so many products got the taxonomy or product type of a shallower mapped category. The deepest mapped category now wins, and priority decides between categories of the same level. **Taxonomy and product type values can change for feeds that use this mode** (#62).
-
 
 ## 1.3.0 - 2026-12-22
 

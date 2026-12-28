@@ -424,7 +424,7 @@ class Generator extends DataObject
             $this->getLogger()->debug("---------------------------------------------------------------------");
             $this->getLogger()->notice(
                 sprintf(
-                    'Processed %d products (%s/%s) | Added %d rows, %d skipped | in file %s(.tmp)',
+                    'Processed %d products (%s/%s) | Added %d rows, %d skipped | in file %s',
                     $addedItems,
                     $this->currentIteration,
                     $this->getTotalItems(),
@@ -1318,7 +1318,9 @@ class Generator extends DataObject
         if ($config instanceof \Magento\Framework\DataObject) {
             $config = $config->getData();
         }
-        $parts = [$this->getFeedFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config];
+        // The path of the partial file, not of the feed file: a checkpoint of a version that used another partial
+        // file for the same feed must not resume with this one, which can hold fewer rows.
+        $parts = [$this->getTemporaryFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config];
         // RSS presets build the document from the preset itself and write the feed name and store URL.
         $parts[] = (string)$this->feed->getData('name');
         $preset = $this->isXmlOutput() ? $this->feed->getXmlPreset() : [];

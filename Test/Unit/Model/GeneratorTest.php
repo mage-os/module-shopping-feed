@@ -282,6 +282,11 @@ class GeneratorTest extends ModelFramework
             $store = 2;
         } elseif ($change === 'name') {
             $name = 'Renamed feed';
+        } elseif ($change === 'version') {
+            // 1.3.0 signs the feed file. Its rows are in another partial file than the one that exists here.
+            $batch->setData('output_signature', hash('sha256', (string)json_encode(
+                ['/tmp/feed.xml', null, (string)$store, $settings->getData(), $name]
+            )));
         }
 
         (new \ReflectionMethod($model, 'prepareBatchResume'))->invoke($model);
@@ -298,6 +303,7 @@ class GeneratorTest extends ModelFramework
             'store view changed' => ['store', true, 0],
             'feed name changed' => ['name', true, 0],
             'partial file missing' => ['', false, 0],
+            'checkpoint of 1.3.0' => ['version', true, 0],
         ];
     }
 

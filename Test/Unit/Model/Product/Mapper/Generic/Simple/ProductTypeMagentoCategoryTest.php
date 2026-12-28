@@ -106,20 +106,25 @@ class ProductTypeMagentoCategoryTest extends ModelFramework
             $this->cacheMock,
             'getCache',
             $this->returnCallback(function ($key, $default = []) {
+                if ($key[2] === 'store_categories') {
+                    // Not cached yet: the mapper reads the store's categories from the collection.
+                    return $default;
+                }
+                // Paths are kept in the feed cache; the feed mock has no ID.
                 switch ($key) {
-                    case ['row', 'map', 'category', 1, 'path']:
+                    case ['feed', null, 'category_path', 1]:
                         return [];
-                    case ['row', 'map', 'category', 5, 'path']:
+                    case ['feed', null, 'category_path', 5]:
                         return ['root', 'category_tst'];
                     default:
-                        return $key;
+                        return ['cached', 'path', 'of', $key[3]];
                 }
             })
         );
 
         $this->model->addAdapter($this->adapterMock);
 
-        $expected = 'row > map > category > 6 > path, root > category_tst';
+        $expected = 'cached > path > of > 6, root > category_tst';
         $cell = $this->model->map();
         $this->assertEquals($expected, $cell);
     }

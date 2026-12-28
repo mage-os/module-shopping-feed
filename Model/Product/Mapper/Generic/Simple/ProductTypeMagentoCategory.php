@@ -82,20 +82,13 @@ class ProductTypeMagentoCategory extends MapperAbstract
         $categoryIds = array_diff($categoryIds, array_keys($disabledCategories));
 
         // Exclude categories not in store
-        $rootCategoryId = $this->getAdapter()->getStore()->getRootCategoryId();
-        // EAV addFieldToFilter() returns the collection itself; keep the typed variable.
-        $storeCategories = $this->categoryCollectionFactory->create();
-        $storeCategories->setStoreId($this->getAdapter()->getStore()->getId())
-            ->addAttributeToSelect('id')
-            ->addIsActiveFilter()
-            ->addFieldToFilter('path', ['like' => "1/{$rootCategoryId}/%"]);
-        // The collection is keyed by row_id on Adobe Commerce, while products refer to category entity IDs.
-        $storeCategoryIds = $storeCategories->getColumnValues('entity_id');
-        $categoryIds = array_intersect($categoryIds, $storeCategoryIds);
+        $categoryIds = array_intersect($categoryIds, $this->getStoreCategoryIds());
 
-        // Compose the category paths
+        // Compose the category paths. A category has the same path for every product of a generation, so it is
+        // kept in the feed cache, which lasts for the run. The row cache is emptied after each product.
+        $feedId = $this->getAdapter()->getFeed()->getId();
         foreach ($categoryIds as $categoryId) {
-            $cacheKey = ['row', 'map', 'category', $categoryId, 'path'];
+            $cacheKey = ['feed', $feedId, 'category_path', $categoryId];
             $names = $this->cache->getCache($cacheKey, false);
             if (false === $names) {
                 $names = $this->getCategoryNames($categoryId);
@@ -112,6 +105,35 @@ class ProductTypeMagentoCategory extends MapperAbstract
         $value = implode(', ', $value);
 
         return $this->getAdapter()->getFilter()->cleanField($value, $params);
+    }
+
+    /**
+     * IDs of the categories that are active in the feed's store view and below its root category
+     *
+     * The list is the same for every product of a generation, so it is read once and kept in the feed cache.
+     *
+     * @return array<int, int|string>
+     * @throws \Magento\Framework\Exception\LocalizedException
+     */
+    protected function getStoreCategoryIds()
+    {
+        $store = $this->getAdapter()->getStore();
+        $cacheKey = ['feed', $this->getAdapter()->getFeed()->getId(), 'store_categories'];
+        $storeCategoryIds = $this->cache->getCache($cacheKey, false);
+        if (!is_array($storeCategoryIds)) {
+            $rootCategoryId = $store->getRootCategoryId();
+            // EAV addFieldToFilter() returns the collection itself; keep the typed variable.
+            $storeCategories = $this->categoryCollectionFactory->create();
+            $storeCategories->setStoreId($store->getId())
+                ->addAttributeToSelect('id')
+                ->addIsActiveFilter()
+                ->addFieldToFilter('path', ['like' => "1/{$rootCategoryId}/%"]);
+            // The collection is keyed by row_id on Adobe Commerce, while products refer to category entity IDs.
+            $storeCategoryIds = $storeCategories->getColumnValues('entity_id');
+            $this->cache->setCache($cacheKey, $storeCategoryIds);
+        }
+
+        return $storeCategoryIds;
     }
 
     /**

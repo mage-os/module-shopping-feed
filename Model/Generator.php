@@ -424,7 +424,7 @@ class Generator extends DataObject
             $this->getLogger()->debug("---------------------------------------------------------------------");
             $this->getLogger()->notice(
                 sprintf(
-                    'Processed %d products (%s/%s) | Added %d rows, %d skipped | in file %s',
+                    'Processed %d products (%s/%s) | Added %d rows, %d skipped | for file %s',
                     $addedItems,
                     $this->currentIteration,
                     $this->getTotalItems(),

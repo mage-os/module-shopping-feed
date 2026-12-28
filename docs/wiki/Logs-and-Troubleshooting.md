@@ -62,7 +62,7 @@ Before intervening, confirm whether a worker is active and whether the file or l
 
 ## Temporary files
 
-A `.tmp` feed is an in-progress artifact. The module moves it to the final filename only after the full generation completes. Diagnose the failed run before removing artifacts, especially when another worker may still be active.
+A `.<feed_id>.tmp` feed is an in-progress artifact (`.tmp` in 1.3.0 and earlier). The module moves it to the final filename only after the full generation completes. Diagnose the failed run before removing artifacts, especially when another worker may still be active.
 
 ## Escalation evidence
 

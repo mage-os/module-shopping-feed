@@ -212,7 +212,7 @@ class GeneratorTest extends ModelFramework
         ]);
         $mode = !$batchEnabled || $newBatch ? 'w' : 'a';
         $this->fileDriverMock->expects($this->once())->method('fileOpen')
-            ->with('/tmp/feed.txt.tmp', $mode)->willReturn('handle');
+            ->with('/tmp/feed.txt.0.tmp', $mode)->willReturn('handle');
         $this->fileDriverMock->expects($expectBom ? $this->once() : $this->never())->method('fileWrite')
             ->with('handle', \MageOS\ShoppingFeed\Model\Generator::UTF8_BOM);
         $this->createModel();
@@ -268,7 +268,7 @@ class GeneratorTest extends ModelFramework
         });
         $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(['enabled' => true, 'offset' => 100]);
         $this->objectData['batch'] = $batch;
-        $driver->method('isExists')->with('/tmp/feed.xml.tmp')->willReturn($partialFileExists);
+        $driver->method('isExists')->with('/tmp/feed.xml.0.tmp')->willReturn($partialFileExists);
         // The published file is only replaced after a complete run.
         $driver->expects($this->never())->method('rename');
         $this->createModel();

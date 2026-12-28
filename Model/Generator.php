@@ -31,6 +31,13 @@ class Generator extends DataObject
     public const UTF8_BOM = "\xEF\xBB\xBF";
 
     /**
+     * Path of the file a generation writes before it is complete, from the feed file and the feed ID.
+     *
+     * Feeds can be configured with the same file, so the ID keeps their unfinished output apart.
+     */
+    public const PARTIAL_FILE = '%s.%d.tmp';
+
+    /**
      * @var AdapterFactory
      */
     protected $adapterFactory;
@@ -99,9 +106,6 @@ class Generator extends DataObject
 
     /** @var Output\Xml|null */
     private ?Output\Xml $xmlWriter = null;
-
-    /** @var bool whether this run has written to the partial file */
-    private bool $openedTemporaryFile = false;
 
     /** @var \MageOS\ShoppingFeed\Model\Feed\Validation\MetaCatalog */
     private $metaCatalogValidator;
@@ -880,6 +884,16 @@ class Generator extends DataObject
     }
 
     /**
+     * Absolute path of the partial file of this feed.
+     *
+     * @return string
+     */
+    private function getTemporaryFile(): string
+    {
+        return sprintf(self::PARTIAL_FILE, $this->getFeedFile(), (int)$this->feed->getId());
+    }
+
+    /**
      * Open (or reuse) the temporary feed file; a new file starts with the UTF-8 BOM except for Microsoft.
      *
      * @return mixed
@@ -892,8 +906,7 @@ class Generator extends DataObject
             if (!$this->batch->isEnabled() || $this->batch->isNew()) {
                 $mode = "w";
             }
-            $handle = $this->fileDriver->fileOpen($this->getFeedFile() . '.tmp', $mode);
-            $this->openedTemporaryFile = true;
+            $handle = $this->fileDriver->fileOpen($this->getTemporaryFile(), $mode);
 
             // Microsoft TSV uses plain UTF-8 so the first header has no BOM prefix.
             if ($mode === "w" && !$this->isXmlOutput()
@@ -917,10 +930,10 @@ class Generator extends DataObject
      */
     protected function moveFeedFile()
     {
-        $this->fileDriver->rename($this->getFeedFile() . '.tmp', $this->getFeedFile());
+        $this->fileDriver->rename($this->getTemporaryFile(), $this->getFeedFile());
         $this->removeQueue();
         $this->getLogger()->debug(
-            sprintf('Moved %s to %s, queue removed', $this->getFeedFile() . '.tmp', $this->getFeedFile())
+            sprintf('Moved %s to %s, queue removed', $this->getTemporaryFile(), $this->getFeedFile())
         );
         $this->updateStatus(\MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_COMPLETED);
 
@@ -1277,7 +1290,7 @@ class Generator extends DataObject
         $reason = null;
         if ($batch->getData('output_signature') !== $this->getOutputSignature()) {
             $reason = 'the feed settings or file name changed';
-        } elseif (!$this->fileDriver->isExists($this->getFeedFile() . '.tmp')) {
+        } elseif (!$this->fileDriver->isExists($this->getTemporaryFile())) {
             $reason = 'its partial file is missing';
         }
         if ($reason === null) {
@@ -1380,21 +1393,14 @@ class Generator extends DataObject
     }
 
     /**
-     * Close and delete the partial feed file this generation wrote or was resuming.
-     *
-     * Feeds may share a literal file name. A run that failed before opening its output has no claim on
-     * a partial file at that path, which can be another feed's checkpoint.
+     * Close and delete the partial file of this feed; the queue item that could resume it is removed as well.
      *
      * @return void
      */
     private function removeTemporaryFile(): void
     {
         $this->closeTemporaryHandle();
-        $resuming = $this->batch !== null && $this->batch->isEnabled() && !$this->batch->isNew();
-        if (!$this->openedTemporaryFile && !$resuming) {
-            return;
-        }
-        $file = $this->getFeedFile() . '.tmp';
+        $file = $this->getTemporaryFile();
         if ($this->fileDriver->isExists($file)) {
             $this->fileDriver->deleteFile($file);
         }

@@ -6,6 +6,7 @@ All notable changes to this project will be documented here.
 
 ### Fixed
 
+- Keep products without a category when **Include products without a category** is on and a category is disabled in the Categories Map. Disabling any one category removed all of them from the feed. Products selected from the catalog that are only in disabled categories are still left out. **Feeds with both settings can gain products after the upgrade** (#56).
 - Find the right parent for **Complex Product Context Prioritization** on Adobe Commerce. The lookup compared the parent's entity ID with link tables that hold its row ID, so simple products were skipped for a product that is not their parent, and children of real parents were exported on their own (#60).
 - Use the status of the feed's store view in the same lookup. A parent that is enabled by default but disabled in the feed's store view no longer keeps its child out of the feed. **Children without another enabled parent are exported on their own after the upgrade, on every edition** (#60).
 

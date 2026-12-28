@@ -96,6 +96,13 @@ class ComplexParentLookupTest extends TestCase
                     'attribute_id' => self::STATUS_ATTRIBUTE, 'value' => $value,
                 ]);
             }
+            // Another integer attribute with the value of an enabled status, which the lookup must not read.
+            foreach ([0, self::STORE] as $store) {
+                $this->insert('catalog_product_entity_int', [
+                    'value_id' => ++$this->valueId, $linkField => $key, 'store_id' => $store,
+                    'attribute_id' => self::STATUS_ATTRIBUTE + 1, 'value' => 1,
+                ]);
+            }
             foreach ($parent['websites'] as $website) {
                 $this->insert('catalog_product_website', ['product_id' => $entityId, 'website_id' => $website]);
             }

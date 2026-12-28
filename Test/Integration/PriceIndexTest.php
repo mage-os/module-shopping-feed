@@ -131,6 +131,57 @@ class PriceIndexTest extends TestCase
         );
     }
 
+    /**
+     * Open orders use up the stock before shipment: only the index knows, and it drops the price row as well.
+     */
+    public function testProductsSoldOutByOpenOrdersAreNeitherExportedNorMissedInABundle(): void
+    {
+        $this->simple('feed-9', 9);
+        $this->simple('feed-25', 25);
+        $this->bundle('feed-kit', 0, [[1, ['feed-9', 'feed-25']]]);
+        $this->setIndexedStatus('feed-9', 0);
+        $this->removeIndexRow($this->id('feed-9'));
+        self::assertSame(['1', '0'], $this->stockValues('feed-9'));
+
+        self::assertSame([[], 0], $this->previewPrices('feed-9'));
+        self::assertSame([['feed-kit' => '25.00 USD'], 0], $this->previewPrices('feed-kit'));
+        self::assertSame(
+            [['feed-kit' => '25.00 USD'], 0],
+            $this->previewPrices('feed-kit', ['filters_add_out_of_stock' => 1])
+        );
+    }
+
+    public function testAMissingStockStatusRowLeavesNoProductOut(): void
+    {
+        $this->simple('feed-9', 9);
+        $this->bundle('feed-kit', 0, [[1, ['feed-9']]]);
+        $this->setIndexedStatus('feed-9', null);
+        $this->setIndexedStatus('feed-kit', null);
+
+        self::assertSame([['feed-9' => '9.00 USD'], 0], $this->previewPrices('feed-9'));
+        self::assertSame([['feed-kit' => '9.00 USD'], 0], $this->previewPrices('feed-kit'));
+    }
+
+    /**
+     * Magento leaves out a component with less stock than the bundle needs.
+     */
+    public function testAComponentWithTooLittleStockForTheBundleDoesNotCount(): void
+    {
+        $this->simple('feed-9', 9, 3);
+        $this->simple('feed-15', 15);
+        $this->simple('feed-25', 25);
+        $this->bundle('feed-two', 0, [[1, ['feed-9', 'feed-25']]], null, 5);
+        $this->bundle('feed-three', 0, [[1, ['feed-9', 'feed-15', 'feed-25']]], null, 5);
+        self::assertSame([['feed-two' => '125.00 USD'], 0], $this->previewPrices('feed-two'));
+        self::assertSame([['feed-three' => '75.00 USD'], 0], $this->previewPrices('feed-three'));
+
+        $this->removeIndexRow($this->id('feed-15'));
+        self::assertSame([[], 1], $this->previewPrices('feed-three'), 'The indexed 9.00 cannot be used instead.');
+
+        $this->removeIndexRow($this->id('feed-9'));
+        self::assertSame([['feed-two' => '125.00 USD'], 0], $this->previewPrices('feed-two'));
+    }
+
     public function testASkippedBundleStillStopsAtThePhpLimits(): void
     {
         $this->simple('feed-9', 9);
@@ -243,21 +294,27 @@ class PriceIndexTest extends TestCase
         ], $memory);
     }
 
-    private function simple(string $sku, float $price): void
+    private function simple(string $sku, float $price, int $qty = 100): void
     {
         $product = Bootstrap::getObjectManager()->create(\Magento\Catalog\Model\Product::class);
         $product->setTypeId('simple')->setAttributeSetId(4)->setWebsiteIds([1])->setName($sku)->setSku($sku)
             ->setPrice($price)->setWeight(1)->setVisibility(4)->setStatus(Status::STATUS_ENABLED)
-            ->setStockData(['use_config_manage_stock' => 1, 'qty' => 100, 'is_qty_decimal' => 0, 'is_in_stock' => 1]);
+            ->setStockData(['use_config_manage_stock' => 1, 'qty' => $qty, 'is_qty_decimal' => 0, 'is_in_stock' => 1]);
         Bootstrap::getObjectManager()->get(ProductRepositoryInterface::class)->save($product);
         $this->index($sku);
     }
 
     /**
      * @param array<int, array{int, string[]}> $options Whether an option is required, and the SKUs in it
+     * @param int $fixedQty Quantity of each component that the customer cannot change; 0 for one that can
      */
-    private function bundle(string $sku, int $priceType, array $options, ?float $price = null): void
-    {
+    private function bundle(
+        string $sku,
+        int $priceType,
+        array $options,
+        ?float $price = null,
+        int $fixedQty = 0
+    ): void {
         $om = Bootstrap::getObjectManager();
         $product = $om->create(\Magento\Catalog\Model\Product::class);
         $product->setTypeId('bundle')->setAttributeSetId(4)->setWebsiteIds([1])->setName($sku)->setSku($sku)
@@ -271,8 +328,9 @@ class PriceIndexTest extends TestCase
                 'title' => $title, 'default_title' => $title, 'type' => 'select', 'required' => $required,
             ];
             $selectionData[] = array_map(static fn (string $child): array => [
-                'sku' => $child, 'selection_qty' => 1, 'selection_price_type' => 0, 'selection_price_value' => 3,
-                'selection_can_change_qty' => 1,
+                'sku' => $child, 'selection_qty' => $fixedQty ?: 1, 'selection_price_type' => 0,
+                'selection_price_value' => 3, 'can_change_quantity' => $fixedQty ? 0 : 1,
+                'selection_can_change_qty' => $fixedQty ? 0 : 1,
             ], $skus);
         }
         $product = $om->get(\Magento\TestFramework\Bundle\Model\PrepareBundleLinks::class)
@@ -304,6 +362,18 @@ class PriceIndexTest extends TestCase
             ['product_id = ?' => $this->id($sku)]
         );
         $this->index($sku);
+    }
+
+    private function setIndexedStatus(string $sku, ?int $status): void
+    {
+        $resource = Bootstrap::getObjectManager()->get(ResourceConnection::class);
+        $table = $resource->getTableName('cataloginventory_stock_status');
+        $where = ['product_id = ?' => $this->id($sku)];
+        if ($status === null) {
+            $resource->getConnection()->delete($table, $where);
+        } else {
+            $resource->getConnection()->update($table, ['stock_status' => $status], $where);
+        }
     }
 
     /**

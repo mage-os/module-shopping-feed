@@ -117,7 +117,8 @@ class Bundle extends Composite implements AdapterInterface
      * Whether every component that can lower the price of the bundle takes part in it.
      *
      * Magento takes the cheapest component of each required option, or of all options when none is required. For a
-     * dynamic price it finds them in the price index, so it does not see a component without a row there.
+     * dynamic price it finds them in the price index, so it does not see a component without a row there. It ignores
+     * a component that is sold out, or of which there is less than the bundle needs.
      *
      * @return bool
      */
@@ -149,11 +150,16 @@ class Bundle extends Composite implements AdapterInterface
         if (!in_array(false, $state, true)) {
             return true;
         }
+        $enoughStock = $this->getGenerator()->getSelectionIdsWithEnoughStock(
+            $typeInstance->getSelectionsCollection($typeInstance->getOptionsIds($product), $product)
+        );
         foreach ($groups as $adapters) {
             $lowest = [];
             foreach ([true, false] as $isIndexed) {
                 foreach ($adapters as $adapter) {
-                    if (($state[(int)$adapter->getProduct()->getId()] ?? null) !== $isIndexed) {
+                    if (($state[(int)$adapter->getProduct()->getId()] ?? null) !== $isIndexed
+                        || !in_array((int)$adapter->getProduct()->getData('selection_id'), $enoughStock, true)
+                    ) {
                         continue;
                     }
                     $prices = $adapter->getPrices();

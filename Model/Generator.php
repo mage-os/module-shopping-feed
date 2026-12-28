@@ -546,6 +546,17 @@ class Generator extends DataObject
     }
 
     /**
+     * The bundle selections of which the feed's store has enough stock for the bundle.
+     *
+     * @param \Magento\Bundle\Model\ResourceModel\Selection\Collection $selections
+     * @return int[] Selection IDs
+     */
+    public function getSelectionIdsWithEnoughStock($selections): array
+    {
+        return $this->collectionProvider->getSelectionIdsWithEnoughStock($selections, (int)$this->feed->getStoreId());
+    }
+
+    /**
      * Product collection for the feed (or test SKU), limited to the current batch.
      *
      * @return \Magento\Catalog\Model\ResourceModel\Product\Collection

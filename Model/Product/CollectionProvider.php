@@ -22,28 +22,22 @@ class CollectionProvider
     /** @var \Magento\Store\Model\StoreManagerInterface|null */
     private $storeManager;
 
-    /** @var \Magento\CatalogInventory\Model\ResourceModel\Stock\Status|null */
-    private $stockStatus;
-
     /**
      * Product collection provider constructor.
      *
      * @param \Magento\Catalog\Model\ResourceModel\Product\CollectionFactory $collectionFactory
      * @param \Magento\CatalogInventory\Helper\Stock $stock
      * @param \Magento\Store\Model\StoreManagerInterface|null $storeManager Optional for 1.3 subclasses
-     * @param \Magento\CatalogInventory\Model\ResourceModel\Stock\Status|null $stockStatus Optional likewise
      */
     public function __construct(
         \Magento\Catalog\Model\ResourceModel\Product\CollectionFactory $collectionFactory,
         \Magento\CatalogInventory\Helper\Stock $stock,
-        ?\Magento\Store\Model\StoreManagerInterface $storeManager = null,
-        ?\Magento\CatalogInventory\Model\ResourceModel\Stock\Status $stockStatus = null
+        ?\Magento\Store\Model\StoreManagerInterface $storeManager = null
     ) {
 
         $this->collectionFactory = $collectionFactory;
         $this->stock = $stock;
         $this->storeManager = $storeManager;
-        $this->stockStatus = $stockStatus;
     }
 
     /**
@@ -102,11 +96,7 @@ class CollectionProvider
 
         if (!$feed->getConfig('filters_add_out_of_stock')) {
             $this->addPriceIndex($collection);
-            $this->addStockFilter(
-                $collection,
-                (int)$feed->getStoreId(),
-                (array)$feed->getConfig('filters_product_types', [])
-            );
+            $this->addStockFilter($collection, (int)$feed->getStoreId());
         }
 
         if ($this->testSku !== null) {
@@ -172,6 +162,21 @@ class CollectionProvider
     }
 
     /**
+     * The bundle selections of which the store has enough stock for the bundle, as Magento checks it for the price.
+     *
+     * @param \Magento\Bundle\Model\ResourceModel\Selection\Collection $selections
+     * @param int $storeId
+     * @return int[] Selection IDs
+     */
+    public function getSelectionIdsWithEnoughStock($selections, int $storeId): array
+    {
+        $this->inStore($storeId, static function () use ($selections): void {
+            $selections->addQuantityFilter();
+        });
+        return array_map('intval', $selections->getColumnValues('selection_id'));
+    }
+
+    /**
      * Keep products that are in stock on the feed's website.
      *
      * Magento picks the stock of the current website, which is the default one in cron and on the command line.
@@ -179,10 +184,43 @@ class CollectionProvider
      *
      * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
      * @param int $storeId
-     * @param string[] $productTypes Product types in the collection, when it can have composite products
      * @return void
      */
-    private function addStockFilter($collection, int $storeId, array $productTypes = []): void
+    private function addStockFilter($collection, int $storeId): void
+    {
+        $this->inStore($storeId, function () use ($collection): void {
+            $this->stock->addInStockFilterToCollection($collection);
+        });
+
+        // For the default stock, that filter joins the in-stock flag of the product itself. The flag stays on when
+        // open orders use up the stock, and for a composite product in which nothing can be bought. Another stock
+        // is filtered by its index already. A product without an index row keeps the answer of the flag.
+        $select = $collection->getSelect();
+        if (!isset($select->getPart(\Magento\Framework\DB\Select::FROM)['at_inventory_in_stock'])) {
+            return;
+        }
+        $select->joinLeft(
+            ['feed_stock_status' => $collection->getTable('cataloginventory_stock_status')],
+            sprintf(
+                'feed_stock_status.product_id = e.entity_id AND feed_stock_status.website_id = 0'
+                . ' AND feed_stock_status.stock_id = %d',
+                \Magento\CatalogInventory\Model\Stock::DEFAULT_STOCK_ID
+            ),
+            []
+        )->where(sprintf(
+            'feed_stock_status.stock_status IS NULL OR feed_stock_status.stock_status = %d',
+            \Magento\CatalogInventory\Model\Stock\Status::STATUS_IN_STOCK
+        ));
+    }
+
+    /**
+     * Run a callback with the given store as the current one.
+     *
+     * @param int $storeId
+     * @param callable $callback
+     * @return void
+     */
+    private function inStore(int $storeId, callable $callback): void
     {
         $storeManager = $this->storeManager;
         if ($storeManager === null) {
@@ -193,50 +231,10 @@ class CollectionProvider
         $currentStoreId = (int)$storeManager->getStore()->getId();
         $storeManager->setCurrentStore($storeId);
         try {
-            $this->stock->addInStockFilterToCollection($collection);
-            $this->addCompositeStockFilter($collection, $productTypes);
+            $callback();
         } finally {
             $storeManager->setCurrentStore($currentStoreId);
         }
-    }
-
-    /**
-     * Leave out composite products in which nothing can be bought.
-     *
-     * For the default stock, Magento's filter reads only the product's own in-stock flag. A composite product can
-     * keep that flag when its components are out of stock; the stock status index has the answer. Other products
-     * do not need it, and a missing index row is no reason to leave them out.
-     *
-     * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
-     * @param string[] $productTypes
-     * @return void
-     */
-    private function addCompositeStockFilter($collection, array $productTypes): void
-    {
-        $composites = array_values(array_intersect([
-            \Magento\Catalog\Model\Product\Type::TYPE_BUNDLE,
-            \Magento\ConfigurableProduct\Model\Product\Type\Configurable::TYPE_CODE,
-            \Magento\GroupedProduct\Model\Product\Type\Grouped::TYPE_CODE,
-        ], $productTypes));
-        if ($composites === []) {
-            return;
-        }
-        $stockStatus = $this->stockStatus;
-        if ($stockStatus === null) {
-            /** @var \Magento\CatalogInventory\Model\ResourceModel\Stock\Status $stockStatus */
-            $stockStatus = \Magento\Framework\App\ObjectManager::getInstance()
-                ->get(\Magento\CatalogInventory\Model\ResourceModel\Stock\Status::class);
-        }
-        $saleable = $this->collectionFactory->create();
-        $stockStatus->addIsInStockFilterToCollection($saleable);
-        $select = $saleable->getSelect()
-            ->reset(\Magento\Framework\DB\Select::COLUMNS)
-            ->columns('e.entity_id')
-            ->where('e.type_id IN (?)', $composites);
-        $collection->getSelect()->where(
-            $collection->getConnection()->quoteInto('e.type_id NOT IN (?)', $composites)
-                . sprintf(' OR e.entity_id IN (%s)', $select)
-        );
     }
 
     /**

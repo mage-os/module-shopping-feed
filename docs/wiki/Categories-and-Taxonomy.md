@@ -18,6 +18,16 @@ Use a taxonomy locale that matches the language and target market of the product
 
 When enabled, the feed can include products without an applicable enabled category. Those rows may not have a taxonomy value. Use a required-field filter or a replace-empty rule if the recipient requires one.
 
+| Product is assigned to | Setting on | Setting off |
+| --- | --- | --- |
+| No category | Included | Left out |
+| Only disabled categories | Left out | Left out |
+| An enabled category, with or without disabled ones | Included | Included |
+
+The table describes the products the feed selects from the catalog. Rows for the associated products of a selected configurable, grouped or bundle product follow the settings of that product type; their own categories are not checked.
+
+Up to 1.3.0, disabling any category also removed every product without a category, even with this setting on. Compare product counts after upgrading a feed that uses both.
+
 ## Category priority
 
 Products can belong to several categories. Category priority controls which applicable category wins when the feed needs one mapped value. Review products assigned across several category depths before relying on a global result.

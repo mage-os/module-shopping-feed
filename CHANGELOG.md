@@ -7,6 +7,7 @@ All notable changes to this project will be documented here.
 ### Fixed
 
 - Report a generation that stops on an error as failed. A feed exception, such as a mapped attribute that no longer exists, was treated as a batch pause: the command exited successfully, the feed stayed on Processing, and cron restarted the same failure every minute. The feed now goes to Error with the reason in its log, the command returns a failure, and the queue item and partial file are removed. A failure before publication leaves the last published file in place, and the next schedule or manual request starts a new run. A direct command run that reaches PHP limits without a queue item also fails, because nothing could resume it (#55).
+- Keep products without a category when **Include products without a category** is on and a category is disabled in the Categories Map. Disabling any one category removed all of them from the feed. Products selected from the catalog that are only in disabled categories are still left out. **Feeds with both settings can gain products after the upgrade** (#56).
 
 ## 1.3.0 - 2026-12-22
 

@@ -300,7 +300,11 @@ class Composite extends AdapterAbstract
      */
     protected function getParentRowRejection(): ?string
     {
-        if (!$this->getFeed()->getConfig('filters_add_out_of_stock') && $this->getComponentPriceIndexState() === []) {
+        // An adapter of another module may not collect associated products at all.
+        if (is_array($this->getData('associated_product_adapters'))
+            && !$this->getFeed()->getConfig('filters_add_out_of_stock')
+            && $this->getComponentPriceIndexState() === []
+        ) {
             return 'none of its associated products can be bought in the store of the feed. Check that they are '
                 . 'assigned to its website, enabled and in stock.';
         }

@@ -64,4 +64,14 @@ class CompositeDiagnosticsTest extends TestCase
             'invalid'
         );
     }
+
+    public function testAnAdapterThatNeverCollectsAssociatedProductsKeepsItsRow(): void
+    {
+        $adapter = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Composite::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        (new \ReflectionProperty($adapter, 'feed'))
+            ->setValue($adapter, $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class));
+
+        self::assertNull((new \ReflectionMethod($adapter, 'getParentRowRejection'))->invoke($adapter));
+    }
 }

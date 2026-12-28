@@ -164,12 +164,18 @@ class CollectionProvider
         if (count($categoryIds) > 0 || !$includeAllProducts) {
             $joinCond = 'cat_product.product_id=e.entity_id';
             $fromPart = $collection->getSelect()->getPart(\Magento\Framework\DB\Select::FROM);
+            // An inner join drops products without a category before the IS NULL condition below can keep them.
+            $joinType = $includeAllProducts
+                ? \Magento\Framework\DB\Select::LEFT_JOIN
+                : \Magento\Framework\DB\Select::INNER_JOIN;
 
             if (isset($fromPart['cat_product'])) {
                 $fromPart['cat_product']['joinCondition'] = $joinCond;
+                $fromPart['cat_product']['joinType'] = $joinType;
                 $collection->getSelect()->setPart(\Magento\Framework\DB\Select::FROM, $fromPart);
             } else {
-                $collection->getSelect()->joinInner(
+                $join = $includeAllProducts ? 'joinLeft' : 'joinInner';
+                $collection->getSelect()->$join(
                     ['cat_product' => $collection->getTable('catalog_category_product')],
                     $joinCond,
                     ['category_id' => 'cat_product.category_id',

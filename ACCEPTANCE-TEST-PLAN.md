@@ -167,6 +167,7 @@ Acceptance: the modules can be evaluated together without migration, overwrite, 
 
 - [ ] Begin with a category that has no saved mapping; set priority zero, taxonomy, and product type, then save and reopen.
 - [ ] Confirm the saved category object carries its embedded ID as well as priority and mapped values. Do not rely on the numeric map key surviving generator sorting.
+- [ ] With one category disabled in the map, generate with **Include products without a category** on and off. Check a product without a category, one only in the disabled category, one only in an enabled category and one in both. With the setting on, the first, third and fourth must appear exactly once; with it off, only the third and fourth. Repeat in batches.
 - [ ] Map **Type by Magento Category Path** and compare it with the category tree for a nested category, an inactive one, and one that is active only in the feed's store view. On Adobe Commerce, use categories whose row ID differs from the entity ID, including one with a scheduled update.
 - [ ] Preview a product assigned to that category and generate the full disposable feed; verify taxonomy and product-type output without warnings or exceptions.
 - [ ] Repeat with inherited values, exclusion, inactive categories, store-root changes, and existing mappings. Preserve unknown saved category entries.

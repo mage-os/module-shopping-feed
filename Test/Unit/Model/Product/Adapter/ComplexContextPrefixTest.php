@@ -84,6 +84,7 @@ class ComplexContextPrefixTest extends TestCase
         $adapter->method('getProduct')->willReturn($product);
         $adapter->method('getFeed')->willReturn($feed);
         (new \ReflectionProperty(Simple::class, 'eavLinkField'))->setValue($adapter, 'entity_id');
+        (new \ReflectionProperty(Simple::class, 'statusAttributeId'))->setValue($adapter, 97);
 
         $result = (new \ReflectionMethod(Simple::class, 'getProductInComplexProduct'))->invoke($adapter);
 

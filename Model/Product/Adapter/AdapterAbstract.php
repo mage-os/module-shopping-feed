@@ -193,6 +193,11 @@ class AdapterAbstract extends \Magento\Framework\DataObject
     protected $eavLinkField;
 
     /**
+     * @var int|null
+     */
+    protected $statusAttributeId;
+
+    /**
      * @var \Magento\Framework\DB\Adapter\AdapterInterface|null
      */
     protected $dbConnection;
@@ -1548,6 +1553,27 @@ class AdapterAbstract extends \Magento\Framework\DataObject
     }
 
     /**
+     * ID of the product status attribute, resolved on first use.
+     *
+     * The parent lookup runs for every simple product, so it takes the ID from Magento's cached EAV configuration
+     * instead of joining eav_attribute. That table has no index on the attribute code alone, and on Adobe Commerce
+     * a second entity type (rma_item) has a "status" attribute too.
+     *
+     * @return int
+     */
+    private function getStatusAttributeId()
+    {
+        if ($this->statusAttributeId === null) {
+            /** @var \Magento\Eav\Model\Config $eavConfig */
+            $eavConfig = \Magento\Framework\App\ObjectManager::getInstance()->get(\Magento\Eav\Model\Config::class);
+            $this->statusAttributeId = (int)$eavConfig
+                ->getAttribute(\Magento\Catalog\Model\Product::ENTITY, 'status')
+                ->getId();
+        }
+        return $this->statusAttributeId;
+    }
+
+    /**
      * Check if the current product is a simple product that's part of an enabled complex product
      * (configurable, bundle, or grouped) and is individually visible
      * One single-row lookup per enabled complex type, resolved through prefixed table names
@@ -1581,6 +1607,7 @@ class AdapterAbstract extends \Magento\Framework\DataObject
         // Link tables and attribute values refer to the parent's link field: row_id on Adobe Commerce, where a
         // product has a row for each staged version, and entity_id otherwise. Websites and children use entity IDs.
         $linkField = $this->getEavLinkField();
+        $statusAttributeId = $this->getStatusAttributeId();
         $connection = $this->getDbConnection();
         $resource = $this->getDbResource();
 
@@ -1610,18 +1637,14 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             }
             // As in Magento's product collection, an existing store view value decides, else the default value.
             $statusJoin = '%1$s.' . $linkField . ' = parent.' . $linkField
-                . ' AND %1$s.attribute_id = ea_status.attribute_id AND %1$s.store_id = %2$d';
-            $select->joinInner(
-                ['ea_status' => $resource->getTableName('eav_attribute')],
-                "ea_status.attribute_code = 'status'",
-                []
-            )->joinLeft(
+                . ' AND %1$s.attribute_id = %3$d AND %1$s.store_id = %2$d';
+            $select->joinLeft(
                 ['status_default' => $resource->getTableName('catalog_product_entity_int')],
-                sprintf($statusJoin, 'status_default', 0),
+                sprintf($statusJoin, 'status_default', 0, $statusAttributeId),
                 []
             )->joinLeft(
                 ['status_store' => $resource->getTableName('catalog_product_entity_int')],
-                sprintf($statusJoin, 'status_store', (int)$storeId),
+                sprintf($statusJoin, 'status_store', (int)$storeId, $statusAttributeId),
                 []
             )->joinInner(
                 ['cpw' => $resource->getTableName('catalog_product_website')],

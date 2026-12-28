@@ -42,6 +42,7 @@ class ComplexContextTest extends TestCase
         $adapter->method('getFeed')->willReturn($feed);
         $adapter->method('getDbConnection')->willReturn($connection);
         (new \ReflectionProperty(Simple::class, 'eavLinkField'))->setValue($adapter, 'entity_id');
+        (new \ReflectionProperty(Simple::class, 'statusAttributeId'))->setValue($adapter, 97);
         (new \ReflectionProperty(AdapterAbstract::class, 'dbResource'))->setValue($adapter, $resource);
         $result = (new \ReflectionMethod(Simple::class, 'getProductInComplexProduct'))->invoke($adapter);
         $this->assertSame($expected, $result);

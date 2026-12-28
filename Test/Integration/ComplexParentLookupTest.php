@@ -21,6 +21,8 @@ use PHPUnit\Framework\TestCase;
  * children to entity IDs. This simulates that schema. It does not cover the staging version filter, which
  * Commerce adds to queries on the product table itself.
  *
+ * There is no copy of eav_attribute: the lookup runs for every simple product and must not read that table.
+ *
  * @magentoDbIsolation disabled
  */
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
@@ -66,12 +68,10 @@ class ComplexParentLookupTest extends TestCase
         foreach ($this->tables() as $name => $columns) {
             $table = $this->connection()->newTable($this->prefix . $name);
             foreach ($columns as $column) {
-                $table->addColumn($column, $column === 'code' || $column === 'attribute_code'
-                    ? Table::TYPE_TEXT : Table::TYPE_INTEGER, 64);
+                $table->addColumn($column, $column === 'code' ? Table::TYPE_TEXT : Table::TYPE_INTEGER, 64);
             }
             $this->connection()->createTable($table);
         }
-        $this->insert('eav_attribute', ['attribute_id' => self::STATUS_ATTRIBUTE, 'attribute_code' => 'status']);
         $this->insert('catalog_product_link_type', ['link_type_id' => 3, 'code' => 'super']);
         $this->insert('catalog_product_link_type', ['link_type_id' => 1, 'code' => 'relation']);
         foreach ($parents as $entityId => $parent) {
@@ -102,6 +102,20 @@ class ComplexParentLookupTest extends TestCase
         }
 
         self::assertSame($expected, $this->lookup());
+    }
+
+    public function testStatusAttributeIsTheProductOne(): void
+    {
+        $om = Bootstrap::getObjectManager();
+        // Another entity type can have a "status" attribute too, as rma_item does on Adobe Commerce.
+        $expected = (int)$om->get(\Magento\Catalog\Api\ProductAttributeRepositoryInterface::class)
+            ->get('status')->getAttributeId();
+        $adapter = $this->getMockBuilder(Simple::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+
+        $actual = (new \ReflectionMethod(AdapterAbstract::class, 'getStatusAttributeId'))->invoke($adapter);
+
+        self::assertGreaterThan(0, $expected);
+        self::assertSame($expected, $actual);
     }
 
     /** @return array<string, array{string, array<int, mixed>, array<int, string>}> */
@@ -182,6 +196,8 @@ class ComplexParentLookupTest extends TestCase
         $adapter->method('getProduct')->willReturn($product);
         $adapter->method('getFeed')->willReturn($feed);
         (new \ReflectionProperty(AdapterAbstract::class, 'eavLinkField'))->setValue($adapter, $this->linkField);
+        (new \ReflectionProperty(AdapterAbstract::class, 'statusAttributeId'))
+            ->setValue($adapter, self::STATUS_ATTRIBUTE);
         (new \ReflectionProperty(AdapterAbstract::class, 'dbResource'))->setValue($adapter, $resource);
         return (new \ReflectionMethod(AdapterAbstract::class, 'getProductInComplexProduct'))->invoke($adapter);
     }
@@ -197,7 +213,6 @@ class ComplexParentLookupTest extends TestCase
             'catalog_product_link' => ['product_id', 'linked_product_id', 'link_type_id'],
             'catalog_product_link_type' => ['link_type_id', 'code'],
             'catalog_product_website' => ['product_id', 'website_id'],
-            'eav_attribute' => ['attribute_id', 'attribute_code'],
         ];
     }
 

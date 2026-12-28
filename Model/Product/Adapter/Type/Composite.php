@@ -250,7 +250,9 @@ class Composite extends AdapterAbstract
                     $fields[$column] = $row;
                 }
             }
-            $rows[] = $fields;
+            if ($this->acceptParentRow()) {
+                $rows[] = $fields;
+            }
         }
 
         if ($mapAssociatedProducts && in_array($associatedMode, $this->allowed_assoc)) {
@@ -258,6 +260,16 @@ class Composite extends AdapterAbstract
         }
 
         return $rows;
+    }
+
+    /**
+     * Whether the mapped row of the parent can be exported; its associated products are not affected.
+     *
+     * @return bool
+     */
+    protected function acceptParentRow(): bool
+    {
+        return true;
     }
 
     /**

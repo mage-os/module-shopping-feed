@@ -39,34 +39,136 @@ class PriceIndexTest extends TestCase
     }
 
     /**
-     * @magentoDataFixture Magento/Bundle/_files/product.php
      * @dataProvider stockSettings
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('stockSettings')]
-    public function testBundleNeedsTheIndexRowsOfItsSaleableComponents(int $addOutOfStock): void
+    public function testDynamicBundleIsSkippedOnlyForASaleableComponentThatCouldLowerItsPrice(int $addOutOfStock): void
     {
-        $bundle = $this->id('bundle-product');
-        $component = $this->id('simple');
-        $indexer = Bootstrap::getObjectManager()->get(\Magento\Catalog\Model\Indexer\Product\Price\Processor::class);
-        // The fixture is not indexed inside the test transaction.
-        $indexer->reindexList([$component, $bundle], true);
-        [$complete, $skipped] = $this->preview('bundle-product', $addOutOfStock);
-        self::assertCount(1, $complete);
-        self::assertSame(0, $skipped);
+        $this->simple('feed-9', 9);
+        $this->simple('feed-25', 25);
+        $this->bundle('feed-kit', 0, [[1, ['feed-9', 'feed-25']]]);
+        $config = ['filters_add_out_of_stock' => $addOutOfStock];
+        $complete = [[['sku' => 'feed-kit', 'price' => '9.00 USD']], 0];
+        self::assertSame($complete, $this->previewSku('feed-kit', $config));
 
-        $this->removeIndexRow($bundle);
-        self::assertSame([$complete, 0], $this->preview('bundle-product', $addOutOfStock), 'Its own row is not used.');
+        $this->removeIndexRow($this->id('feed-kit'));
+        self::assertSame($complete, $this->previewSku('feed-kit', $config), 'Its own row is not used.');
 
-        $this->removeIndexRow($component);
-        self::assertSame([[], 1], $this->preview('bundle-product', $addOutOfStock));
+        $this->removeIndexRow($this->id('feed-25'));
+        self::assertSame($complete, $this->previewSku('feed-kit', $config), 'A dearer component changes nothing.');
 
-        $resource = Bootstrap::getObjectManager()->get(ResourceConnection::class);
-        $resource->getConnection()->update(
-            $resource->getTableName('cataloginventory_stock_item'),
-            ['is_in_stock' => 0],
-            ['product_id = ?' => $component]
+        $this->index('feed-25');
+        $this->removeIndexRow($this->id('feed-9'));
+        self::assertSame([[], 1], $this->previewSku('feed-kit', $config), 'Magento would say 25.00.');
+
+        $this->outOfStock('feed-9');
+        $this->removeIndexRow($this->id('feed-9'));
+        self::assertSame(
+            [[['sku' => 'feed-kit', 'price' => '25.00 USD']], 0],
+            $this->previewSku('feed-kit', $config),
+            'An out of stock component is left out of the price on purpose.'
         );
-        self::assertSame(0, $this->preview('bundle-product', $addOutOfStock)[1], 'Magento leaves this one out.');
+    }
+
+    /**
+     * @dataProvider associatedModes
+     * @param array<string, string> $complete
+     * @param array<string, string> $incomplete
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('associatedModes')]
+    public function testChildrenOfABundleWithAnUnconfirmedPriceKeepTheirRows(
+        int $mode,
+        array $complete,
+        array $incomplete,
+        int $skipped
+    ): void {
+        $this->simple('feed-9', 9);
+        $this->simple('feed-25', 25);
+        $this->bundle('feed-kit', 0, [[1, ['feed-9', 'feed-25']]]);
+        $config = ['bundle_associated_products_mode' => $mode];
+        self::assertSame([$complete, 0], $this->previewPrices('feed-kit', $config));
+
+        $this->removeIndexRow($this->id('feed-9'));
+        self::assertSame([$incomplete, $skipped], $this->previewPrices('feed-kit', $config));
+    }
+
+    /** @return array<string, array{int, array<string, string>, array<string, string>, int}> */
+    public static function associatedModes(): array
+    {
+        $children = ['feed-9' => '9.00 USD', 'feed-25' => '25.00 USD'];
+        return [
+            'only parent' => [0, ['feed-kit' => '9.00 USD'], [], 1],
+            'only associated' => [1, $children, $children, 0],
+            'both' => [2, ['feed-kit' => '9.00 USD'] + $children, $children, 1],
+        ];
+    }
+
+    public function testBundlesWhosePriceDoesNotUseTheMissingRowStay(): void
+    {
+        $this->simple('feed-3', 3);
+        $this->simple('feed-8', 8);
+        $this->simple('feed-25', 25);
+        $this->bundle('feed-fixed', 1, [[1, ['feed-3', 'feed-8']]], 40);
+        $this->bundle('feed-addon', 0, [[1, ['feed-25']], [0, ['feed-3']]]);
+        $this->bundle('feed-optional', 0, [[0, ['feed-25']], [0, ['feed-3']]]);
+        $fixed = $this->previewPrices('feed-fixed');
+        self::assertSame(['feed-fixed'], array_keys($fixed[0]));
+        self::assertSame([['feed-addon' => '25.00 USD'], 0], $this->previewPrices('feed-addon'));
+        self::assertSame([['feed-optional' => '3.00 USD'], 0], $this->previewPrices('feed-optional'));
+
+        $this->removeIndexRow($this->id('feed-3'));
+
+        self::assertSame($fixed, $this->previewPrices('feed-fixed'), 'A fixed price does not read the index.');
+        self::assertSame([['feed-addon' => '25.00 USD'], 0], $this->previewPrices('feed-addon'), 'Optional add-on.');
+        self::assertSame([[], 1], $this->previewPrices('feed-optional'), 'Without a required option, any can be it.');
+        $columns = ['columns_product_columns' => [
+            ['column' => 'sku', 'attribute' => 'sku', 'param' => '', 'order' => 0],
+        ]];
+        self::assertSame(
+            [[['sku' => 'feed-optional']], 0],
+            $this->previewSku('feed-optional', $columns),
+            'A feed without its price has nothing to get wrong.'
+        );
+    }
+
+    public function testASkippedBundleStillStopsAtThePhpLimits(): void
+    {
+        $this->simple('feed-9', 9);
+        $this->bundle('feed-kit', 0, [[1, ['feed-9']]]);
+        $this->removeIndexRow($this->id('feed-9'));
+        $memory = $this->createStub(\MageOS\ShoppingFeed\Model\Generator\Memory::class);
+        $memory->method('isCloseToPhpLimit')->willReturn(true);
+
+        try {
+            $this->previewSku('feed-kit', [], $memory);
+            self::fail('The run pauses after the skipped bundle.');
+        } catch (\MageOS\ShoppingFeed\Model\Exception $exception) {
+            self::assertStringContainsString('PHP Limits reached', $exception->getMessage());
+        }
+    }
+
+    /**
+     * The parent keeps its own in-stock flag when nothing in it can be bought.
+     */
+    public function testBundleThatCannotBeBoughtIsLeftOutWithoutAnAvailabilityColumn(): void
+    {
+        $this->simple('feed-9', 9);
+        $this->simple('feed-25', 25);
+        $this->bundle('feed-single', 0, [[1, ['feed-9']]]);
+        $this->bundle('feed-kit', 0, [[1, ['feed-9', 'feed-25']]]);
+        self::assertSame([['feed-single' => '9.00 USD'], 0], $this->previewPrices('feed-single'));
+
+        $this->outOfStock('feed-9');
+        $this->index('feed-9', 'feed-single', 'feed-kit');
+        self::assertSame(['1', '0'], $this->stockValues('feed-single'), 'In stock by its flag, but not saleable.');
+        self::assertSame(['1', '1'], $this->stockValues('feed-kit'));
+
+        self::assertSame([[], 0], $this->previewPrices('feed-single'));
+        self::assertSame([['feed-kit' => '25.00 USD'], 0], $this->previewPrices('feed-kit'), 'Still saleable.');
+        self::assertSame(
+            ['feed-single'],
+            array_column($this->previewSku('feed-single', ['filters_add_out_of_stock' => 1])[0], 'sku')
+        );
     }
 
     /** @return array<string, array{int}> */
@@ -76,14 +178,19 @@ class PriceIndexTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $config
      * @return array{array<int, array<string, string>>, int}
      */
-    private function preview(string $sku, int $addOutOfStock = 0): array
-    {
+    private function preview(
+        string $sku,
+        int $addOutOfStock = 0,
+        array $config = [],
+        ?object $memory = null
+    ): array {
         $feed = Bootstrap::getObjectManager()->create(Feed::class);
         $feed->setType('generic')->setStoreId(1)->setName('Price index')->setStatus(0)->setUseMicrodata(0)
             ->setSchedules([])->setUploads([]);
-        $feed->getConfig()->addData([
+        $feed->getConfig()->addData($config + [
             'filters_add_out_of_stock' => $addOutOfStock,
             'filters_skip_column_empty' => [],
             'bundle_associated_products_mode' => 0,
@@ -93,7 +200,15 @@ class PriceIndexTest extends TestCase
             ],
         ]);
         $feed->save();
+        // Magento keeps the amounts of a bundle for the rest of the process; every generation starts without them.
+        /** @var \Magento\TestFramework\ObjectManager $om */
+        $om = Bootstrap::getObjectManager();
+        $om->removeSharedInstance(\Magento\Bundle\Pricing\Adjustment\Calculator::class);
         $generator = Bootstrap::getObjectManager()->get(Factory::class)->create($feed, null, $sku);
+        if ($memory !== null) {
+            (new \ReflectionProperty(\MageOS\ShoppingFeed\Model\Generator::class, 'memory'))
+                ->setValue($generator, $memory);
+        }
         $generator->run();
         return [
             array_map(
@@ -102,6 +217,111 @@ class PriceIndexTest extends TestCase
             ),
             $generator->getCountProductsSkipped(),
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     * @return array{array<int|string, string>, int} Prices by SKU, and the number of skipped products
+     */
+    private function previewPrices(string $sku, array $config = []): array
+    {
+        [$rows, $skipped] = $this->previewSku($sku, $config);
+        return [array_column($rows, 'price', 'sku'), $skipped];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     * @return array{array<int, array<string, string>>, int}
+     */
+    private function previewSku(string $sku, array $config = [], ?object $memory = null): array
+    {
+        return $this->preview($sku, (int)($config['filters_add_out_of_stock'] ?? 0), $config + [
+            'columns_product_columns' => [
+                ['column' => 'sku', 'attribute' => 'sku', 'param' => '', 'order' => 0],
+                ['column' => 'price', 'attribute' => 'directive_price', 'param' => '1', 'order' => 1],
+            ],
+        ], $memory);
+    }
+
+    private function simple(string $sku, float $price): void
+    {
+        $product = Bootstrap::getObjectManager()->create(\Magento\Catalog\Model\Product::class);
+        $product->setTypeId('simple')->setAttributeSetId(4)->setWebsiteIds([1])->setName($sku)->setSku($sku)
+            ->setPrice($price)->setWeight(1)->setVisibility(4)->setStatus(Status::STATUS_ENABLED)
+            ->setStockData(['use_config_manage_stock' => 1, 'qty' => 100, 'is_qty_decimal' => 0, 'is_in_stock' => 1]);
+        Bootstrap::getObjectManager()->get(ProductRepositoryInterface::class)->save($product);
+        $this->index($sku);
+    }
+
+    /**
+     * @param array<int, array{int, string[]}> $options Whether an option is required, and the SKUs in it
+     */
+    private function bundle(string $sku, int $priceType, array $options, ?float $price = null): void
+    {
+        $om = Bootstrap::getObjectManager();
+        $product = $om->create(\Magento\Catalog\Model\Product::class);
+        $product->setTypeId('bundle')->setAttributeSetId(4)->setWebsiteIds([1])->setName($sku)->setSku($sku)
+            ->setVisibility(4)->setStatus(Status::STATUS_ENABLED)->setSkuType(1)->setWeightType(1)->setWeight(1)
+            ->setPriceView(0)->setPriceType($priceType)->setPrice($price)->setShipmentType(0)
+            ->setStockData(['use_config_manage_stock' => 1, 'qty' => 100, 'is_qty_decimal' => 0, 'is_in_stock' => 1]);
+        $optionData = $selectionData = [];
+        foreach ($options as $position => [$required, $skus]) {
+            $title = 'Option ' . $position;
+            $optionData[] = [
+                'title' => $title, 'default_title' => $title, 'type' => 'select', 'required' => $required,
+            ];
+            $selectionData[] = array_map(static fn (string $child): array => [
+                'sku' => $child, 'selection_qty' => 1, 'selection_price_type' => 0, 'selection_price_value' => 3,
+                'selection_can_change_qty' => 1,
+            ], $skus);
+        }
+        $product = $om->get(\Magento\TestFramework\Bundle\Model\PrepareBundleLinks::class)
+            ->execute($product, $optionData, $selectionData);
+        $om->get(ProductRepositoryInterface::class)->save($product);
+        $this->index($sku);
+    }
+
+    /**
+     * Products are not indexed on their own inside the test transaction.
+     */
+    private function index(string ...$skus): void
+    {
+        $om = Bootstrap::getObjectManager();
+        $ids = array_map(fn (string $sku): int => $this->id($sku), $skus);
+        $om->get(\Magento\CatalogInventory\Model\Indexer\Stock\Processor::class)->reindexList($ids, true);
+        $om->get(\Magento\Catalog\Model\Indexer\Product\Price\Processor::class)->reindexList($ids, true);
+    }
+
+    /**
+     * Written directly, like an import or a source update; saving the stock item can also change its parents.
+     */
+    private function outOfStock(string $sku): void
+    {
+        $resource = Bootstrap::getObjectManager()->get(ResourceConnection::class);
+        $resource->getConnection()->update(
+            $resource->getTableName('cataloginventory_stock_item'),
+            ['is_in_stock' => 0, 'qty' => 0],
+            ['product_id = ?' => $this->id($sku)]
+        );
+        $this->index($sku);
+    }
+
+    /**
+     * @return string[] The stored in-stock flag and the indexed status
+     */
+    private function stockValues(string $sku): array
+    {
+        $resource = Bootstrap::getObjectManager()->get(ResourceConnection::class);
+        $connection = $resource->getConnection();
+        $values = [];
+        $columns = ['cataloginventory_stock_item' => 'is_in_stock', 'cataloginventory_stock_status' => 'stock_status'];
+        foreach ($columns as $table => $column) {
+            $values[] = (string)$connection->fetchOne(
+                $connection->select()->from($resource->getTableName($table), $column)
+                    ->where('product_id = ?', $this->id($sku))
+            );
+        }
+        return $values;
     }
 
     private function id(string $sku): int

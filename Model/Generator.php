@@ -460,18 +460,6 @@ class Generator extends DataObject
             return false;
         }
 
-        if (!empty($row[CollectionProvider::PRICE_UNCONFIRMED])) {
-            $this->updateCountSkip();
-            $this->addSkippedProduct(
-                'bundle with a component that has no price index row, so its price would be wrong. Check that its '
-                . 'components are enabled for the default store view of the website, then reindex Product Price.',
-                'SKU ' . $row['sku']
-            );
-            $this->currentIteration++;
-            $this->logProgress();
-            return;
-        }
-
         $this->getLogger()->debug(
             sprintf(
                 '%s | adding product - SKU #%s, ID %s',
@@ -544,6 +532,17 @@ class Generator extends DataObject
         }
 
         unset($product, $adapter, $row);
+    }
+
+    /**
+     * Which of these products can be bought in the feed's store, and whether each has a price index row there.
+     *
+     * @param int[] $productIds
+     * @return array<int, bool>
+     */
+    public function getSaleablePriceIndexState(array $productIds): array
+    {
+        return $this->collectionProvider->getSaleablePriceIndexState($productIds, (int)$this->feed->getStoreId());
     }
 
     /**

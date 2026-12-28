@@ -19,13 +19,11 @@ class CollectionProvider
      */
     protected $testSku = null;
 
-    /**
-     * Row field that is 1 for a bundle whose price cannot be confirmed; absent when there is none.
-     */
-    public const PRICE_UNCONFIRMED = 'price_unconfirmed';
-
     /** @var \Magento\Store\Model\StoreManagerInterface|null */
     private $storeManager;
+
+    /** @var \Magento\CatalogInventory\Model\ResourceModel\Stock\Status|null */
+    private $stockStatus;
 
     /**
      * Product collection provider constructor.
@@ -33,16 +31,19 @@ class CollectionProvider
      * @param \Magento\Catalog\Model\ResourceModel\Product\CollectionFactory $collectionFactory
      * @param \Magento\CatalogInventory\Helper\Stock $stock
      * @param \Magento\Store\Model\StoreManagerInterface|null $storeManager Optional for 1.3 subclasses
+     * @param \Magento\CatalogInventory\Model\ResourceModel\Stock\Status|null $stockStatus Optional likewise
      */
     public function __construct(
         \Magento\Catalog\Model\ResourceModel\Product\CollectionFactory $collectionFactory,
         \Magento\CatalogInventory\Helper\Stock $stock,
-        ?\Magento\Store\Model\StoreManagerInterface $storeManager = null
+        ?\Magento\Store\Model\StoreManagerInterface $storeManager = null,
+        ?\Magento\CatalogInventory\Model\ResourceModel\Stock\Status $stockStatus = null
     ) {
 
         $this->collectionFactory = $collectionFactory;
         $this->stock = $stock;
         $this->storeManager = $storeManager;
+        $this->stockStatus = $stockStatus;
     }
 
     /**
@@ -99,10 +100,13 @@ class CollectionProvider
             $collection->addAttributeToFilter('attribute_set_id', $attributeSets);
         }
 
-        $this->markBundlesWithUnpricedComponents($collection, $feed);
         if (!$feed->getConfig('filters_add_out_of_stock')) {
             $this->addPriceIndex($collection);
-            $this->addStockFilter($collection, (int)$feed->getStoreId());
+            $this->addStockFilter(
+                $collection,
+                (int)$feed->getStoreId(),
+                (array)$feed->getConfig('filters_product_types', [])
+            );
         }
 
         if ($this->testSku !== null) {
@@ -132,55 +136,39 @@ class CollectionProvider
     }
 
     /**
-     * Mark bundles whose price would silently leave out a component.
+     * Which of these products can be bought in the store, and whether each has a price index row there.
      *
-     * Magento adds up a bundle's price from the price index rows of its components. It ignores a component
-     * without a row, which is right for one that is disabled or out of stock, but gives a wrong price when the
-     * component can be bought.
+     * Magento adds up the price of a dynamic bundle from the index rows of its components. It ignores a component
+     * without a row, which is right for one that is disabled or out of stock, but not for one that can be bought.
      *
-     * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
-     * @param \MageOS\ShoppingFeed\Model\Feed $feed
-     * @return void
+     * @param int[] $productIds
+     * @param int $storeId
+     * @return array<int, bool> Product IDs that can be bought; true when the product has a row
      */
-    private function markBundlesWithUnpricedComponents($collection, $feed): void
+    public function getSaleablePriceIndexState(array $productIds, int $storeId): array
     {
-        if (!in_array(
-            \Magento\Catalog\Model\Product\Type::TYPE_BUNDLE,
-            (array)$feed->getConfig('filters_product_types', []),
-            true
-        )) {
-            return;
+        if ($productIds === []) {
+            return [];
         }
-        $components = $this->collectionFactory->create();
-        $components->setFlag('has_stock_status_filter', true);
-        $components->setStoreId($feed->getStoreId())->addStoreFilter($feed->getStoreId());
-        $components->addAttributeToFilter(
+        $collection = $this->collectionFactory->create();
+        $collection->setFlag('has_stock_status_filter', true);
+        $collection->setStoreId($storeId)->addStoreFilter($storeId);
+        $collection->addAttributeToFilter(
             'status',
             ['eq' => \Magento\Catalog\Model\Product\Attribute\Source\Status::STATUS_ENABLED]
         );
-        $this->addPriceIndex($components);
-        $this->addStockFilter($components, (int)$feed->getStoreId());
-        $connection = $collection->getConnection();
-        $selections = $collection->getTable('catalog_product_bundle_selection');
-        $unpriced = $components->getSelect()
+        $collection->addIdFilter($productIds);
+        $this->addPriceIndex($collection);
+        $this->addStockFilter($collection, $storeId);
+        $select = $collection->getSelect()
             ->reset(\Magento\Framework\DB\Select::COLUMNS)
-            ->columns('e.entity_id')
-            ->where('price_index.entity_id IS NULL')
-            ->where('e.entity_id IN (?)', $connection->select()->from($selections, 'product_id'));
-        $ids = $connection->fetchCol($unpriced);
-        if ($ids === []) {
-            return;
+            ->columns(['e.entity_id', 'indexed_id' => 'price_index.entity_id']);
+
+        $state = [];
+        foreach ($collection->getConnection()->fetchPairs($select) as $productId => $indexedId) {
+            $state[(int)$productId] = $indexedId !== null;
         }
-        $bundles = $connection->select()->from($selections, 'parent_product_id')
-            ->where('product_id IN (?)', $ids, \Zend_Db::INT_TYPE);
-        $collection->getSelect()->columns([
-            self::PRICE_UNCONFIRMED => $connection->getCheckSql(
-                $connection->quoteInto('e.type_id = ?', \Magento\Catalog\Model\Product\Type::TYPE_BUNDLE)
-                    . sprintf(' AND e.%s IN (%s)', $collection->getEntity()->getLinkField(), $bundles),
-                '1',
-                '0'
-            ),
-        ]);
+        return $state;
     }
 
     /**
@@ -191,9 +179,10 @@ class CollectionProvider
      *
      * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
      * @param int $storeId
+     * @param string[] $productTypes Product types in the collection, when it can have composite products
      * @return void
      */
-    private function addStockFilter($collection, int $storeId): void
+    private function addStockFilter($collection, int $storeId, array $productTypes = []): void
     {
         $storeManager = $this->storeManager;
         if ($storeManager === null) {
@@ -205,9 +194,49 @@ class CollectionProvider
         $storeManager->setCurrentStore($storeId);
         try {
             $this->stock->addInStockFilterToCollection($collection);
+            $this->addCompositeStockFilter($collection, $productTypes);
         } finally {
             $storeManager->setCurrentStore($currentStoreId);
         }
+    }
+
+    /**
+     * Leave out composite products in which nothing can be bought.
+     *
+     * For the default stock, Magento's filter reads only the product's own in-stock flag. A composite product can
+     * keep that flag when its components are out of stock; the stock status index has the answer. Other products
+     * do not need it, and a missing index row is no reason to leave them out.
+     *
+     * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
+     * @param string[] $productTypes
+     * @return void
+     */
+    private function addCompositeStockFilter($collection, array $productTypes): void
+    {
+        $composites = array_values(array_intersect([
+            \Magento\Catalog\Model\Product\Type::TYPE_BUNDLE,
+            \Magento\ConfigurableProduct\Model\Product\Type\Configurable::TYPE_CODE,
+            \Magento\GroupedProduct\Model\Product\Type\Grouped::TYPE_CODE,
+        ], $productTypes));
+        if ($composites === []) {
+            return;
+        }
+        $stockStatus = $this->stockStatus;
+        if ($stockStatus === null) {
+            /** @var \Magento\CatalogInventory\Model\ResourceModel\Stock\Status $stockStatus */
+            $stockStatus = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\Magento\CatalogInventory\Model\ResourceModel\Stock\Status::class);
+        }
+        $saleable = $this->collectionFactory->create();
+        $stockStatus->addIsInStockFilterToCollection($saleable);
+        $select = $saleable->getSelect()
+            ->reset(\Magento\Framework\DB\Select::COLUMNS)
+            ->columns('e.entity_id')
+            ->where('e.type_id IN (?)', $composites);
+        $collection->getSelect()->where(
+            $collection->getConnection()->quoteInto('e.type_id NOT IN (?)', $composites)
+                . sprintf(' OR e.entity_id IN (%s)', $select)
+        );
     }
 
     /**

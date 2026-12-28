@@ -81,8 +81,13 @@ class ProductTypeMagentoCategory extends MapperAbstract
         $disabledCategories = array_filter($map, [$this, 'filterDisabled']);
         $categoryIds = array_diff($categoryIds, array_keys($disabledCategories));
 
-        // Exclude categories not in store
-        $categoryIds = array_intersect($categoryIds, $this->getStoreCategoryIds());
+        // Exclude categories not in store. A key lookup, because this runs for every product and the list has
+        // every active category of the store: array_intersect() would sort that list each time.
+        $storeCategoryIds = $this->getStoreCategoryIds();
+        $categoryIds = array_filter(
+            $categoryIds,
+            static fn ($categoryId): bool => isset($storeCategoryIds[$categoryId])
+        );
 
         // Compose the category paths. A category has the same path for every product of a generation, so it is
         // kept in the feed cache, which lasts for the run. The row cache is emptied after each product.
@@ -112,7 +117,7 @@ class ProductTypeMagentoCategory extends MapperAbstract
      *
      * The list is the same for every product of a generation, so it is read once and kept in the feed cache.
      *
-     * @return array<int, int|string>
+     * @return array<int|string, true> keyed by category ID
      * @throws \Magento\Framework\Exception\LocalizedException
      */
     protected function getStoreCategoryIds()
@@ -129,7 +134,7 @@ class ProductTypeMagentoCategory extends MapperAbstract
                 ->addIsActiveFilter()
                 ->addFieldToFilter('path', ['like' => "1/{$rootCategoryId}/%"]);
             // The collection is keyed by row_id on Adobe Commerce, while products refer to category entity IDs.
-            $storeCategoryIds = $storeCategories->getColumnValues('entity_id');
+            $storeCategoryIds = array_fill_keys($storeCategories->getColumnValues('entity_id'), true);
             $this->cache->setCache($cacheKey, $storeCategoryIds);
         }
 

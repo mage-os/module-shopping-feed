@@ -91,7 +91,8 @@ class ProductTypeMagentoCategoryTest extends ModelFramework
 
     public function testMap()
     {
-        $this->expectReturn($this->productMock, 'getCategoryIds', [1,5,6]);
+        // 9 is not one of the store's categories (4 to 7), so its path must never be asked for.
+        $this->expectReturn($this->productMock, 'getCategoryIds', [1,5,6,9]);
         $this->expectReturn($this->adapterMock, 'getProduct', $this->productMock);
         $this->expectReturn($this->adapterMock, 'getStore', $this->storeMock);
         $this->expectReturn($this->adapterMock, 'getFeed', $this->feedMock);
@@ -111,9 +112,10 @@ class ProductTypeMagentoCategoryTest extends ModelFramework
                     return $default;
                 }
                 // Paths are kept in the feed cache; the feed mock has no ID.
+                if (in_array($key, [['feed', null, 'category_path', 1], ['feed', null, 'category_path', 9]])) {
+                    $this->fail('The path of a category was read that is not in the store.');
+                }
                 switch ($key) {
-                    case ['feed', null, 'category_path', 1]:
-                        return [];
                     case ['feed', null, 'category_path', 5]:
                         return ['root', 'category_tst'];
                     default:

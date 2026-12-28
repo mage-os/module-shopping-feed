@@ -76,7 +76,8 @@ class CategoryPathTest extends TestCase
         $cache = new Cache();
         $lists = 0;
         $collections = 0;
-        $mapper = $this->mapper(1000, $cache, $lists, $collections);
+        $loads = 0;
+        $mapper = $this->mapper(1000, $cache, $lists, $collections, $loads);
         $product = function (array $categoryIds, int $storeId) use ($mapper, $cache): string {
             $value = $this->map($mapper, $categoryIds, $storeId);
             // As AdapterAbstract::afterMap() does after every product.
@@ -89,12 +90,14 @@ class CategoryPathTest extends TestCase
         self::assertSame('Shop > Lights', $product([$lights, 999999], 1));
         self::assertSame(1, $lists, 'Three products of one generation need one list of store categories.');
         self::assertSame(3, $collections, 'One list and one path for each of the two categories.');
+        self::assertSame(2, $loads, 'Each of the two categories is loaded once; 999999 is not in the store.');
 
         // A feed of another store view has its own list and paths, and must not get the first one's answers.
         self::assertSame('', $product([$notSecond], $second));
         self::assertSame('Shop > Lights', $product([$lights], $second));
         self::assertSame(2, $lists);
         self::assertSame(5, $collections);
+        self::assertSame(3, $loads, 'Only the category that is active in the second store view is loaded.');
 
         // The generator empties its cache when a run starts, so the next run sees a category that changed.
         $this->setActive($lights, 1, 0);
@@ -103,6 +106,7 @@ class CategoryPathTest extends TestCase
         self::assertSame('', $product([$lights], 1));
         self::assertSame(3, $lists);
         self::assertSame(6, $collections);
+        self::assertSame(3, $loads, 'An inactive category is not in the list, so it is not loaded.');
     }
 
     /** @return array<string, array{int}> */
@@ -119,7 +123,8 @@ class CategoryPathTest extends TestCase
     {
         $lists = 0;
         $collections = 0;
-        $mapper = $this->mapper($rowOffset, new Cache(), $lists, $collections);
+        $loads = 0;
+        $mapper = $this->mapper($rowOffset, new Cache(), $lists, $collections, $loads);
         return $this->map($mapper, $categoryIds, $storeId, 10);
     }
 
@@ -127,9 +132,15 @@ class CategoryPathTest extends TestCase
      * @param int $lists Counts the collections that were asked for their entity IDs, which only the list of
      *                   active store categories is
      * @param int $collections Counts every category collection: the lists, and one for each path that is built
+     * @param int $loads Counts the category models that are created to load one category
      */
-    private function mapper(int $rowOffset, Cache $cache, int &$lists, int &$collections): ProductTypeMagentoCategory
-    {
+    private function mapper(
+        int $rowOffset,
+        Cache $cache,
+        int &$lists,
+        int &$collections,
+        int &$loads
+    ): ProductTypeMagentoCategory {
         $om = Bootstrap::getObjectManager();
         $factory = $this->createMock(CollectionFactory::class);
         $factory->method('create')->willReturnCallback(
@@ -142,10 +153,17 @@ class CategoryPathTest extends TestCase
                 return $collection;
             }
         );
+        $categoryFactory = $this->createMock(\Magento\Catalog\Model\CategoryFactory::class);
+        $categoryFactory->method('create')->willReturnCallback(
+            static function () use ($om, &$loads): \Magento\Catalog\Model\Category {
+                $loads++;
+                return $om->create(\Magento\Catalog\Model\Category::class);
+            }
+        );
         return new ProductTypeMagentoCategory(
             $this->createMock(Logger::class),
             $cache,
-            $om->get(\Magento\Catalog\Model\CategoryFactory::class),
+            $categoryFactory,
             $factory
         );
     }

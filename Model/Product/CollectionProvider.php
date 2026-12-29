@@ -222,12 +222,7 @@ class CollectionProvider
      */
     private function inStore(int $storeId, callable $callback): void
     {
-        $storeManager = $this->storeManager;
-        if ($storeManager === null) {
-            /** @var \Magento\Store\Model\StoreManagerInterface $storeManager */
-            $storeManager = \Magento\Framework\App\ObjectManager::getInstance()
-                ->get(\Magento\Store\Model\StoreManagerInterface::class);
-        }
+        $storeManager = $this->getStoreManager();
         $currentStoreId = (int)$storeManager->getStore()->getId();
         $storeManager->setCurrentStore($storeId);
         try {
@@ -235,6 +230,33 @@ class CollectionProvider
         } finally {
             $storeManager->setCurrentStore($currentStoreId);
         }
+    }
+
+    /**
+     * Code of a website, or of the current one, whose stock Magento uses for the price of a bundle.
+     *
+     * @param int|null $websiteId
+     * @return string
+     */
+    public function getWebsiteCode(?int $websiteId = null): string
+    {
+        return (string)$this->getStoreManager()->getWebsite($websiteId)->getCode();
+    }
+
+    /**
+     * The store manager, also for a 1.3 subclass that does not pass one.
+     *
+     * @return \Magento\Store\Model\StoreManagerInterface
+     */
+    private function getStoreManager(): \Magento\Store\Model\StoreManagerInterface
+    {
+        $storeManager = $this->storeManager;
+        if ($storeManager === null) {
+            /** @var \Magento\Store\Model\StoreManagerInterface $storeManager */
+            $storeManager = \Magento\Framework\App\ObjectManager::getInstance()
+                ->get(\Magento\Store\Model\StoreManagerInterface::class);
+        }
+        return $storeManager;
     }
 
     /**

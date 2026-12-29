@@ -42,6 +42,9 @@ class Api
      */
     protected $resourceConnection;
 
+    /** @var array<string, int> Stock IDs by website code */
+    private $stockIds = [];
+
     /**
      * @param \Magento\Framework\Module\Manager $moduleManager
      * @param \Magento\Framework\ObjectManagerInterface $objectManager
@@ -68,6 +71,27 @@ class Api
     public function isMsiEnabled()
     {
         return $this->moduleManager->isEnabled('Magento_InventoryApi');
+    }
+
+    /**
+     * Whether two websites sell from the same stock, as all do without MSI.
+     *
+     * @param string $websiteCode
+     * @param string $otherWebsiteCode
+     * @return bool
+     */
+    public function isSameStock(string $websiteCode, string $otherWebsiteCode): bool
+    {
+        if ($websiteCode === $otherWebsiteCode || !$this->isMsiEnabled()) {
+            return true;
+        }
+        foreach ([$websiteCode, $otherWebsiteCode] as $code) {
+            if (!isset($this->stockIds[$code])) {
+                $resolver = $this->objectManager->create(\Magento\InventorySalesApi\Api\StockResolverInterface::class);
+                $this->stockIds[$code] = (int)$resolver->execute('website', $code)->getStockId();
+            }
+        }
+        return $this->stockIds[$websiteCode] === $this->stockIds[$otherWebsiteCode];
     }
 
     /**

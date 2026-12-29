@@ -15,7 +15,10 @@ use PHPUnit\Framework\TestCase;
 /**
  * Products without a price index row, with out of stock products left out of the feed.
  *
- * @magentoAppArea crontab
+ * Not in the crontab area: on Magento 2.4.9 the test framework deletes its test modules before open sessions close,
+ * and closing one that was opened in that area then fails the whole run while it reads their configuration.
+ *
+ * @magentoAppArea global
  * @magentoDbIsolation enabled
  * @magentoAppIsolation enabled
  */
@@ -289,9 +292,22 @@ class PriceIndexTest extends TestCase
     }
 
     /**
+     * The stock is the right one here, so only the empty price decides.
+     */
+    public function testBundleWithAnEmptyPriceIsLeftOutOnlyWithoutItsIndexRow(): void
+    {
+        $this->simple('feed-0', 0);
+        $this->bundle('feed-free', 0, [[1, ['feed-0']]]);
+        self::assertSame([['feed-free' => ''], 0], $this->previewPrices('feed-free'), 'Exported as before.');
+
+        $this->removeIndexRow($this->id('feed-free'));
+        self::assertSame([[], 1], $this->previewPrices('feed-free'));
+    }
+
+    /**
      * Magento prices a bundle with the stock of the current website, which is the default one in cron and on the
-     * command line. A bundle that can be bought on the feed's website then has no price. Its price index row decided
-     * whether such a bundle was exported; without one it stays out, as before the index was left-joined.
+     * command line. On a website with another stock the price can then be empty, too high or too low. The price index
+     * row used to decide whether such a bundle was exported; without one it stays out, as before the left join.
      *
      * @magentoDbIsolation disabled
      * @magentoDataFixture Magento_InventoryApi::Test/_files/sources.php
@@ -300,56 +316,79 @@ class PriceIndexTest extends TestCase
      * @magentoDataFixture Magento_InventorySalesApi::Test/_files/websites_with_stores.php
      * @magentoDataFixture Magento_InventorySalesApi::Test/_files/stock_website_sales_channels.php
      */
-    public function testBundleWithoutAPriceAndWithoutAnIndexRowIsLeftOutOnAWebsiteWithItsOwnStock(): void
+    public function testBundleWithoutAnIndexRowIsLeftOutOnAWebsiteWithItsOwnStock(): void
     {
         $store = Bootstrap::getObjectManager()->get(\Magento\Store\Api\StoreRepositoryInterface::class)
             ->get('store_for_us_website');
         $this->storeId = (int)$store->getId();
         $this->websiteIds = [1, (int)$store->getWebsiteId()];
+        $components = ['feed-west-3' => 3, 'feed-west-8' => 8, 'feed-west-10' => 10];
+        $bundles = ['feed-west-kit', 'feed-west-choice', 'feed-west-fixed'];
+        $skus = array_merge($bundles, array_keys($components));
         try {
-            $this->simple('feed-west-8', 8);
+            foreach ($components as $sku => $price) {
+                $this->simple($sku, $price);
+            }
             // Shipped separately: only then can a component have a source of its own.
             $this->bundle('feed-west-kit', 0, [[1, ['feed-west-8']]], null, 0, 1);
-            $this->sourceItem('us-1', 'feed-west-8', 100);
-            $this->sourceItem('us-1', 'feed-west-kit', 100);
-            $this->index('feed-west-8', 'feed-west-kit');
-            $complete = [['feed-west-kit' => '8.00 USD'], 0];
-            self::assertSame($complete, $this->previewPrices('feed-west-kit'));
-
-            $this->removeIndexRow($this->id('feed-west-kit'));
-            self::assertSame($complete, $this->previewPrices('feed-west-kit'), 'Its own row is not used.');
-
-            // Sold out on the default stock only: it can still be bought on the feed's website.
-            $this->sourceItem('default', 'feed-west-8', 0);
-            $this->index('feed-west-8', 'feed-west-kit');
+            $this->bundle('feed-west-choice', 0, [[1, ['feed-west-8', 'feed-west-10']]], null, 0, 1);
+            $this->bundle('feed-west-fixed', 1, [[1, ['feed-west-3']]], 10, 0, 1);
+            foreach ($skus as $sku) {
+                $this->sourceItem('us-1', $sku, 100);
+            }
+            $this->index(...$skus);
             self::assertSame(
-                [['feed-west-kit' => ''], 0],
-                $this->previewPrices('feed-west-kit'),
-                'With its index row the bundle is exported as before, without a price.'
+                ['feed-west-kit' => '8.00 USD', 'feed-west-choice' => '8.00 USD', 'feed-west-fixed' => '13.00 USD'],
+                $this->bundlePrices($bundles)
             );
 
-            $this->removeIndexRow($this->id('feed-west-kit'));
-            self::assertSame([[], 1], $this->previewPrices('feed-west-kit'));
+            // Sold out on the default stock only: they can still be bought on the feed's website.
+            $this->sourceItem('default', 'feed-west-3', 0);
+            $this->sourceItem('default', 'feed-west-8', 0);
+            $this->index(...$skus);
+            self::assertSame(
+                ['feed-west-kit' => '', 'feed-west-choice' => '10.00 USD', 'feed-west-fixed' => '10.00 USD'],
+                $this->bundlePrices($bundles),
+                'With their index rows the bundles are exported as before, with a wrong price.'
+            );
+
+            foreach ($bundles as $sku) {
+                $this->removeIndexRow($this->id($sku));
+                self::assertSame([[], 1], $this->previewPrices($sku), $sku);
+            }
             self::assertSame(
                 [['feed-west-8' => '8.00 USD'], 1],
                 $this->previewPrices('feed-west-kit', ['bundle_associated_products_mode' => 2]),
                 'Its component keeps its row.'
             );
             self::assertSame(
-                [['feed-west-kit' => ''], 0],
-                $this->previewPrices('feed-west-kit', ['filters_add_out_of_stock' => 1]),
+                [['feed-west-choice' => '10.00 USD'], 0],
+                $this->previewPrices('feed-west-choice', ['filters_add_out_of_stock' => 1]),
                 'With out of stock products the index was never joined, so nothing changes.'
             );
             self::assertSame(
-                ['feed-west-kit'],
-                array_column($this->previewSku('feed-west-kit', ['columns_product_columns' => [
+                ['feed-west-choice'],
+                array_column($this->previewSku('feed-west-choice', ['columns_product_columns' => [
                     ['column' => 'sku', 'attribute' => 'sku', 'param' => '', 'order' => 0],
                 ]])[0], 'sku'),
-                'A feed without its price has nothing to leave empty.'
+                'A feed that does not read its price has nothing to get wrong.'
             );
         } finally {
-            $this->deleteProductsAndFeeds('feed-west-kit', 'feed-west-8');
+            $this->deleteProductsAndFeeds(...$skus);
         }
+    }
+
+    /**
+     * @param string[] $skus
+     * @return array<int|string, string>
+     */
+    private function bundlePrices(array $skus): array
+    {
+        $prices = [];
+        foreach ($skus as $sku) {
+            $prices += $this->previewPrices($sku)[0];
+        }
+        return $prices;
     }
 
     /** @return array<string, array{int}> */
@@ -571,8 +610,10 @@ class PriceIndexTest extends TestCase
         $registry = $om->get(\Magento\Framework\Registry::class);
         $registry->unregister('isSecureArea');
         $registry->register('isSecureArea', true);
+        $ids = [];
         foreach ($skus as $sku) {
             try {
+                $ids[] = $this->id($sku);
                 $om->get(ProductRepositoryInterface::class)->deleteById($sku);
             } catch (\Magento\Framework\Exception\NoSuchEntityException $exception) {
                 continue;
@@ -580,9 +621,20 @@ class PriceIndexTest extends TestCase
         }
         $registry->unregister('isSecureArea');
         $registry->register('isSecureArea', false);
-        // Magento removes the source items of a deleted product in a queue consumer, which does not run here.
+        // Magento removes the source items of a deleted product in a queue consumer, which does not run here. Its
+        // index rows stay as well, and a later fixture can use the same product ID.
         $resource = $om->get(ResourceConnection::class);
-        $resource->getConnection()->delete($resource->getTableName('inventory_source_item'), ['sku IN (?)' => $skus]);
+        $connection = $resource->getConnection();
+        $connection->delete($resource->getTableName('inventory_source_item'), ['sku IN (?)' => $skus]);
+        if ($ids !== []) {
+            foreach ([
+                'cataloginventory_stock_status' => 'product_id',
+                'catalog_product_index_eav' => 'entity_id',
+                'catalog_product_index_price' => 'entity_id',
+            ] as $table => $column) {
+                $connection->delete($resource->getTableName($table), [$column . ' IN (?)' => $ids]);
+            }
+        }
         foreach ($this->feedIds as $feedId) {
             $om->create(Feed::class)->load($feedId)->delete();
         }

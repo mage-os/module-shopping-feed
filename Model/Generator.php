@@ -546,6 +546,17 @@ class Generator extends DataObject
     }
 
     /**
+     * Code of a website, or of the current one, whose stock Magento uses for the price of a bundle.
+     *
+     * @param int|null $websiteId
+     * @return string
+     */
+    public function getWebsiteCode(?int $websiteId = null): string
+    {
+        return $this->collectionProvider->getWebsiteCode($websiteId);
+    }
+
+    /**
      * The bundle selections of which the feed's store has enough stock for the bundle.
      *
      * @param \Magento\Bundle\Model\ResourceModel\Selection\Collection $selections

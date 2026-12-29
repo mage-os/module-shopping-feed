@@ -15,7 +15,10 @@ use MageOS\ShoppingFeed\Model\Generator\Queue;
 use PHPUnit\Framework\TestCase;
 
 /**
- * @magentoAppArea crontab
+ * Not in the crontab area: on Magento 2.4.9 the test framework deletes its test modules before open sessions close,
+ * and closing one that was opened in that area then fails the whole run while it reads their configuration.
+ *
+ * @magentoAppArea global
  * @magentoDbIsolation enabled
  * @magentoAppIsolation enabled
  */

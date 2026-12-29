@@ -443,7 +443,7 @@ class ModelFramework extends CompatibilityTestCase
 
         $this->categoryCollectionProvider = $this->getModelMock(
             'MageOS\ShoppingFeed\Model\Product\Category\CollectionProvider',
-            ['getCategories', 'addFieldToFilter', 'exportToArray', 'addAttributeToSelect', 'addIsActiveFilter',
+            ['getCategories', 'addFieldToFilter', 'getColumnValues', 'addAttributeToSelect', 'addIsActiveFilter',
             'setStoreId', 'addPathFilter', 'addLevelFilter', 'addAttributeToSort']
         );
 

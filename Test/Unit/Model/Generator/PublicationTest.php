@@ -184,6 +184,7 @@ class PublicationTest extends TestCase
             'batch' => $batch,
             'fileDriver' => new File(),
             'logger' => $this->createMock(Logger::class),
+            'eventManager' => $this->createMock(\Magento\Framework\Event\ManagerInterface::class),
             'countProductsExported' => $exported,
             'currentIteration' => min($total, 7),
         ] as $name => $value) {

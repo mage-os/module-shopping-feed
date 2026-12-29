@@ -271,6 +271,7 @@ Acceptance: source rows, store codes, quantities, availability, and parent or ch
 - [ ] Confirm store, product, coupon, date, and redemption restrictions match the source rule.
 - [ ] Test promotion date output when the store timezone is absent; 1.2.4 must use UTC rather than fail during generation.
 - [ ] Upload to a non-serving Promotions data source and record diagnostics.
+- [ ] Upload a matching pair, use **Submit as new promotion**, then set a filter that matches nothing and generate. Confirm that both published files and both uploaded files are unchanged. Remove the filter, generate again and confirm that both uploaded files have the new promotion ID. Repeat in batch mode with a separate process for each batch.
 
 Acceptance: the promotion file and product promotion IDs agree, saved settings persist, and no inactive or ineligible rule is exported.
 

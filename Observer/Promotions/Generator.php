@@ -79,7 +79,9 @@ class Generator implements ObserverInterface
     }
 
     /**
-     * Write the Google promotions file for the feed when its promotion data changed
+     * Stage the Google promotions file for the feed when its promotion data changed
+     *
+     * The Publisher observer publishes it with the product file of the same generation.
      *
      * @param EventObserver $observer
      * @return $this
@@ -112,7 +114,7 @@ class Generator implements ObserverInterface
         $file = $this->provider->getPromotionFile();
 
         $fileLines = [];
-        if (!isset($config['hash']) || $config['hash'] != $hash || !$this->fileDriver->isExists($file)) {
+        if (!isset($config['hash']) || $config['hash'] != $hash || !$this->provider->hasFileFor($hash)) {
             $this->provider->clearPromotionCache();
             $this->map->setProvider($this->provider);
 
@@ -132,25 +134,21 @@ class Generator implements ObserverInterface
         }
 
         if (!empty($fileOutput)) {
-            $this->writePromotionFile($file, $fileOutput);
+            $this->writePromotionFile($this->provider->getStagedFile(), $fileOutput);
 
             // A non-empty output always contains the header line, so exclude it from the count.
             $linesCount = count($fileLines) - 1;
+            // Before the hash: a run that stops in between builds the file again.
+            $this->provider->setStaged($hash, $linesCount);
             if ($linesCount) {
                 // Save the new hash so we don't regenerate the feed if no changes were made.
                 $config['hash'] = $hash;
                 $feed = $this->promotionsCollection->updatePromotionsData($feed, $config);
                 // Update the provider feed to take new config
                 $this->provider->setFeed($feed);
-                // Notify ftp uploads
-                $this->provider->setFileCreated();
             }
 
-            $generator->getLogger()->info(sprintf('Added %d lines | in %s', $linesCount, $file));
-            $feed->saveMessages([
-                'promotion_file' => $this->provider->getPromotionFile(),
-                'promotion_added' => $linesCount
-            ]);
+            $generator->getLogger()->info(sprintf('Added %d lines | for %s', $linesCount, $file));
         } else {
             $generator->getLogger()->info(sprintf('No changes | in %s', $file));
         }
@@ -158,7 +156,7 @@ class Generator implements ObserverInterface
     }
 
     /**
-     * Replace a promotion feed only after the complete new file has been written.
+     * Replace a promotions file only after the complete new file has been written.
      *
      * @param string $file
      * @param string $contents

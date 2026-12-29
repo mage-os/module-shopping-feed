@@ -47,14 +47,26 @@ class Uploader implements ObserverInterface
     }
 
     /**
-     * Upload the newly created promotions file, gzipped when the upload asks for it
+     * Upload the promotions file, gzipped when the upload asks for it, until the destination has received it
+     *
+     * It follows a successful upload of the product file, whose rows refer to these promotions.
      *
      * @param EventObserver $observer
      * @return void
      */
     public function execute(EventObserver $observer)
     {
-        if ($this->provider->isFileCreated()) {
+        $feed = $observer->getEvent()->getData('feed');
+        if (!$observer->getEvent()->getData('result')
+            || $feed->getData('type') !== 'google_shopping'
+            || !$feed->getConfig('promotions_enabled')
+        ) {
+            return;
+        }
+
+        $this->provider->setFeed($feed);
+        $uploadId = (int)$observer->getEvent()->getData('upload')->getId();
+        if ($this->provider->isUploadPending($uploadId)) {
             $generator = $observer->getEvent()->getData('generator');
             $uploader = $observer->getEvent()->getData('uploader');
             $upload = $observer->getEvent()->getData('upload');
@@ -69,6 +81,7 @@ class Uploader implements ObserverInterface
                 $result = $uploader->upload($file);
 
                 if ($result) {
+                    $this->provider->setUploaded($uploadId);
                     $generator->getLogger()->info(
                         sprintf("File %s uploaded to %s:%s", $file, $upload->getHost(), $upload->getPath())
                     );

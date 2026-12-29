@@ -58,13 +58,15 @@ The file includes promotion ID, product applicability, title, effective dates, d
 
 ## Change detection
 
-The module hashes the saved promotion configuration. If the configuration has not changed and the existing file is still present, it does not rebuild or re-upload the companion file.
+The module hashes the saved promotion configuration. If the configuration has not changed and the existing file is still present, it does not rebuild the companion file.
+
+After 1.3.0, a changed companion file is first written next to the published one as `.<feed_id>.tmp`. It replaces the published file when the product file of the same generation is published. If that generation fails, both published files stay as they were and the next successful run publishes both. Up to 1.3.0 the companion file was replaced at the start of the run.
 
 Use **Submit as new promotion** when an already approved promotion must receive incremented IDs. Save the feed after incrementing, then generate again.
 
 ## Upload behavior
 
-When a new Promotions file is created, it uses the Google Shopping feed's configured upload destination. If gzip is enabled for that destination, the module compresses the Promotions file for transfer and removes the temporary gzip file afterward.
+The Promotions file uses the Google Shopping feed's configured upload destinations. After 1.3.0, each destination receives it after a successful upload of the product file, once for every change. If that transfer fails, or the generation stops before it, the next successful run sends the file. Up to 1.3.0 only the run that created the file uploaded it. If gzip is enabled for a destination, the module compresses the Promotions file for transfer and removes the temporary gzip file afterward.
 
 ## Verification
 

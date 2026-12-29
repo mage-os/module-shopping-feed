@@ -1,0 +1,42 @@
+<?php
+declare(strict_types=1);
+
+namespace MageOS\ShoppingFeed\Observer\Promotions;
+
+use Magento\Framework\Event\Observer as EventObserver;
+use Magento\Framework\Event\ObserverInterface;
+use MageOS\ShoppingFeed\Model\Promotions\Provider;
+
+/**
+ * Publish the promotions prepared for this generation right before its product file.
+ */
+class Publisher implements ObserverInterface
+{
+    /**
+     * @param Provider $provider
+     */
+    public function __construct(private Provider $provider)
+    {
+    }
+
+    /**
+     * Replace the published promotions file with the staged one, when there is one
+     *
+     * @param EventObserver $observer
+     * @return void
+     */
+    public function execute(EventObserver $observer)
+    {
+        $feed = $observer->getEvent()->getData('feed');
+        if (!$feed->getConfig('promotions_enabled')) {
+            return;
+        }
+
+        $this->provider->setFeed($feed);
+        if ($this->provider->publishStagedFile()) {
+            $observer->getEvent()->getData('generator')->getLogger()->info(
+                sprintf('Published promotions in %s', $this->provider->getPromotionFile())
+            );
+        }
+    }
+}

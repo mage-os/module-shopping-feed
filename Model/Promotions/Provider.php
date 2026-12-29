@@ -2,6 +2,8 @@
 
 namespace MageOS\ShoppingFeed\Model\Promotions;
 
+use MageOS\ShoppingFeed\Model\Generator;
+
 class Provider
 {
     public const MAX_PROMOTION_DAYS = 183;
@@ -77,11 +79,6 @@ class Provider
     private int $cacheBatchDepth = 0;
 
     /**
-     * @var bool
-     */
-    protected $fileCreated = false;
-
-    /**
      * @param \Magento\Framework\Json\Helper\Data $helper
      * @param \Magento\Store\Model\StoreManagerInterface $storeManager
      * @param \Magento\Quote\Model\Quote\ItemFactory $quoteItem
@@ -130,7 +127,6 @@ class Provider
         $this->feed = $feed;
         $this->hashCache = null;
         $this->hashCacheKey = null;
-        $this->fileCreated = false;
         return $this;
     }
 
@@ -165,24 +161,105 @@ class Provider
     }
 
     /**
-     * Whether the promotions file was created in this run.
+     * Absolute path of the promotions file that waits for the product file of the same generation.
      *
-     * @return bool
+     * @return string
      */
-    public function isFileCreated()
+    public function getStagedFile(): string
     {
-        return $this->fileCreated;
+        return sprintf(Generator::PARTIAL_FILE, $this->getPromotionFile(), (int)$this->getFeed()->getId());
     }
 
     /**
-     * Mark the promotions file as created in this run.
+     * Record the staged file in the feed, so another worker can publish it.
      *
-     * @return $this
+     * @param string $hash settings the file was built from
+     * @param int $rows
+     * @return void
      */
-    public function setFileCreated()
+    public function setStaged(string $hash, int $rows): void
     {
-        $this->fileCreated = true;
-        return $this;
+        $this->getFeed()->saveMessages(['promotion_staged' => ['hash' => $hash, 'rows' => $rows]]);
+    }
+
+    /**
+     * Whether the file that this generation will leave published was built from these settings.
+     *
+     * @param string $hash
+     * @return bool
+     */
+    public function hasFileFor(string $hash): bool
+    {
+        $messages = $this->getFeed()->getMessages() ?: [];
+        $staged = $messages['promotion_staged'] ?? null;
+        if (is_array($staged)) {
+            return ($staged['hash'] ?? null) === $hash && $this->fileDriver->isExists($this->getStagedFile());
+        }
+        // 1.3.0 and earlier did not record what they published.
+        return ($messages['promotion_published'] ?? $hash) === $hash
+            && $this->fileDriver->isExists($this->getPromotionFile());
+    }
+
+    /**
+     * Replace the published promotions file with the staged one.
+     *
+     * @return bool false when nothing was staged
+     */
+    public function publishStagedFile(): bool
+    {
+        $staged = ($this->getFeed()->getMessages() ?: [])['promotion_staged'] ?? null;
+        if (!is_array($staged)) {
+            return false;
+        }
+        $file = $this->getPromotionFile();
+        $this->fileDriver->rename($this->getStagedFile(), $file);
+        $this->getFeed()->saveMessages([
+            'promotion_staged' => null,
+            'promotion_published' => $staged['hash'] ?? null,
+            'promotion_file' => $file,
+            'promotion_added' => (int)($staged['rows'] ?? 0),
+        ]);
+        return true;
+    }
+
+    /**
+     * Whether an upload destination still has to receive the published promotions file.
+     *
+     * @param int $uploadId
+     * @return bool
+     */
+    public function isUploadPending(int $uploadId): bool
+    {
+        $hash = $this->getSavedHash();
+        $messages = $this->getFeed()->getMessages() ?: [];
+        return $hash !== null
+            && ($messages['promotion_published'] ?? $hash) === $hash
+            && ($messages['promotion_uploaded'][$uploadId] ?? null) !== $hash
+            && $this->fileDriver->isExists($this->getPromotionFile());
+    }
+
+    /**
+     * Record that an upload destination has the published promotions file.
+     *
+     * @param int $uploadId
+     * @return void
+     */
+    public function setUploaded(int $uploadId): void
+    {
+        $uploaded = ($this->getFeed()->getMessages() ?: [])['promotion_uploaded'] ?? [];
+        $uploaded[$uploadId] = $this->getSavedHash();
+        $this->getFeed()->saveMessages(['promotion_uploaded' => $uploaded]);
+    }
+
+    /**
+     * Hash of the last promotion settings with at least one promotion.
+     *
+     * @return string|null
+     */
+    private function getSavedHash(): ?string
+    {
+        $config = $this->getFeed()->getConfig('promotions_provider_widget');
+        return is_array($config) && isset($config['hash']) ? (string)$config['hash'] : null;
     }
 
     /**

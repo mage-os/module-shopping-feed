@@ -956,12 +956,18 @@ class Generator extends DataObject
     /**
      * Moves the feed file to it's final location after being generated in a temporary location.
      *
+     * Companion files are published first: a product row must not refer to a promotion that is not there yet.
+     *
      * Removes queue since we are done with generation
      *
      * @return Generator
      */
     protected function moveFeedFile()
     {
+        $this->eventManager->dispatch(
+            sprintf('mageos_shopping_feed_before_publish_%s', $this->feed->getData('type')),
+            ['generator' => $this, 'feed' => $this->feed]
+        );
         $this->fileDriver->rename($this->getTemporaryFile(), $this->getFeedFile());
         $this->removeQueue();
         $this->getLogger()->debug(
@@ -1003,6 +1009,7 @@ class Generator extends DataObject
                         'mageos_shopping_feed_upload_after',
                         [
                         'generator' => $this,
+                        'feed' => $this->feed,
                         'uploader' => $uploader,
                         'upload' => $upload,
                         'result' => $result

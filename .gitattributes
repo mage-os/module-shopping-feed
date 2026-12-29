@@ -6,6 +6,9 @@
 # CI validators, Node harnesses, and the maintainer-reviewed 2.4.7 backport,
 # which the compatibility guide says to copy from the repository.
 /dev export-ignore
+# Unreleased changelog entries, one file per pull request. A release merges
+# them into CHANGELOG.md, which the archive does carry.
+/changelog.d export-ignore
 /ACCEPTANCE-TEST-PLAN.md export-ignore
 /CONTRIBUTING.md export-ignore
 /.gitattributes export-ignore

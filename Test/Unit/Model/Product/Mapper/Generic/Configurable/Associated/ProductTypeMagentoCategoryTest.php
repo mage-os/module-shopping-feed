@@ -57,7 +57,7 @@ class ProductTypeMagentoCategoryTest extends ModelFramework
         $this->expectReturn($this->adapterMock, 'getFeed', $this->feedMock);
         $this->expectReturn($this->adapterMock, 'getProduct', $this->productMock);
         $this->expectReturn($this->feedMock, 'getConfig', []);
-        $this->expectReturn($this->categoryCollectionProvider, 'exportToArray', []);
+        $this->expectReturn($this->categoryCollectionProvider, 'getColumnValues', []);
         $this->expectReturn($this->productMock, 'getCategoryCollection', $this->categoryCollectionProvider);
         $this->expectSelf($this->categoryCollectionProvider, 'addFieldToFilter');
 

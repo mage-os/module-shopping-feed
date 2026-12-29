@@ -212,7 +212,7 @@ class GeneratorTest extends ModelFramework
         ]);
         $mode = !$batchEnabled || $newBatch ? 'w' : 'a';
         $this->fileDriverMock->expects($this->once())->method('fileOpen')
-            ->with('/tmp/feed.txt.tmp', $mode)->willReturn('handle');
+            ->with('/tmp/feed.txt.0.tmp', $mode)->willReturn('handle');
         $this->fileDriverMock->expects($expectBom ? $this->once() : $this->never())->method('fileWrite')
             ->with('handle', \MageOS\ShoppingFeed\Model\Generator::UTF8_BOM);
         $this->createModel();
@@ -270,7 +270,7 @@ class GeneratorTest extends ModelFramework
             ['enabled' => true, 'offset' => 100] + ($change === 'no_counts' ? [] : ['exported' => 0])
         );
         $this->objectData['batch'] = $batch;
-        $driver->method('isExists')->with('/tmp/feed.xml.tmp')->willReturn($partialFileExists);
+        $driver->method('isExists')->with('/tmp/feed.xml.0.tmp')->willReturn($partialFileExists);
         // The published file is only replaced after a complete run.
         $driver->expects($this->never())->method('rename');
         $this->createModel();
@@ -284,6 +284,11 @@ class GeneratorTest extends ModelFramework
             $store = 2;
         } elseif ($change === 'name') {
             $name = 'Renamed feed';
+        } elseif ($change === 'version') {
+            // 1.3.0 signs the feed file. Its rows are in another partial file than the one that exists here.
+            $batch->setData('output_signature', hash('sha256', (string)json_encode(
+                ['/tmp/feed.xml', null, (string)$store, $settings->getData(), $name]
+            )));
         }
 
         (new \ReflectionMethod($model, 'prepareBatchResume'))->invoke($model);
@@ -300,7 +305,8 @@ class GeneratorTest extends ModelFramework
             'store view changed' => ['store', true, 0],
             'feed name changed' => ['name', true, 0],
             'partial file missing' => ['', false, 0],
-            'checkpoint of 1.3.0 without row counts' => ['no_counts', true, 0],
+            'checkpoint of 1.3.0' => ['version', true, 0],
+            'checkpoint without row counts' => ['no_counts', true, 0],
         ];
     }
 

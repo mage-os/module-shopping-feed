@@ -74,6 +74,23 @@ class FileRenderingTest extends TestCase
         self::assertStringContainsString('rel="noopener"', $html);
     }
 
+    public function testProgressIsShownWhileOnlyThePartialFileOfTheFeedExists(): void
+    {
+        $file = $this->root . '/' . $this->relative;
+        rename($file, $file . '.1.tmp');
+        $messages = ['file' => $this->relative, 'store_id' => 2, 'added' => 2, 'exported' => 2, 'skipped' => 0];
+        $column = (new ObjectManager($this))->getObject(File::class, $this->dependencies($messages));
+        self::assertInstanceOf(File::class, $column);
+        $column->setName('file');
+
+        $items = [['id' => 1, 'store_id' => 2], ['id' => 2, 'store_id' => 2]];
+        $result = $column->prepareDataSource(['data' => ['items' => $items]])['data']['items'];
+
+        self::assertStringContainsString('processed 2 products', $result[0]['file']);
+        self::assertStringNotContainsString('href', $result[0]['file']);
+        self::assertStringNotContainsString('processed', $result[1]['file'], 'Another feed has its own file.');
+    }
+
     public function testPromotionLinkNeverExposesFilesOutsideMedia(): void
     {
         $messages = ['promotion_file' => $this->root . '/private.txt', 'promotion_added' => 1];

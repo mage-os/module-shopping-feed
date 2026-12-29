@@ -29,12 +29,12 @@ class PublicationTest extends TestCase
     {
         $this->file = (string)tempnam(sys_get_temp_dir(), 'shopping-feed-publication-');
         file_put_contents($this->file, 'published');
-        file_put_contents($this->file . '.tmp', 'new');
+        file_put_contents($this->file . '.7.tmp', 'new');
     }
 
     protected function tearDown(): void
     {
-        foreach ([$this->file, $this->file . '.tmp'] as $file) {
+        foreach ([$this->file, $this->file . '.7.tmp'] as $file) {
             if (is_file($file)) {
                 unlink($file);
             }
@@ -88,7 +88,7 @@ class PublicationTest extends TestCase
         $this->publish($this->generator($feed, new Batch(), 7, 1));
 
         self::assertSame('new', file_get_contents($this->file));
-        self::assertFileDoesNotExist($this->file . '.tmp');
+        self::assertFileDoesNotExist($this->file . '.7.tmp');
     }
 
     public function testUnfinishedBatchWithoutRowsIsNotAFailure(): void

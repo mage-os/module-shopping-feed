@@ -92,42 +92,50 @@ class RecoveryTest extends TestCase
         $logger->expects(self::once())->method('error')->with(self::stringContains('status not saved'));
         $file = tempnam(sys_get_temp_dir(), 'shopping-feed-failure-');
         file_put_contents($file, 'published');
-        file_put_contents($file . '.tmp', 'partial');
+        file_put_contents($file . '.7.tmp', 'partial');
         $generator = $this->generator(new Batch(['enabled' => true, 'offset' => 5]), $queue);
         foreach (['feed' => $feed, 'logger' => $logger] as $key => $value) {
             (new \ReflectionProperty($generator, $key))->setValue($generator, $value);
         }
-        $handle = fopen($file . '.tmp', 'a');
+        $handle = fopen($file . '.7.tmp', 'a');
         $generator->setData('feed_file', $file)->setData('temporary_handle', $handle);
         try {
             $generator->fail();
             self::assertFalse(is_resource($handle));
-            self::assertFileDoesNotExist($file . '.tmp');
+            self::assertFileDoesNotExist($file . '.7.tmp');
             self::assertSame('published', file_get_contents($file));
         } finally {
-            if (is_file($file . '.tmp')) {
-                unlink($file . '.tmp');
+            if (is_file($file . '.7.tmp')) {
+                unlink($file . '.7.tmp');
             }
             unlink($file);
         }
     }
 
-    public function testFailureBeforeOpeningOutputKeepsAPartialFileOfAnotherFeed(): void
+    public function testFailureRemovesOnlyThePartialFileOfItsOwnFeed(): void
     {
         $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
         $feed->method('getId')->willReturn(7);
         $queue = $this->getMockBuilder(Queue::class)->disableOriginalConstructor()->onlyMethods(['delete'])->getMock();
         $file = tempnam(sys_get_temp_dir(), 'shopping-feed-shared-');
-        file_put_contents($file . '.tmp', 'checkpoint of a feed with the same file name');
-        $generator = $this->generator(new Batch(['enabled' => true, 'offset' => 0]), $queue);
+        $own = $file . '.7.tmp';
+        $other = $file . '.8.tmp';
+        file_put_contents($own, 'checkpoint of this feed');
+        file_put_contents($other, 'checkpoint of a feed with the same file name');
+        // The run failed before it opened its output, with an offset from the previous batch.
+        $generator = $this->generator(new Batch(['enabled' => true, 'offset' => 5]), $queue);
         (new \ReflectionProperty($generator, 'feed'))->setValue($generator, $feed);
         $generator->setData('feed_file', $file);
         try {
             $generator->fail();
-            self::assertFileExists($file . '.tmp');
+            self::assertFileDoesNotExist($own);
+            self::assertFileExists($other);
         } finally {
-            unlink($file . '.tmp');
-            unlink($file);
+            foreach ([$own, $other, $file] as $path) {
+                if (is_file($path)) {
+                    unlink($path);
+                }
+            }
         }
     }
 
@@ -193,18 +201,19 @@ class RecoveryTest extends TestCase
         $batch = new Batch(['enabled' => true, 'offset' => 500, 'limit' => 100]);
         $queue->setBatch($batch)->setRunning();
         $file = tempnam(sys_get_temp_dir(), 'shopping-feed-recovery-');
-        file_put_contents($file . '.tmp', "old batch\npartial row\n");
+        $partial = $file . '.0.tmp';
+        file_put_contents($partial, "old batch\npartial row\n");
         $generator = $this->generator($batch, $queue);
         $generator->setData('feed_file', $file);
         try {
             $handle = (new \ReflectionMethod($generator, 'getTemporaryHandle'))->invoke($generator);
             fwrite($handle, "new batch\n");
             (new \ReflectionMethod($generator, 'closeTemporaryHandle'))->invoke($generator);
-            $this->assertSame(Generator::UTF8_BOM . "new batch\n", file_get_contents($file . '.tmp'));
+            $this->assertSame(Generator::UTF8_BOM . "new batch\n", file_get_contents($partial));
         } finally {
             (new \ReflectionMethod($generator, 'closeTemporaryHandle'))->invoke($generator);
             (new \ReflectionProperty($generator, 'batch'))->setValue($generator, null);
-            unlink($file . '.tmp');
+            unlink($partial);
             unlink($file);
         }
     }

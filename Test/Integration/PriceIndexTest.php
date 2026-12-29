@@ -21,6 +21,15 @@ use PHPUnit\Framework\TestCase;
  */
 class PriceIndexTest extends TestCase
 {
+    /** @var int Store of the feeds a test generates */
+    private $storeId = 1;
+
+    /** @var int[] Websites of the products a test creates */
+    private $websiteIds = [1];
+
+    /** @var int[] Feeds saved by a test that runs without database isolation */
+    private $feedIds = [];
+
     /**
      * @magentoDataFixture Magento/Catalog/_files/product_simple.php
      */
@@ -279,6 +288,70 @@ class PriceIndexTest extends TestCase
         );
     }
 
+    /**
+     * Magento prices a bundle with the stock of the current website, which is the default one in cron and on the
+     * command line. A bundle that can be bought on the feed's website then has no price. Its price index row decided
+     * whether such a bundle was exported; without one it stays out, as before the index was left-joined.
+     *
+     * @magentoDbIsolation disabled
+     * @magentoDataFixture Magento_InventoryApi::Test/_files/sources.php
+     * @magentoDataFixture Magento_InventoryApi::Test/_files/stocks.php
+     * @magentoDataFixture Magento_InventoryApi::Test/_files/stock_source_links.php
+     * @magentoDataFixture Magento_InventorySalesApi::Test/_files/websites_with_stores.php
+     * @magentoDataFixture Magento_InventorySalesApi::Test/_files/stock_website_sales_channels.php
+     */
+    public function testBundleWithoutAPriceAndWithoutAnIndexRowIsLeftOutOnAWebsiteWithItsOwnStock(): void
+    {
+        $store = Bootstrap::getObjectManager()->get(\Magento\Store\Api\StoreRepositoryInterface::class)
+            ->get('store_for_us_website');
+        $this->storeId = (int)$store->getId();
+        $this->websiteIds = [1, (int)$store->getWebsiteId()];
+        try {
+            $this->simple('feed-west-8', 8);
+            // Shipped separately: only then can a component have a source of its own.
+            $this->bundle('feed-west-kit', 0, [[1, ['feed-west-8']]], null, 0, 1);
+            $this->sourceItem('us-1', 'feed-west-8', 100);
+            $this->sourceItem('us-1', 'feed-west-kit', 100);
+            $this->index('feed-west-8', 'feed-west-kit');
+            $complete = [['feed-west-kit' => '8.00 USD'], 0];
+            self::assertSame($complete, $this->previewPrices('feed-west-kit'));
+
+            $this->removeIndexRow($this->id('feed-west-kit'));
+            self::assertSame($complete, $this->previewPrices('feed-west-kit'), 'Its own row is not used.');
+
+            // Sold out on the default stock only: it can still be bought on the feed's website.
+            $this->sourceItem('default', 'feed-west-8', 0);
+            $this->index('feed-west-8', 'feed-west-kit');
+            self::assertSame(
+                [['feed-west-kit' => ''], 0],
+                $this->previewPrices('feed-west-kit'),
+                'With its index row the bundle is exported as before, without a price.'
+            );
+
+            $this->removeIndexRow($this->id('feed-west-kit'));
+            self::assertSame([[], 1], $this->previewPrices('feed-west-kit'));
+            self::assertSame(
+                [['feed-west-8' => '8.00 USD'], 1],
+                $this->previewPrices('feed-west-kit', ['bundle_associated_products_mode' => 2]),
+                'Its component keeps its row.'
+            );
+            self::assertSame(
+                [['feed-west-kit' => ''], 0],
+                $this->previewPrices('feed-west-kit', ['filters_add_out_of_stock' => 1]),
+                'With out of stock products the index was never joined, so nothing changes.'
+            );
+            self::assertSame(
+                ['feed-west-kit'],
+                array_column($this->previewSku('feed-west-kit', ['columns_product_columns' => [
+                    ['column' => 'sku', 'attribute' => 'sku', 'param' => '', 'order' => 0],
+                ]])[0], 'sku'),
+                'A feed without its price has nothing to leave empty.'
+            );
+        } finally {
+            $this->deleteProductsAndFeeds('feed-west-kit', 'feed-west-8');
+        }
+    }
+
     /** @return array<string, array{int}> */
     public static function stockSettings(): array
     {
@@ -296,7 +369,7 @@ class PriceIndexTest extends TestCase
         ?object $memory = null
     ): array {
         $feed = Bootstrap::getObjectManager()->create(Feed::class);
-        $feed->setType('generic')->setStoreId(1)->setName('Price index')->setStatus(0)->setUseMicrodata(0)
+        $feed->setType('generic')->setStoreId($this->storeId)->setName('Price index')->setStatus(0)->setUseMicrodata(0)
             ->setSchedules([])->setUploads([]);
         $feed->getConfig()->addData($config + [
             'filters_add_out_of_stock' => $addOutOfStock,
@@ -308,6 +381,7 @@ class PriceIndexTest extends TestCase
             ],
         ]);
         $feed->save();
+        $this->feedIds[] = (int)$feed->getId();
         // Magento keeps the amounts of a bundle for the rest of the process; every generation starts without them.
         /** @var \Magento\TestFramework\ObjectManager $om */
         $om = Bootstrap::getObjectManager();
@@ -354,7 +428,8 @@ class PriceIndexTest extends TestCase
     private function simple(string $sku, float $price, int $qty = 100, int $taxClass = 0): void
     {
         $product = Bootstrap::getObjectManager()->create(\Magento\Catalog\Model\Product::class);
-        $product->setTypeId('simple')->setAttributeSetId(4)->setWebsiteIds([1])->setName($sku)->setSku($sku)
+        $product->setTypeId('simple')->setAttributeSetId(4)->setWebsiteIds($this->websiteIds)
+            ->setName($sku)->setSku($sku)
             ->setPrice($price)->setTaxClassId($taxClass)->setWeight(1)->setVisibility(4)
             ->setStatus(Status::STATUS_ENABLED)
             ->setStockData(['use_config_manage_stock' => 1, 'qty' => $qty, 'is_qty_decimal' => 0, 'is_in_stock' => 1]);
@@ -365,19 +440,22 @@ class PriceIndexTest extends TestCase
     /**
      * @param array<int, array{int, string[]}> $options Whether an option is required, and the SKUs in it
      * @param int $fixedQty Quantity of each component that the customer cannot change; 0 for one that can
+     * @param int $shipmentType 0 to ship the components together, 1 separately
      */
     private function bundle(
         string $sku,
         int $priceType,
         array $options,
         ?float $price = null,
-        int $fixedQty = 0
+        int $fixedQty = 0,
+        int $shipmentType = 0
     ): void {
         $om = Bootstrap::getObjectManager();
         $product = $om->create(\Magento\Catalog\Model\Product::class);
-        $product->setTypeId('bundle')->setAttributeSetId(4)->setWebsiteIds([1])->setName($sku)->setSku($sku)
+        $product->setTypeId('bundle')->setAttributeSetId(4)->setWebsiteIds($this->websiteIds)
+            ->setName($sku)->setSku($sku)
             ->setVisibility(4)->setStatus(Status::STATUS_ENABLED)->setSkuType(1)->setWeightType(1)->setWeight(1)
-            ->setPriceView(0)->setPriceType($priceType)->setPrice($price)->setShipmentType(0)
+            ->setPriceView(0)->setPriceType($priceType)->setPrice($price)->setShipmentType($shipmentType)
             ->setStockData(['use_config_manage_stock' => 1, 'qty' => 100, 'is_qty_decimal' => 0, 'is_in_stock' => 1]);
         $optionData = $selectionData = [];
         foreach ($options as $position => [$required, $skus]) {
@@ -471,6 +549,44 @@ class PriceIndexTest extends TestCase
             );
         }
         return $values;
+    }
+
+    private function sourceItem(string $source, string $sku, float $qty): void
+    {
+        $om = Bootstrap::getObjectManager();
+        $item = $om->get(\Magento\InventoryApi\Api\Data\SourceItemInterfaceFactory::class)->create();
+        $item->setSourceCode($source);
+        $item->setSku($sku);
+        $item->setQuantity($qty);
+        $item->setStatus((int)($qty > 0));
+        $om->get(\Magento\InventoryApi\Api\SourceItemsSaveInterface::class)->execute([$item]);
+    }
+
+    /**
+     * For a test without database isolation: the fixtures only take back what they created themselves.
+     */
+    private function deleteProductsAndFeeds(string ...$skus): void
+    {
+        $om = Bootstrap::getObjectManager();
+        $registry = $om->get(\Magento\Framework\Registry::class);
+        $registry->unregister('isSecureArea');
+        $registry->register('isSecureArea', true);
+        foreach ($skus as $sku) {
+            try {
+                $om->get(ProductRepositoryInterface::class)->deleteById($sku);
+            } catch (\Magento\Framework\Exception\NoSuchEntityException $exception) {
+                continue;
+            }
+        }
+        $registry->unregister('isSecureArea');
+        $registry->register('isSecureArea', false);
+        // Magento removes the source items of a deleted product in a queue consumer, which does not run here.
+        $resource = $om->get(ResourceConnection::class);
+        $resource->getConnection()->delete($resource->getTableName('inventory_source_item'), ['sku IN (?)' => $skus]);
+        foreach ($this->feedIds as $feedId) {
+            $om->create(Feed::class)->load($feedId)->delete();
+        }
+        $this->feedIds = [];
     }
 
     private function id(string $sku): int

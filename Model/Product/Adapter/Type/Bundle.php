@@ -96,7 +96,32 @@ class Bundle extends Composite implements AdapterInterface
             $reason = 'bundle with a component that has no price index row, so its price would be wrong. Check that '
                 . 'its components are enabled for the default store view of the website, then reindex Product Price.';
         }
+        if ($reason === null && $this->usesPrice && $this->hasEmptyPriceWithoutIndexRow()) {
+            $reason = 'bundle without a price index row, whose price comes out empty. Its price uses the stock of '
+                . 'the default website: check its components there, then reindex Product Price.';
+        }
         return $reason;
+    }
+
+    /**
+     * Whether the bundle has no price and only got this far because a missing price index row keeps nothing out.
+     *
+     * Magento prices a bundle with the stock of the current website, which is the default one in cron and on the
+     * command line. On a website with its own stock the price can come out empty for a bundle that can be bought
+     * there. With its index row, such a bundle is exported as it always was.
+     *
+     * @return bool
+     */
+    private function hasEmptyPriceWithoutIndexRow(): bool
+    {
+        // The price index is joined only when out of stock products are excluded.
+        if ($this->getFeed()->getConfig('filters_add_out_of_stock') || $this->getPrices()['p_excl_tax'] > 0) {
+            return false;
+        }
+        /** @var \Magento\Catalog\Model\Product $product */
+        $product = $this->product;
+        $productId = (int)$product->getId();
+        return ($this->getGenerator()->getSaleablePriceIndexState([$productId])[$productId] ?? null) === false;
     }
 
     /**

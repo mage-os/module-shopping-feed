@@ -7,7 +7,9 @@ All notable changes to this project will be documented here.
 ### Fixed
 
 - Keep products without a category when **Include products without a category** is on and a category is disabled in the Categories Map. Disabling any one category removed all of them from the feed. Products selected from the catalog that are only in disabled categories are still left out. **Feeds with both settings can gain products after the upgrade** (#56).
-- Use the real category level when the Categories Map sorts by priority within the same depth. The level was read by list position instead of category ID, so many products got the taxonomy or product type of a shallower mapped category. The deepest mapped category now wins, and priority decides between categories of the same level. **Taxonomy and product type values can change for feeds that use this mode** (#62).
+- Build **Type by Magento Category Path** from category entity IDs. On Adobe Commerce the IDs were read from collection keys, which are row IDs there, so products got an empty path or the path of another category (#61).
+- Read whether a category is active from the feed's store view for these paths. The default store view was checked instead, so a feed for another store view left out categories that are active only there. **Product type values can change for feeds of additional store views, on every edition**, and with them the products that **Skip Products with empty** keeps for that column (#61).
+- Read the store's categories and each category path for **Type by Magento Category Path** once per generation instead of once for every product (#61).
 
 ## 1.3.0 - 2026-12-22
 

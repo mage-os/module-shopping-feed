@@ -236,19 +236,9 @@ class Composite extends AdapterAbstract
             $this->setData('map_parent', true);
             // Map current product
             $fields = [];
+            $mapped = [];
             foreach ($this->feed->getColumnsMap() as $arr) {
-                $column = $arr['column'];
-                $row = $this->getMapValue($arr);
-
-                if (isset($fields[$column])) {
-                    if (is_array($fields[$column])) {
-                        $fields[$column][] = $row;
-                    } else {
-                        $fields[$column] = [$fields[$column], $row];
-                    }
-                } else {
-                    $fields[$column] = $row;
-                }
+                $this->addMappedValue($fields, $mapped, $arr['column'], $this->getMapValue($arr));
             }
             $rows[] = $fields;
         }
@@ -309,6 +299,7 @@ class Composite extends AdapterAbstract
             }
 
             $fields = [];
+            $mapped = [];
             foreach ($this->feed->getColumnsMap() as $arr) {
                 $cell = $this->mapByInheritance($associatedProductAdapter, $arr);
                 // Grab from associated by default if no inheritance rule defined
@@ -330,15 +321,7 @@ class Composite extends AdapterAbstract
                     }
                 }
 
-                if (isset($fields[$column])) {
-                    if (is_array($fields[$column])) {
-                        $fields[$column][] = $cell;
-                    } else {
-                        $fields[$column] = [$fields[$column], $cell];
-                    }
-                } else {
-                    $fields[$column] = $cell;
-                }
+                $this->addMappedValue($fields, $mapped, $column, $cell);
             }
 
             array_push($rows, $fields);

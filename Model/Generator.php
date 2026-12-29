@@ -100,6 +100,13 @@ class Generator extends DataObject
     /** @var Output\Xml|null */
     private ?Output\Xml $xmlWriter = null;
 
+    /**
+     * Output columns of this generation: in Columns Map order, and with the id column moved last.
+     *
+     * @var array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}|null
+     */
+    private ?array $outputColumns = null;
+
     /** @var \MageOS\ShoppingFeed\Model\Feed\Validation\MetaCatalog */
     private $metaCatalogValidator;
 
@@ -738,13 +745,15 @@ class Generator extends DataObject
         $encloseEscape = $params['encloseEscape'];
         $row = [];
 
-        $columns = $this->getOutputColumns($isGoogleFeed || $isMicrosoftFeed);
-        $mappings = array_count_values(array_column($columns, 'column'));
         // Joins a list inside one cell. Without an enclosure it must not look like the cell delimiter.
         $glue = $encloseCell === '' && str_contains($delimiter, ',') ? '|' : ',';
-        foreach ($columns as $arr) {
+        foreach ($this->getOutputColumns($isGoogleFeed || $isMicrosoftFeed) as $arr) {
             $column = $arr['column'];
-            $value = $this->getCellValue($fields[$column] ?? '', $arr['occurrence'], $mappings[$column], $glue);
+            // A scalar is the only mapping's value, or one a processor or formatter set for the whole column.
+            $value = $fields[$column] ?? '';
+            if (is_array($value)) {
+                $value = $this->getCellValue($value, $arr['occurrence'], $arr['mappings'], $glue);
+            }
             if ($value === null || $value == "") {
                 $value = $defaultValue;
             }
@@ -803,24 +812,25 @@ class Generator extends DataObject
     }
 
     /**
-     * Value of one delimited cell. A column mapped several times holds its values in mapping order.
+     * Value of one delimited cell from the list its column holds.
      *
-     * @param mixed $values
+     * A column mapped once holds its value, which a custom mapper can return as a list. A column mapped several
+     * times holds one entry for each mapping, in mapping order; the adapters build it in addMappedValue().
+     *
+     * @param array<mixed> $values
      * @param int $occurrence zero-based position of this mapping among the mappings of its column
      * @param int $mappings number of mappings of the column
      * @param string $glue joins a list that has to stay in one cell
      * @return mixed
      */
-    private function getCellValue(mixed $values, int $occurrence, int $mappings, string $glue): mixed
+    private function getCellValue(array $values, int $occurrence, int $mappings, string $glue): mixed
     {
-        if (!is_array($values)) {
-            // A processor or formatter set one value for the whole column.
-            return $values;
+        if ($mappings > 1) {
+            $values = array_slice(array_values($values), $occurrence);
+            // More entries than mappings can only come from a processor. The last mapping keeps them.
+            $values = $occurrence === $mappings - 1 && count($values) > 1 ? $values : $values[0] ?? '';
         }
-        $values = array_slice(array_values($values), $occurrence);
-        // The last mapping keeps any surplus, such as a list returned by a custom mapper.
-        $value = $occurrence === $mappings - 1 && count($values) > 1 ? $values : $values[0] ?? '';
-        return is_array($value) ? $this->joinCell($value, $glue) : $value;
+        return is_array($values) ? $this->joinCell($values, $glue) : $values;
     }
 
     /**
@@ -841,32 +851,38 @@ class Generator extends DataObject
     /**
      * Columns map in output order, optionally with the id column moved last.
      *
-     * Each entry also has its "occurrence" among the mappings of the same column, counted before the move.
+     * Each entry also has its "occurrence" among the "mappings" of the same column, counted before the move.
+     * Built once for each generation, because every row needs it.
      *
      * @param bool $putIdLast
      * @return array
      */
     private function getOutputColumns(bool $putIdLast): array
     {
-        $columns = $this->feed->getColumnsMap();
-        $counts = [];
-        foreach ($columns as $key => $column) {
-            $counts[$column['column']] = ($counts[$column['column']] ?? -1) + 1;
-            $columns[$key]['occurrence'] = $counts[$column['column']];
-        }
-        if (!$putIdLast) {
-            return $columns;
-        }
-
-        foreach ($columns as $key => $column) {
-            if ($column['column'] === 'id') {
-                unset($columns[$key]);
-                $columns[] = $column;
-                break;
+        if ($this->outputColumns === null) {
+            $columns = $this->feed->getColumnsMap();
+            // Counted under the array key the adapters store the column's values under. Feed::validate()
+            // accepts any scalar name, and PHP stores true under 1, for example.
+            $counts = [];
+            foreach ($columns as $key => $column) {
+                $columns[$key]['occurrence'] = $counts[$column['column']] ?? 0;
+                $counts[$column['column']] = $columns[$key]['occurrence'] + 1;
             }
+            foreach ($columns as $key => $column) {
+                $columns[$key]['mappings'] = $counts[$column['column']];
+            }
+            $idLast = $columns;
+            foreach ($idLast as $key => $column) {
+                if ($column['column'] === 'id') {
+                    unset($idLast[$key]);
+                    $idLast[] = $column;
+                    break;
+                }
+            }
+            $this->outputColumns = [$columns, $idLast];
         }
 
-        return $columns;
+        return $this->outputColumns[(int)$putIdLast];
     }
 
     /**

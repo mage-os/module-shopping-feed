@@ -463,8 +463,8 @@ class GeneratorTest extends ModelFramework
 
     /**
      * @dataProvider repeatedColumns
-     * @param string[] $columns
-     * @param array<string, mixed> $fields
+     * @param array<int, scalar> $columns
+     * @param array<int|string, mixed> $fields
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('repeatedColumns')]
     public function testRepeatedColumnsWriteOneCellPerMapping(
@@ -483,7 +483,7 @@ class GeneratorTest extends ModelFramework
         $feed->method('getData')->willReturn($type);
         $feed->method('getConfig')->willReturnCallback(static fn ($key, $default = '') => $settings[$key] ?? $default);
         $feed->method('getColumnsMap')->willReturn(
-            array_map(static fn (string $column): array => ['column' => $column], $columns)
+            array_map(static fn ($column): array => ['column' => $column], $columns)
         );
         $written = [];
         $driver->method('fileWrite')->willReturnCallback(static function ($handle, $line) use (&$written): int {
@@ -501,7 +501,11 @@ class GeneratorTest extends ModelFramework
         self::assertSame([$header, PHP_EOL . $row], $written);
     }
 
-    /** @return array<string, array{0: string, 1: string[], 2: array<string, mixed>, 3: string, 4: string, 5?: string}> */
+    /**
+     * @return array<string, array{
+     *     0: string, 1: array<int, scalar>, 2: array<int|string, mixed>, 3: string, 4: string, 5?: string
+     * }>
+     */
     public static function repeatedColumns(): array
     {
         return [
@@ -544,7 +548,58 @@ class GeneratorTest extends ModelFramework
             'a formatter cleared the repeated column' => [
                 'generic', ['cost', 'id', 'cost'], ['id' => 7, 'cost' => ''], "cost\tid\tcost", "none\t7\tnone",
             ],
+            'a list from the first of two mappings stays in its cell' => [
+                'generic', ['extra', 'id', 'extra'], ['id' => 7, 'extra' => [['Red', 'Blue'], 'Green']],
+                "extra\tid\textra", "Red,Blue\t7\tGreen",
+            ],
+            'an empty list from the first mapping keeps its cell' => [
+                'generic', ['extra', 'id', 'extra'], ['id' => 7, 'extra' => [[], 'Green']],
+                "extra\tid\textra", "none\t7\tGreen",
+            ],
+            'a missing first value keeps its cell' => [
+                'generic', ['extra', 'id', 'extra'], ['id' => 7, 'extra' => [null, 'Green']],
+                "extra\tid\textra", "none\t7\tGreen",
+            ],
+            // Feed::validate() accepts any scalar name. PHP stores true under the array key 1.
+            'a boolean heading' => ['generic', ['id', true], ['id' => 7, 1 => 'x'], "id\t1", "7\tx"],
+            'a boolean heading mapped twice' => [
+                'generic', [true, 'id', true], ['id' => 7, 1 => ['A', 'B']], "1\tid\t1", "A\t7\tB",
+            ],
         ];
+    }
+
+    /**
+     * @dataProvider outputFormats
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('outputFormats')]
+    public function testOutputColumnsAreBuiltOncePerGeneration(string $format): void
+    {
+        $settings = ['output_params_format' => $format];
+        /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
+        $feed = $this->feedMock;
+        $feed->method('getData')->willReturn('generic');
+        $feed->method('getConfig')->willReturnCallback(static fn ($key, $default = '') => $settings[$key] ?? $default);
+        $feed->expects(self::once())->method('getColumnsMap')->willReturn([
+            ['column' => 'id'], ['column' => 'extra'], ['column' => 'extra'],
+        ]);
+        $this->createModel();
+        $model = $this->model;
+        self::assertNotNull($model);
+        $model->setData('temporary_handle', 'handle');
+        (new \ReflectionProperty($model, 'xmlWriter'))->setValue(
+            $model,
+            new \MageOS\ShoppingFeed\Model\Output\Xml('<feed>', 'item', '</feed>')
+        );
+        $write = new \ReflectionMethod($model, 'writeFeed');
+        foreach ([1, 2, 3] as $id) {
+            $write->invoke($model, ['id' => $id, 'extra' => ['A', 'B']]);
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function outputFormats(): array
+    {
+        return ['delimited' => ['delimited'], 'xml' => ['xml']];
     }
 
     public function testWriteFeedPreservesGoogleColumnNames(): void

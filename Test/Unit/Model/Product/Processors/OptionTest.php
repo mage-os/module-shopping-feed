@@ -144,6 +144,51 @@ class OptionTest extends ModelFramework
         $this->assertEquals($expected, $output);
     }
 
+    /**
+     * A column mapped twice holds one entry for each mapping, and a custom mapper's entry can be a list.
+     *
+     * @dataProvider repeatedOptionColumns
+     * @param array<int, mixed>|string $column
+     * @param array<int, mixed>|string $title
+     * @param array<int, mixed>|string $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('repeatedOptionColumns')]
+    public function testARepeatedColumnKeepsItsEntriesWhenConcatenatedTextIsUpdated(
+        array|string $column,
+        array|string $title,
+        array|string $expected
+    ): void {
+        $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
+        $feed->method('getColumnsMap')->willReturn([['column' => 'title', 'attribute' => 'directive_concatenate']]);
+        $adapter = $this->createMock(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class);
+        $adapter->method('getFeed')->willReturn($feed);
+        $concatenate = $this->createMock(\MageOS\ShoppingFeed\Model\Product\Mapper\Generic\Simple\Concatenate::class);
+        $concatenate->method('getDirectiveNames')->willReturn(['directive_concatenate']);
+        $this->model->setAdapter($adapter);
+        (new \ReflectionProperty($this->model, 'concatenateMapper'))->setValue($this->model, $concatenate);
+        $item = new \ReflectionProperty($this->model, '_item');
+        $item->setValue($this->model, ['title' => $title]);
+
+        (new \ReflectionMethod($this->model, '_updateConcatenate'))->invoke($this->model, $column, 'S');
+
+        self::assertSame(['title' => $expected], $item->getValue($this->model));
+    }
+
+    /** @return array<string, array{array<int, mixed>|string, array<int, mixed>|string, array<int, mixed>|string}> */
+    public static function repeatedOptionColumns(): array
+    {
+        return [
+            'option mapped with text' => [['Red', 'S,M'], 'Shirt S,M', 'Shirt S'],
+            'option mapped after a list' => [[['Red', 'Blue'], 'S,M'], 'Shirt S,M', 'Shirt S'],
+            'option mapped after an empty list' => [[[], 'S,M'], 'Shirt S,M', 'Shirt S'],
+            'title mapped with text' => ['S,M', ['Red S,M', 'Shirt S,M'], ['Red S', 'Shirt S']],
+            'title mapped after a list' => [
+                'S,M', [['Red S,M', 'Blue'], 'Shirt S,M'], [['Red S', 'Blue'], 'Shirt S'],
+            ],
+            'title mapped after an empty list' => ['S,M', [[], 'Shirt S,M'], [[], 'Shirt S']],
+        ];
+    }
+
     public function testGetOptions()
     {
         $options = $this->model->getOptions();

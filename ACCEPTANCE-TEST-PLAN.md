@@ -167,6 +167,7 @@ Acceptance: the modules can be evaluated together without migration, overwrite, 
 
 - [ ] Begin with a category that has no saved mapping; set priority zero, taxonomy, and product type, then save and reopen.
 - [ ] Confirm the saved category object carries its embedded ID as well as priority and mapped values. Do not rely on the numeric map key surviving generator sorting.
+- [ ] With one category disabled in the map, generate with **Include products without a category** on and off. Check a product without a category, one only in the disabled category, one only in an enabled category and one in both. With the setting on, the first, third and fourth must appear exactly once; with it off, only the third and fourth. Repeat in batches.
 - [ ] Preview a product assigned to that category and generate the full disposable feed; verify taxonomy and product-type output without warnings or exceptions.
 - [ ] Repeat with inherited values, exclusion, inactive categories, store-root changes, and existing mappings. Preserve unknown saved category entries.
 - [ ] On disposable fixtures, send malformed category containers, scalar rows, and rows missing required fields through both the JSON envelope and legacy JSON-string request form. Require a recoverable validation message and unchanged stored data, without a warning or uncaught `TypeError`. The original candidate failed this check; local repair coverage now includes controlled Admin requests. A normal UI round trip does not exercise it.

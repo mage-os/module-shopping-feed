@@ -6,6 +6,7 @@ All notable changes to this project will be documented here.
 
 ### Fixed
 
+- Keep products without a category when **Include products without a category** is on and a category is disabled in the Categories Map. Disabling any one category removed all of them from the feed. Products selected from the catalog that are only in disabled categories are still left out. **Feeds with both settings can gain products after the upgrade** (#56).
 - Write one cell for each mapping when a delimited feed maps a column more than once. Two mappings wrote four header cells and four values, three wrote nine. The cells are now in Columns Map order, and a blank value keeps its place. **The number and position of cells change for feeds that map a column twice; check importers that read cells by position.** XML output is unchanged (#59).
 
 ## 1.3.0 - 2026-12-22

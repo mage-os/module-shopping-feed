@@ -6,6 +6,7 @@ All notable changes to this project will be documented here.
 
 ### Fixed
 
+- Keep products without a category when **Include products without a category** is on and a category is disabled in the Categories Map. Disabling any one category removed all of them from the feed. Products selected from the catalog that are only in disabled categories are still left out. **Feeds with both settings can gain products after the upgrade** (#56).
 - Match Magento's special price dates. The feed read them as midnight UTC, so in New York it dropped `sale_price` 29 hours before Magento ended the sale and could show a sale the evening before it began. The feed now asks Magento's price model whether the special price applies, and `sale_price_effective_date` runs from the start of the From date to 23:59:59 on the To date, with the store's UTC offset, including days when the clocks change. A special price without an end date that started more than five years ago is no longer dropped. When a website overrides the timezone, the dates follow the default timezone, as Magento's prices do (#54).
 
 ## 1.3.0 - 2026-12-22

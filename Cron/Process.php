@@ -17,7 +17,7 @@
  */
 namespace MageOS\ShoppingFeed\Cron;
 
-use MageOS\ShoppingFeed\Model\Exception as FeedException;
+use MageOS\ShoppingFeed\Model\Generator\PausedException;
 use MageOS\ShoppingFeed\Model\Logger;
 
 class Process
@@ -101,7 +101,7 @@ class Process
     /**
      * Process feeds from queue
      *
-     * @return bool True when there was no fatal processing failure.
+     * @return bool True when the generation completed or paused with a saved checkpoint.
      */
     public function execute()
     {
@@ -124,9 +124,9 @@ class Process
             if ($this->acquireLock()) {
                 $succeeded = true;
                 $generator = null;
+                $queueId = $queue->getId();
                 try {
-                    if ($queue->getId()) {
-                        $queueId = $queue->getId();
+                    if ($queueId) {
                         $queue->unsetData()->load($queueId);
                         if (!$queue->getId()) {
                             // A worker completed this row between lookup and lock.
@@ -136,15 +136,26 @@ class Process
                     $queue->setRunning();
                     $generator = $queue->getGenerator();
                     $generator->run();
-                } catch (FeedException $e) {
-                    // Limits reached, batch has been set, do nothing here.
-                    $this->logger->error($e->getMessage());
+                } catch (PausedException $e) {
+                    // Limits reached and the queue holds the checkpoint; the next worker resumes.
+                    $this->logger->notice($e->getMessage());
                 } catch (\Throwable $e) {
                     $succeeded = false;
-                    if ($generator !== null) {
-                        $generator->updateStatus(\MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_ERROR);
+                    $cleanupError = null;
+                    // Clean up first: an unwritable log also throws, and must not leave the queue item behind.
+                    try {
+                        if ($generator !== null) {
+                            $generator->fail();
+                        } else {
+                            $queue->fail($e, (int)$this->feedId, (int)$queueId);
+                        }
+                    } catch (\Throwable $cleanup) {
+                        $cleanupError = $cleanup->getMessage();
                     }
                     $this->logger->error($e->getMessage());
+                    if ($cleanupError !== null) {
+                        $this->logger->error($cleanupError);
+                    }
                 } finally {
                     $this->releaseLock();
                 }

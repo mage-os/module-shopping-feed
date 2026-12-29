@@ -1,4 +1,7 @@
-<!-- One change per pull request. CONTRIBUTING.md, "Pull request workflow", explains the rules behind this form. -->
+<!--
+Title: "fix: what changed" or "feat: what changed". It becomes the changelog entry.
+CONTRIBUTING.md, "Pull request workflow", explains the rules behind this form.
+-->
 
 ## What this changes
 
@@ -22,6 +25,9 @@
 ## Checklist
 
 - [ ] One issue, one pull request. Work the review turns up that this fix does not need goes to a new issue.
-- [ ] The changelog entry is a file in `changelog.d/`, and `CHANGELOG.md` is not edited.
+- [ ] `CHANGELOG.md` is not edited. The title says what the changelog should say.
 - [ ] The checks in CONTRIBUTING.md pass locally.
 - [ ] This does not depend on another open pull request, or it is part of a stack and says where.
+
+<!-- If an AI model wrote the code, end with its name and reasoning level. Delete this line if none did. -->
+Written with MODEL, LEVEL reasoning.

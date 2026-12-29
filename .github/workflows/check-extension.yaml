@@ -49,8 +49,6 @@ jobs:
         run: php dev/tests/validate.php
       - name: Validate wiki documentation
         run: php dev/tests/validate-wiki.php
-      - name: Validate changelog fragments
-        run: php dev/tools/changelog.php check
 
   # The reusable workflow's coding-standard job installs the newest Magento
   # standard. This job runs the version pinned in composer.json and enforces

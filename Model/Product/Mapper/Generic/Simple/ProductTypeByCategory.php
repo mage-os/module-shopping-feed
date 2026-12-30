@@ -74,8 +74,9 @@ class ProductTypeByCategory extends MapperAbstract
         if (($map = $this->cache->getCache($cacheKey, false)) === false) {
             $map = $this->getAdapter()->getFeed()->getConfig('categories_provider_taxonomy_by_category', []);
 
-            // Load categories to the the level path for each one
+            // The provider returns a list sorted by path, so look levels up by each category's own ID.
             $categories = $this->categoryProvider->getCategories($this->getAdapter()->getFeed());
+            $levels = array_column($categories, 'level', 'id');
 
             $sort = [
                 'level' => [],
@@ -84,10 +85,11 @@ class ProductTypeByCategory extends MapperAbstract
 
             foreach ($map as $categoryId => $data) {
                 // Recover identity for rows saved by the initial UI editor before numeric keys are sorted away.
-                $map[$categoryId]['id'] = $data['id'] ?? $categoryId;
+                $id = $data['id'] ?? $categoryId;
+                $map[$categoryId]['id'] = $id;
                 // Build a sort array by category level and priority
-                $sort['level'][$categoryId] = isset($categories[$categoryId]) ? $categories[$categoryId]['level'] : 0;
-                $sort['priority'][$categoryId] = $data['p'];
+                $sort['level'][$categoryId] = (int)($levels[$id] ?? 0);
+                $sort['priority'][$categoryId] = $data['p'] ?? 0;
             }
 
             if ($this->getAdapter()->getFeed()->getConfig('categories_sort_mode')

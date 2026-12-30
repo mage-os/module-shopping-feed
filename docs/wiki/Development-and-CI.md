@@ -2,7 +2,7 @@
 
 The repository validates module identity, configuration integrity, PHP behavior, and supported Magento-family platforms. Run focused checks before requesting review.
 
-> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-26.
+> Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-29.
 
 ## 1.3.0 checks
 
@@ -131,11 +131,11 @@ CI prints the full locked audit and checks the package and advisory ID against [
 | --- | --- |
 | Magento 2.4.7-p10 | [Flysystem 2.x](https://github.com/thephpleague/flysystem/security/advisories/GHSA-cxf4-7mrp-vvpr) and jwt-framework 3.x |
 | Magento 2.4.8-p5 | jwt-framework 3.x ([PKSA-nw7t-jkd4-nbqj](https://github.com/web-token/jwt-framework/security/advisories/GHSA-47cp-rxmj-fwr5), [PKSA-v91r-5yvq-6fb3](https://github.com/web-token/jwt-framework/security/advisories/GHSA-9wrh-rc32-f9pr)) |
-| Magento 2.4.9, Mage-OS 3.5.0, 3.6.0, 4.0.0 and 4.1.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9), [PKSA-hqv4-17sz-1xjt](https://github.com/predis/predis/security/advisories/GHSA-694h-p8j6-pw4j), [PKSA-9dc3-9gw5-3ypy](https://github.com/predis/predis/security/advisories/GHSA-wq5p-q267-q2qv)) |
+| Magento 2.4.9, Mage-OS 3.5.0, 3.6.0, 4.0.0 and 4.1.0 | Predis 2.x ([PKSA-b567-hr8h-6y87](https://github.com/predis/predis/security/advisories/GHSA-8hxw-46gv-qcm9), [PKSA-hqv4-17sz-1xjt](https://github.com/predis/predis/security/advisories/GHSA-694h-p8j6-pw4j), [PKSA-9dc3-9gw5-3ypy](https://github.com/predis/predis/security/advisories/GHSA-wq5p-q267-q2qv), [PKSA-b9nx-czcm-7mvn](https://github.com/predis/predis/security/advisories/GHSA-76pm-m236-89rf)) |
 | PHP 8.1 tools | Flysystem 2.5.0, laminas-db 2.21.0 ([PKSA-zmjp-cr5p-m9p4](https://github.com/laminas/laminas-db/security/advisories/GHSA-5qjh-6q87-93pm), [PKSA-nv2f-trh5-8mb7](https://github.com/laminas/laminas-db/security/advisories/GHSA-r2h8-qxc7-p29f)), [laminas-filter 2.41.0](https://github.com/laminas/laminas-filter/security/advisories/GHSA-322h-373j-vqfm) and [laminas-session 2.25.1](https://github.com/laminas/laminas-session/security/advisories/GHSA-6m7g-c5jv-w9g5) with Magento base 2.4.7-p10 and framework 103.0.7-p10 |
 | Mage-OS 4.2.0, PHP 8.5 tools and unlisted profiles | None |
 
-The listed Predis 2.x profiles require that major version. Mage-OS 4.2.0 requires Predis `^3.8` and has no advisory exception. The [cluster and replication advisory](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38) applies only to 3.x. The MONITOR, TLS and client option advisories apply to 2.x, which has no fixed release. The TLS advisory matters to stores that connect to Redis Cluster or autodiscovered replicas: a password can be sent without encryption unless TLS is also set in the client's `parameters` option.
+The listed Predis 2.x profiles require that major version. Mage-OS 4.2.0 requires Predis `^3.8` and has no advisory exception. The [cluster and replication advisory](https://github.com/predis/predis/security/advisories/GHSA-v32q-pmmw-cf38) applies only to 3.x. The MONITOR, TLS, client option and persistent connection advisories apply to 2.x, which has no fixed release. The TLS advisory matters to stores that connect to Redis Cluster or autodiscovered replicas: a password can be sent without encryption unless TLS is also set in the client's `parameters` option. The persistent connection advisory matters to stores that turn on Predis persistent connections, which are off by default: after a fatal error in the middle of a reply, the next request on the same PHP worker can read the leftover replies.
 
 The PHP 8.1 tool profile checks the exact locked versions before accepting the listed findings. The [Laminas DB fix for array values in inserts and updates](https://github.com/laminas/laminas-db/security/advisories/GHSA-r2h8-qxc7-p29f) requires [2.22.2 and PHP 8.2 or later](https://packagist.org/packages/laminas/laminas-db#2.22.2). These CI exceptions do not patch dependencies. Audit the store's own lock file before deployment.
 

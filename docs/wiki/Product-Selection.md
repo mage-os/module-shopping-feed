@@ -52,7 +52,7 @@ Selection runs before duplicate tracking. Its skip count describes rejected outp
 
 Conditions are evaluated after products are loaded. They reduce exported rows, not the catalog scan size. Parent lookups use a bounded store-scoped cache reset for each run or batch. Measure full generation with the intended rules and catalog before changing production schedules.
 
-Invalid saved or imported conditions fail validation before generation processes products, including an empty catalog. Check unknown attributes, option IDs, date formats, unsupported operators, and malformed rule structure. A queued feed with invalid configuration can continue retrying until corrected; inspect its log, repair and save the rule, then use the normal [queue recovery procedure](Scheduling-and-Queues). Do not assume a failed run published a new file.
+Invalid saved or imported conditions fail validation before generation processes products, including an empty catalog. Check unknown attributes, option IDs, date formats, unsupported operators, and malformed rule structure. The feed goes to **Error** and its queue item is removed. Inspect its log, repair and save the rule, then use **Run Now** or wait for the next schedule. In 1.3.0 and earlier the queue item stayed and was retried until corrected. See [failed generations](Scheduling-and-Queues). Do not assume a failed run published a new file.
 
 The editor retains legacy keyed condition rows for repair and saves them as a list after editing. Programmatic `null` clears selection and persists as an empty list. Developers should follow the structured parameter contract in repository `docs/ui-component-editor.md`.
 

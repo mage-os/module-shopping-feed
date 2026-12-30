@@ -81,7 +81,12 @@ for (const [name, edit, profile] of [
     });
 }
 
-const predisAdvisories = ['PKSA-b567-hr8h-6y87', 'PKSA-hqv4-17sz-1xjt', 'PKSA-9dc3-9gw5-3ypy'];
+const predisAdvisories = [
+    'PKSA-b567-hr8h-6y87',
+    'PKSA-hqv4-17sz-1xjt',
+    'PKSA-9dc3-9gw5-3ypy',
+    'PKSA-b9nx-czcm-7mvn'
+];
 const withPredis = () => ({
     ...clean(),
     advisories: {'predis/predis': predisAdvisories.map(advisoryId => ({advisoryId}))}

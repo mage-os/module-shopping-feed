@@ -32,6 +32,13 @@ Up to 1.3.0, disabling any category also removed every product without a categor
 
 Products can belong to several categories. Category priority controls which applicable category wins when the feed needs one mapped value. Review products assigned across several category depths before relying on a global result.
 
+* **Priority through all category depths** uses the lowest priority number among the product's mapped categories, whatever their depth.
+* **Priority on categories of the same depth** uses the deepest mapped category first. The priority number decides only between mapped categories of the same depth.
+
+Only categories with a value for the mapped output count: a category with a product type but no taxonomy cannot win for taxonomy. A blank priority sorts before `0`. Disabling a category only affects which products are selected: for a product that is also in an enabled category, the disabled category's own values can still win, so clear them if they should not be used. A mapped category outside the feed's root category or below its **Category Depth** counts as the shallowest.
+
+Up to 1.3.0, the second mode often read the wrong depth and could choose a shallower category, even with every priority at 0. Compare category values after upgrading a feed that uses it.
+
 ## Mapping fields
 
 The category tree can provide two distinct outputs:
@@ -40,6 +47,10 @@ The category tree can provide two distinct outputs:
 * **Type** for a merchant-defined product type, often written to `product_type`
 
 The mapped output only appears when Columns Map contains the matching directive.
+
+**Type by Magento Category Path** does not use the mapped values. It writes the names of the product's own categories, for example `Shop > Lighting > Path Lights`, longest path first. A path is written for each assigned category that is active in the feed's store view, below its root category and not disabled in the category tree, up to the number set in the directive's parameter (3 when none is set). Categories that give the same path count once. The path also names its active parent categories, including parents that are disabled in the tree. A category named "Default", "Default Category", "Root" or "Root Catalog" is left out of the path, and a root category with another name is part of it.
+
+Up to 1.3.0, this directive returned empty or wrong paths on Adobe Commerce, and on every edition it checked in the default store view whether a category is active.
 
 ## Filtering with the category tree
 

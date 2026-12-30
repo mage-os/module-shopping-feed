@@ -81,19 +81,19 @@ class ProductTypeMagentoCategory extends MapperAbstract
         $disabledCategories = array_filter($map, [$this, 'filterDisabled']);
         $categoryIds = array_diff($categoryIds, array_keys($disabledCategories));
 
-        // Exclude categories not in store
-        $rootCategoryId = $this->getAdapter()->getStore()->getRootCategoryId();
-        // EAV addFieldToFilter() returns the collection itself; keep the typed variable.
-        $storeCategories = $this->categoryCollectionFactory->create();
-        $storeCategories->addAttributeToSelect('id')
-            ->addIsActiveFilter()
-            ->addFieldToFilter('path', ['like' => "1/{$rootCategoryId}/%"]);
-        $storeCategoryIds = array_keys($storeCategories->exportToArray());
-        $categoryIds = array_intersect($categoryIds, $storeCategoryIds);
+        // Exclude categories not in store. A key lookup, because this runs for every product and the list has
+        // every active category of the store: array_intersect() would sort that list each time.
+        $storeCategoryIds = $this->getStoreCategoryIds();
+        $categoryIds = array_filter(
+            $categoryIds,
+            static fn ($categoryId): bool => isset($storeCategoryIds[$categoryId])
+        );
 
-        // Compose the category paths
+        // Compose the category paths. A category has the same path for every product of a generation, so it is
+        // kept in the feed cache, which lasts for the run. The row cache is emptied after each product.
+        $feedId = $this->getAdapter()->getFeed()->getId();
         foreach ($categoryIds as $categoryId) {
-            $cacheKey = ['row', 'map', 'category', $categoryId, 'path'];
+            $cacheKey = ['feed', $feedId, 'category_path', $categoryId];
             $names = $this->cache->getCache($cacheKey, false);
             if (false === $names) {
                 $names = $this->getCategoryNames($categoryId);
@@ -113,6 +113,35 @@ class ProductTypeMagentoCategory extends MapperAbstract
     }
 
     /**
+     * IDs of the categories that are active in the feed's store view and below its root category
+     *
+     * The list is the same for every product of a generation, so it is read once and kept in the feed cache.
+     *
+     * @return array<int|string, true> keyed by category ID
+     * @throws \Magento\Framework\Exception\LocalizedException
+     */
+    protected function getStoreCategoryIds()
+    {
+        $store = $this->getAdapter()->getStore();
+        $cacheKey = ['feed', $this->getAdapter()->getFeed()->getId(), 'store_categories'];
+        $storeCategoryIds = $this->cache->getCache($cacheKey, false);
+        if (!is_array($storeCategoryIds)) {
+            $rootCategoryId = $store->getRootCategoryId();
+            // EAV addFieldToFilter() returns the collection itself; keep the typed variable.
+            $storeCategories = $this->categoryCollectionFactory->create();
+            $storeCategories->setStoreId($store->getId())
+                ->addAttributeToSelect('id')
+                ->addIsActiveFilter()
+                ->addFieldToFilter('path', ['like' => "1/{$rootCategoryId}/%"]);
+            // The collection is keyed by row_id on Adobe Commerce, while products refer to category entity IDs.
+            $storeCategoryIds = array_fill_keys($storeCategories->getColumnValues('entity_id'), true);
+            $this->cache->setCache($cacheKey, $storeCategoryIds);
+        }
+
+        return $storeCategoryIds;
+    }
+
+    /**
      * Get array of category names path of the current categoryId
      *
      * @param int $categoryId
@@ -122,8 +151,9 @@ class ProductTypeMagentoCategory extends MapperAbstract
      */
     protected function getCategoryNames($categoryId)
     {
+        // setStoreId() selects the store view that load() reads; setStore() would only add a data field.
         $category = $this->categoryFactory->create()
-            ->setStore($this->getAdapter()->getStore())
+            ->setStoreId($this->getAdapter()->getStore()->getId())
             ->load($categoryId);
 
         $names = [];

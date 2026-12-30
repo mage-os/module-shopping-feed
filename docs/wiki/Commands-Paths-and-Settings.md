@@ -38,7 +38,7 @@ This is the compact operational reference for the current Mage-OS module identit
 | Default Promotions filename | `shopping_feed_promotion_%s.txt` |
 | Feed log | `var/log/mageos_shopping_feed_<feed_id>.log` |
 | Per-feed lock | `var/tmp/mageos_shopping_feed_<feed_id>.lock` |
-| In-progress feed | Configured final path with `.tmp` appended |
+| In-progress feed | Configured final path with `.<feed_id>.tmp` appended. In 1.3.0 and earlier only `.tmp`. |
 
 Feed output is restricted to `pub/media/mageos-shopping-feed` and safe subdirectories.
 

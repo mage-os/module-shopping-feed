@@ -1605,8 +1605,11 @@ class AdapterAbstract extends \Magento\Framework\DataObject
         }
 
         // Link tables and attribute values refer to the parent's link field: row_id on Adobe Commerce, where a
-        // product has a row for each staged version, and entity_id otherwise. Websites and children use entity IDs.
+        // product has a row for each staged version, and entity_id otherwise. Websites and children use entity IDs,
+        // so only row_id needs the product table, for the row of the current version.
         $linkField = $this->getEavLinkField();
+        $usesEntityId = $linkField === 'entity_id';
+        $parentKey = $usesEntityId ? 'cpw.product_id' : 'parent.' . $linkField;
         $statusAttributeId = $this->getStatusAttributeId();
         $connection = $this->getDbConnection();
         $resource = $this->getDbResource();
@@ -1621,13 +1624,19 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             if (!$this->getFeed()->isProductTypeEnabled($type)) {
                 continue;
             }
-            $select = $connection->select()
-                ->from(['parent' => $resource->getTableName('catalog_product_entity')], ['entity_id'])
-                ->joinInner(
-                    ['link' => $resource->getTableName($linkTable)],
-                    'parent.' . $linkField . ' = link.' . $parentColumn,
-                    []
-                );
+            $select = $connection->select();
+            $websites = ['cpw' => $resource->getTableName('catalog_product_website')];
+            if ($usesEntityId) {
+                $select->from($websites, ['product_id']);
+            } else {
+                $select->from(['parent' => $resource->getTableName('catalog_product_entity')], ['entity_id'])
+                    ->joinInner($websites, 'parent.entity_id = cpw.product_id', []);
+            }
+            $select->joinInner(
+                ['link' => $resource->getTableName($linkTable)],
+                $parentKey . ' = link.' . $parentColumn,
+                []
+            );
             if ($type === 'grouped') {
                 $select->joinInner(
                     ['cplt' => $resource->getTableName('catalog_product_link_type')],
@@ -1636,7 +1645,7 @@ class AdapterAbstract extends \Magento\Framework\DataObject
                 )->where('cplt.code = ?', 'super');
             }
             // As in Magento's product collection, an existing store view value decides, else the default value.
-            $statusJoin = '%1$s.' . $linkField . ' = parent.' . $linkField
+            $statusJoin = '%1$s.' . $linkField . ' = ' . $parentKey
                 . ' AND %1$s.attribute_id = %3$d AND %1$s.store_id = %2$d';
             $select->joinLeft(
                 ['status_default' => $resource->getTableName('catalog_product_entity_int')],
@@ -1646,14 +1655,10 @@ class AdapterAbstract extends \Magento\Framework\DataObject
                 ['status_store' => $resource->getTableName('catalog_product_entity_int')],
                 sprintf($statusJoin, 'status_store', (int)$storeId, $statusAttributeId),
                 []
-            )->joinInner(
-                ['cpw' => $resource->getTableName('catalog_product_website')],
-                'parent.entity_id = cpw.product_id',
-                []
             )->where('link.' . $childColumn . ' = ?', $productId)
                 ->where('IF(status_store.value_id > 0, status_store.value, status_default.value) = ?', 1)
                 ->where('cpw.website_id = ?', $websiteId)
-                ->order('parent.entity_id ASC')
+                ->order('cpw.product_id ASC')
                 ->limit(1);
             $parentId = $connection->fetchOne($select);
             if ($parentId) {

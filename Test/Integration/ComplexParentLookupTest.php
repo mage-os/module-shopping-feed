@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MageOS\ShoppingFeed\Test\Integration;
 
+use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
@@ -21,7 +22,8 @@ use PHPUnit\Framework\TestCase;
  * children to entity IDs. This simulates that schema. It does not cover the staging version filter, which
  * Commerce adds to queries on the product table itself.
  *
- * There is no copy of eav_attribute: the lookup runs for every simple product and must not read that table.
+ * The cases set nothing that belongs to one implementation, so they also run on older versions of the lookup. The
+ * ones that show a defect fail there on the parent that is returned.
  *
  * @magentoDbIsolation disabled
  */
@@ -29,7 +31,6 @@ use PHPUnit\Framework\TestCase;
 class ComplexParentLookupTest extends TestCase
 {
     private const CHILD = 10;
-    private const STATUS_ATTRIBUTE = 97;
     private const STORE = 5;
 
     /** @var string */
@@ -41,9 +42,18 @@ class ComplexParentLookupTest extends TestCase
     /** @var int */
     private $valueId = 0;
 
+    /** @var int ID of the product status attribute in the test installation */
+    private $statusAttribute = 0;
+
+    /** @var string[] tables that the lookup asked for */
+    private $requestedTables = [];
+
     protected function setUp(): void
     {
         $this->prefix = 'sho60_' . bin2hex(random_bytes(4)) . '_';
+        // Another entity type can have a "status" attribute too, as rma_item does on Adobe Commerce.
+        $this->statusAttribute = (int)Bootstrap::getObjectManager()->get(ProductAttributeRepositoryInterface::class)
+            ->get('status')->getAttributeId();
     }
 
     protected function tearDown(): void
@@ -64,14 +74,7 @@ class ComplexParentLookupTest extends TestCase
         array $parents,
         array $expected
     ): void {
-        $this->linkField = $linkField;
-        foreach ($this->tables() as $name => $columns) {
-            $table = $this->connection()->newTable($this->prefix . $name);
-            foreach ($columns as $column) {
-                $table->addColumn($column, $column === 'code' ? Table::TYPE_TEXT : Table::TYPE_INTEGER, 64);
-            }
-            $this->connection()->createTable($table);
-        }
+        $this->createTables($linkField);
         $this->insert('catalog_product_link_type', ['link_type_id' => 3, 'code' => 'super']);
         $this->insert('catalog_product_link_type', ['link_type_id' => 1, 'code' => 'relation']);
         foreach ($parents as $entityId => $parent) {
@@ -93,14 +96,14 @@ class ComplexParentLookupTest extends TestCase
             foreach ($parent['status'] as $store => $value) {
                 $this->insert('catalog_product_entity_int', [
                     'value_id' => ++$this->valueId, $linkField => $key, 'store_id' => $store,
-                    'attribute_id' => self::STATUS_ATTRIBUTE, 'value' => $value,
+                    'attribute_id' => $this->statusAttribute, 'value' => $value,
                 ]);
             }
             // Another integer attribute with the value of an enabled status, which the lookup must not read.
             foreach ([0, self::STORE] as $store) {
                 $this->insert('catalog_product_entity_int', [
                     'value_id' => ++$this->valueId, $linkField => $key, 'store_id' => $store,
-                    'attribute_id' => self::STATUS_ATTRIBUTE + 1, 'value' => 1,
+                    'attribute_id' => $this->statusAttribute + 1, 'value' => 1,
                 ]);
             }
             foreach ($parent['websites'] as $website) {
@@ -111,18 +114,31 @@ class ComplexParentLookupTest extends TestCase
         self::assertSame($expected, $this->lookup());
     }
 
-    public function testStatusAttributeIsTheProductOne(): void
+    /**
+     * The lookup runs for every simple product and enabled complex type, so it reads no table that it can do without.
+     *
+     * @dataProvider unneededTables
+     * @param string[] $unneeded
+     */
+    #[DataProvider('unneededTables')]
+    public function testLookupSkipsTablesThatItDoesNotNeed(string $linkField, array $unneeded): void
     {
-        $om = Bootstrap::getObjectManager();
-        // Another entity type can have a "status" attribute too, as rma_item does on Adobe Commerce.
-        $expected = (int)$om->get(\Magento\Catalog\Api\ProductAttributeRepositoryInterface::class)
-            ->get('status')->getAttributeId();
-        $adapter = $this->getMockBuilder(Simple::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $this->createTables($linkField);
 
-        $actual = (new \ReflectionMethod(AdapterAbstract::class, 'getStatusAttributeId'))->invoke($adapter);
+        self::assertSame([], $this->lookup());
+        self::assertContains('catalog_product_website', $this->requestedTables);
+        self::assertSame([], array_values(array_intersect($unneeded, $this->requestedTables)));
+    }
 
-        self::assertGreaterThan(0, $expected);
-        self::assertSame($expected, $actual);
+    /** @return array<string, array{string, string[]}> */
+    public static function unneededTables(): array
+    {
+        return [
+            'Open Source: the website link has the parent ID' => [
+                'entity_id', ['eav_attribute', 'catalog_product_entity'],
+            ],
+            'simulated Commerce: the product table has the current row ID' => ['row_id', ['eav_attribute']],
+        ];
     }
 
     /** @return array<string, array{string, array<int, mixed>, array<int, string>}> */
@@ -148,9 +164,10 @@ class ComplexParentLookupTest extends TestCase
             ],
             'several configurable parents, first enabled one' => [
                 [
+                    // Not in ID order, so that the first row found is not the answer by accident.
+                    22 => $parent(519, ['configurable' => self::CHILD]),
                     20 => $parent(520, ['configurable' => self::CHILD], [0 => 2]),
                     21 => $parent(521, ['configurable' => self::CHILD]),
-                    22 => $parent(519, ['configurable' => self::CHILD]),
                 ],
                 [21 => 'configurable'],
             ],
@@ -197,16 +214,33 @@ class ComplexParentLookupTest extends TestCase
         $feed->method('isProductTypeEnabled')->willReturn(true);
         $resource = $this->createMock(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($this->connection());
-        $resource->method('getTableName')->willReturnCallback(fn ($table): string => $this->prefix . $table);
+        $resource->method('getTableName')->willReturnCallback(function ($table): string {
+            $this->requestedTables[] = $table;
+            return $this->prefix . $table;
+        });
         $adapter = $this->getMockBuilder(Simple::class)->disableOriginalConstructor()
             ->onlyMethods(['getProduct', 'getFeed'])->getMock();
         $adapter->method('getProduct')->willReturn($product);
         $adapter->method('getFeed')->willReturn($feed);
         (new \ReflectionProperty(AdapterAbstract::class, 'eavLinkField'))->setValue($adapter, $this->linkField);
-        (new \ReflectionProperty(AdapterAbstract::class, 'statusAttributeId'))
-            ->setValue($adapter, self::STATUS_ATTRIBUTE);
         (new \ReflectionProperty(AdapterAbstract::class, 'dbResource'))->setValue($adapter, $resource);
         return (new \ReflectionMethod(AdapterAbstract::class, 'getProductInComplexProduct'))->invoke($adapter);
+    }
+
+    private function createTables(string $linkField): void
+    {
+        $this->linkField = $linkField;
+        foreach ($this->tables() as $name => $columns) {
+            $table = $this->connection()->newTable($this->prefix . $name);
+            foreach ($columns as $column) {
+                $text = in_array($column, ['code', 'attribute_code'], true);
+                $table->addColumn($column, $text ? Table::TYPE_TEXT : Table::TYPE_INTEGER, 64);
+            }
+            $this->connection()->createTable($table);
+        }
+        // Read only by versions of the lookup that join it.
+        $this->insert('eav_attribute', ['attribute_id' => $this->statusAttribute, 'attribute_code' => 'status']);
+        $this->insert('eav_attribute', ['attribute_id' => $this->statusAttribute + 1, 'attribute_code' => 'other']);
     }
 
     /** @return array<string, string[]> */
@@ -220,6 +254,7 @@ class ComplexParentLookupTest extends TestCase
             'catalog_product_link' => ['product_id', 'linked_product_id', 'link_type_id'],
             'catalog_product_link_type' => ['link_type_id', 'code'],
             'catalog_product_website' => ['product_id', 'website_id'],
+            'eav_attribute' => ['attribute_id', 'attribute_code'],
         ];
     }
 

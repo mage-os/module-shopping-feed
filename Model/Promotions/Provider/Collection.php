@@ -72,6 +72,7 @@ class Collection
         $collection = $this->ruleQuoteCollectionFactory->create()
             ->addWebsiteFilter($websiteId)->addIsActiveFilter();
 
+        // Adobe Commerce links customer groups to the rule's row_id, which is not its rule ID.
         $customer_group_rule_column =
             $collection->getConnection()->tableColumnExists(
                 $this->resourceConnection->getTableName('salesrule_customer_group'),
@@ -82,7 +83,7 @@ class Collection
         $collection->getSelect()->joinInner(
             ['customer_group_ids' => $this->resourceConnection->getTableName('salesrule_customer_group')],
             $collection->getConnection()->quoteInto(
-                'main_table.rule_id = customer_group_ids.'. $customer_group_rule_column. '
+                'main_table.' . $customer_group_rule_column . ' = customer_group_ids.'. $customer_group_rule_column. '
                 AND customer_group_ids.customer_group_id = ?',
                 (int)$groupIds
             ),

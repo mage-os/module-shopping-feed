@@ -261,7 +261,7 @@ Acceptance: source rows, store codes, quantities, availability, and parent or ch
 
 ## 9. Google Promotions
 
-- [ ] Configure one eligible active cart rule and one ineligible rule.
+- [ ] Configure one eligible active cart rule and one ineligible rule. On Adobe Commerce, use rules whose row ID differs from the rule ID, including one with a scheduled update that adds or removes **NOT LOGGED IN**, and compare the offered rules with the active rules of the website that include **NOT LOGGED IN**, before and after that update takes effect.
 - [ ] Save and reload all promotion fields. Confirm no values disappear or move to another feed.
 - [ ] Set effective-from, effective-to, display-from, and display-to to distinct valid dates. Compare all four stored values after save, reopen, an unchanged save, and another reopen. Include month/day-ambiguous dates and year boundaries under the supported Admin locale.
 - [ ] Verify browser serialization agrees with the provider's `Y/m/d` date contract and generated companion dates. A passing title/counter test does not establish date preservation.

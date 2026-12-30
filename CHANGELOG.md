@@ -14,6 +14,7 @@ All notable changes to this project will be documented here.
 - Build **Type by Magento Category Path** from category entity IDs. On Adobe Commerce the IDs were read from collection keys, which are row IDs there, so products got an empty path or the path of another category (#61).
 - Read whether a category is active from the feed's store view for these paths. The default store view was checked instead, so a feed for another store view left out categories that are active only there. **Product type values can change for feeds of additional store views, on every edition**, and with them the products that **Skip Products with empty** keeps for that column (#61).
 - Read the store's categories and each category path for **Type by Magento Category Path** once per generation instead of once for every product (#61).
+- Offer every eligible cart price rule in **Google Promotions** on Adobe Commerce. The customer group check compared the rule ID with the row ID of a rule version, so eligible rules were missing and rules that do not allow guests could be offered. **After the upgrade the missing rules can be selected; one whose earlier selection is still saved comes back selected. A selected rule that does not allow guests is removed at the next generation with Google Promotions enabled.** Mage-OS and Magento Open Source are not affected (#78).
 
 ## 1.3.0 - 2026-12-22
 

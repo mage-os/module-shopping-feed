@@ -40,6 +40,10 @@ Open **Google Promotions**, a tab in 1.1 and a collapsible section in 1.2.0:
 5. Confirm coupon-code requirements.
 6. Save the feed before generating it.
 
+The list has the active cart price rules of the feed's website that include the **NOT LOGGED IN** customer group. It does not check the dates of a rule. A generation with Google Promotions enabled removes a saved selection that is no longer in this list.
+
+Up to 1.3.0, the list was wrong on Adobe Commerce: eligible rules could be missing, and rules that do not allow guests could be offered. Review the selected rules after the upgrade. Rules that were missing appear unselected, unless an earlier selection is still saved. If a matching product then has no promotion ID for a selected rule, delete `var/cache/mageos_shopping_feed_promotions.cache` and generate again: the cached result can come from the old list.
+
 Version 1.1 preserves all selected included rule IDs rather than treating a list as one ID. Test a product eligible for more than one selected rule.
 
 The Admin limits titles to 60 characters and notes when a shipping promotion has no coupon code; it does not check Google's other editorial rules. Google remains the authority for final policy and editorial acceptance.

@@ -23,6 +23,7 @@ use Magento\Framework\View\Element\UiComponentFactory;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Ui\Component\Listing\Columns\Column;
 use MageOS\ShoppingFeed\Model\FeedFactory;
+use MageOS\ShoppingFeed\Model\Generator;
 
 class File extends Column
 {
@@ -96,7 +97,7 @@ class File extends Column
                     // phpcs:ignore Magento2.Functions.DiscouragedFunction -- realpath() media containment check; a filesystem driver needs a constructor change
                     $path = realpath($absolute);
                     // phpcs:ignore Magento2.Functions.DiscouragedFunction -- realpath() media containment check; a filesystem driver needs a constructor change
-                    $temporary = realpath($absolute . '.tmp');
+                    $temporary = realpath(sprintf(Generator::PARTIAL_FILE, $absolute, $item['id']));
                     // phpcs:ignore Magento2.Functions.DiscouragedFunction -- realpath() media containment check; a filesystem driver needs a constructor change
                     $media = realpath($this->directoryList->getPath('media'));
                     $existing = $path ?: $temporary;

@@ -660,3 +660,4 @@ This destination has no supported XML preset.,This destination has no supported 
 "No log entries yet.","No log entries yet."
 "Delete feeds","Delete feeds"
 "Delete the selected feeds? This cannot be undone.","Delete the selected feeds? This cannot be undone."
+"PHP limits were reached before every product was processed. Raise memory_limit or max_execution_time, or use Run Now to generate the feed in batches.","PHP limits were reached before every product was processed. Raise memory_limit or max_execution_time, or use Run Now to generate the feed in batches."

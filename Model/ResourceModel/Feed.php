@@ -111,6 +111,22 @@ class Feed extends AbstractDb
     }
 
     /**
+     * Delete one generation queue item.
+     *
+     * @param int $queueId
+     * @return int number of rows deleted
+     * @throws \Magento\Framework\Exception\LocalizedException when there is no connection
+     */
+    public function deleteQueueItem(int $queueId): int
+    {
+        $connection = $this->getConnection();
+        if (!$connection) {
+            throw new \Magento\Framework\Exception\LocalizedException(__('No database connection.'));
+        }
+        return $connection->delete($this->getTable('mageos_shopping_feed_feed_queue'), ['id = ?' => $queueId]);
+    }
+
+    /**
      * Perform actions before object save
      *
      * @param  AbstractModel $object

@@ -50,7 +50,7 @@ var/tmp/mageos_shopping_feed_<feed_id>.lock
 
 The lock prevents two workers from generating the same feed concurrently. The presence of the file alone does not prove that a lock is active, so do not delete it solely because it exists.
 
-Normal generation writes to a `.tmp` file first. The module replaces the final feed only after generation completes, which prevents consumers from reading a partially written final file.
+Normal generation writes to a `.<feed_id>.tmp` file first (`.tmp` in 1.3.0 and earlier). The module replaces the final feed only after generation completes, which prevents consumers from reading a partially written final file.
 
 ## Verify the result
 

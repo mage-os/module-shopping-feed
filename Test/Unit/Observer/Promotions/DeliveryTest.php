@@ -27,6 +27,7 @@ use MageOS\ShoppingFeed\Model\Uploader\UploaderInterface;
 use MageOS\ShoppingFeed\Observer\Promotions\Generator;
 use MageOS\ShoppingFeed\Observer\Promotions\Publisher;
 use MageOS\ShoppingFeed\Observer\Promotions\Uploader;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -141,7 +142,7 @@ class DeliveryTest extends TestCase
         $this->publish();
         $this->promotion(2);
         $this->start();
-        unlink($this->file . '.7.tmp');
+        unlink($this->file . '.promotions.7.tmp');
         $this->start();
         $this->publish();
         self::assertStringContainsString('PROMO_2_1', $this->published());
@@ -159,22 +160,20 @@ class DeliveryTest extends TestCase
         $this->publish();
         $this->upload(1);
         self::assertStringContainsString('PROMO_1_1', $this->published());
-        self::assertCount(1, $this->received[1], 'The destination already has this version.');
+        self::assertCount(2, $this->received[1], 'Every newly published file is sent.');
     }
 
-    public function testAFeedFromAnEarlierVersionSendsItsPublishedFileOnce(): void
+    public function testAFeedFromAnEarlierVersionSendsItsFileOnce(): void
     {
         $this->start();
         $this->publish();
         // Earlier versions saved the hash and the file, but not what was delivered.
         $this->feed->setData('messages', []);
-        $modified = filemtime($this->file);
         foreach ([1, 2] as $run) {
             $this->start();
             $this->publish();
             $this->upload(1);
         }
-        self::assertSame($modified, filemtime($this->file));
         self::assertCount(1, $this->received[1]);
     }
 
@@ -190,14 +189,117 @@ class DeliveryTest extends TestCase
         self::assertSame([], $this->received);
     }
 
+    public function testOnlyTheDestinationThatChangedGetsTheFileAgain(): void
+    {
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+        $this->upload(2);
+        $target = [];
+        $changes = [
+            'mode' => 'sftp', 'host' => 'b', 'port' => '2121', 'username' => 'b', 'path' => '/b', 'gzip' => 1,
+        ];
+        foreach ($changes as $field => $value) {
+            $sent = count($this->received[2]);
+            // Earlier changes stay, so only this one is new.
+            $target[$field] = $value;
+            $this->start();
+            $this->publish();
+            $this->upload(1);
+            $this->upload(2, true, $target);
+            $this->upload(2, true, $target);
+            self::assertCount(1, $this->received[1]);
+            self::assertCount($sent + 1, $this->received[2], $field);
+        }
+    }
+
+    public function testNewCredentialsDoNotSendTheFileAgainAndAreNotStored(): void
+    {
+        $this->start();
+        $this->publish();
+        $target = ['host' => 'ftp.example.test', 'username' => 'merchant-name', 'path' => 'secret-folder'];
+        $this->upload(1, true, $target + ['password' => 'first-password']);
+        $this->upload(1, true, $target + ['password' => 'other-password', 'host_key_fingerprint' => 'SHA256-key']);
+        self::assertCount(1, $this->received[1]);
+        $stored = (string)json_encode($this->feed->getData('messages'));
+        self::assertStringContainsString('promotion_uploaded', $stored);
+        foreach (['ftp.example.test', 'merchant-name', 'secret-folder', '-password', 'SHA256-key'] as $value) {
+            self::assertStringNotContainsString($value, $stored);
+        }
+    }
+
+    /**
+     * 1.3.0 left a file without promotions, or the file of another feed with the same name, next to a matching hash.
+     *
+     * @dataProvider earlierFiles
+     */
+    #[DataProvider('earlierFiles')]
+    public function testAFileFromAnEarlierVersionIsNeverSentAsItIs(string $contents): void
+    {
+        $this->start();
+        $this->publish();
+        $this->feed->setData('messages', ['promotion_file' => $this->file, 'promotion_added' => 0]);
+        file_put_contents($this->file, $contents);
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+        self::assertStringContainsString('PROMO_1_1', $this->published());
+        self::assertSame([$this->published()], $this->received[1]);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function earlierFiles(): array
+    {
+        return ['only the header' => ["promotion_id\n"], 'another feed' => ["promotion_id\nPROMO_7_2\n"]];
+    }
+
+    public function testTheFileOfAnotherFeedWithTheSameNameIsNeverSent(): void
+    {
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+        file_put_contents($this->file, "promotion_id\nPROMO_7_2\n");
+
+        $this->start();
+        $this->publish();
+        $this->upload(1, true, ['port' => '2121']);
+        self::assertCount(2, $this->received[1]);
+        self::assertStringContainsString('PROMO_1_1', $this->received[1][1]);
+        self::assertStringNotContainsString('PROMO_7_2', $this->received[1][1]);
+    }
+
+    public function testAFileWithoutPromotionsIsPublishedButNotSent(): void
+    {
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+
+        $this->promotion(1, []);
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+        self::assertStringNotContainsString('PROMO_', $this->published());
+        self::assertCount(1, $this->received[1]);
+
+        $this->promotion(1);
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+        self::assertStringContainsString('PROMO_1_1', $this->published());
+        self::assertCount(2, $this->received[1]);
+        self::assertStringContainsString('PROMO_1_1', $this->received[1][1]);
+    }
+
     /**
      * Save promotions as the feed form does, which keeps the stored hash.
+     *
+     * @param array<int, mixed>|null $promotions
      */
-    private function promotion(int $counter): void
+    private function promotion(int $counter, ?array $promotions = null): void
     {
         $widget = (array)$this->feed->getConfig('promotions_provider_widget', []);
         $widget['counter'] = $counter;
-        $widget['promotion'] = [1 => ['include' => 1, 'title' => 'Sale']];
+        $widget['promotion'] = $promotions ?? [1 => ['include' => 1, 'title' => 'Sale']];
         $this->feed->getConfig()->setData('promotions_provider_widget', $widget);
     }
 
@@ -232,17 +334,20 @@ class DeliveryTest extends TestCase
         (new Publisher($this->provider()))->execute($this->event());
     }
 
-    private function upload(int $destination, bool $productsUploaded = true): void
+    /** @param array<string, int|string> $data */
+    private function upload(int $destination, bool $productsUploaded = true, array $data = []): void
     {
         $upload = $this->getMockBuilder(Upload::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
         $upload->setIdFieldName('id');
-        $upload->setData(['id' => $destination, 'gzip' => 0]);
+        $upload->setData($data + ['id' => $destination, 'gzip' => 0]);
         $uploader = $this->createMock(UploaderInterface::class);
         $uploader->method('upload')->willReturnCallback(function (string $file) use ($destination): bool {
             $this->received[$destination][] = (string)file_get_contents($file);
             return $this->uploadSucceeds;
         });
-        (new Uploader($this->provider(), $this->createMock(GzipCompressor::class)))->execute(
+        $gzip = $this->createMock(GzipCompressor::class);
+        $gzip->method('compress')->willReturnArgument(0);
+        (new Uploader($this->provider(), $gzip))->execute(
             $this->event(['upload' => $upload, 'uploader' => $uploader, 'result' => $productsUploaded])
         );
     }

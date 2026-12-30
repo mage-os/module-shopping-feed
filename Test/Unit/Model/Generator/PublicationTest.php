@@ -97,11 +97,13 @@ class PublicationTest extends TestCase
         $queue->setId(1);
         $generator = $this->generator($this->feed(), new Batch(['enabled' => true, 'limit' => 5]), 20, 0);
         (new \ReflectionProperty($generator, 'queue'))->setValue($generator, $queue);
+        (new \ReflectionProperty($generator, 'countProductsSkipped'))->setValue($generator, 2);
 
         $this->publish($generator);
 
         self::assertSame('published', file_get_contents($this->file));
         self::assertSame(0, $queue->getBatch()->getData('exported'));
+        self::assertSame(2, $queue->getBatch()->getData('skipped'));
     }
 
     public function testResumedBatchCountsTheRowsOfEarlierBatches(): void

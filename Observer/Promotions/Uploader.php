@@ -65,11 +65,10 @@ class Uploader implements ObserverInterface
         }
 
         $this->provider->setFeed($feed);
-        $uploadId = (int)$observer->getEvent()->getData('upload')->getId();
-        if ($this->provider->isUploadPending($uploadId)) {
+        $upload = $observer->getEvent()->getData('upload');
+        if ($this->provider->isUploadPending($upload)) {
             $generator = $observer->getEvent()->getData('generator');
             $uploader = $observer->getEvent()->getData('uploader');
-            $upload = $observer->getEvent()->getData('upload');
 
             $file = $this->provider->getPromotionFile();
             $gzipFile = null;
@@ -81,7 +80,7 @@ class Uploader implements ObserverInterface
                 $result = $uploader->upload($file);
 
                 if ($result) {
-                    $this->provider->setUploaded($uploadId);
+                    $this->provider->setUploaded($upload);
                     $generator->getLogger()->info(
                         sprintf("File %s uploaded to %s:%s", $file, $upload->getHost(), $upload->getPath())
                     );

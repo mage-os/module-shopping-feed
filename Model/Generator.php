@@ -956,7 +956,8 @@ class Generator extends DataObject
     /**
      * Moves the feed file to it's final location after being generated in a temporary location.
      *
-     * Companion files are published first: a product row must not refer to a promotion that is not there yet.
+     * Companion files are published first: a product row must not refer to a promotion that is not there yet. If the
+     * product file then cannot be replaced, the companion is already the new one until the next successful run.
      *
      * Removes queue since we are done with generation
      *

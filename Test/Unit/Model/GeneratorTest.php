@@ -291,9 +291,16 @@ class GeneratorTest extends ModelFramework
             )));
         }
 
+        foreach (['countProductsExported', 'countProductsSkipped'] as $count) {
+            (new \ReflectionProperty($model, $count))->setValue($model, 7);
+        }
+
         (new \ReflectionMethod($model, 'prepareBatchResume'))->invoke($model);
 
         self::assertSame($expectedOffset, $batch->getOffset());
+        $expectedCount = $expectedOffset === 0 ? 0 : 7;
+        self::assertSame($expectedCount, $model->getCountProductsExported(), 'A restart counts from the beginning.');
+        self::assertSame($expectedCount, $model->getCountProductsSkipped());
     }
 
     /** @return array<string, array{string, bool, int}> */

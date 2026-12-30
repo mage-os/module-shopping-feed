@@ -13,6 +13,7 @@ use MageOS\ShoppingFeed\Cron\Process;
 use MageOS\ShoppingFeed\Model\Feed;
 use MageOS\ShoppingFeed\Model\Feed\OutputPath;
 use MageOS\ShoppingFeed\Model\Feed\Source\Status;
+use MageOS\ShoppingFeed\Model\Feed\Upload;
 use MageOS\ShoppingFeed\Model\Generator\Batch;
 use MageOS\ShoppingFeed\Model\Generator\Queue;
 use MageOS\ShoppingFeed\Model\Promotions\Provider;
@@ -21,12 +22,15 @@ use MageOS\ShoppingFeed\Model\Uploader\UploaderFactory;
 use MageOS\ShoppingFeed\Model\Uploader\UploaderInterface;
 use MageOS\ShoppingFeed\Observer\Promotions;
 use MageOS\ShoppingFeed\Plugin\PromotionCacheBatch;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The product file and its promotions file reach the upload destination with the same promotion IDs.
  *
- * @magentoAppArea crontab
+ * In the global area for the same reason as GenerationFailureTest.
+ *
+ * @magentoAppArea global
  * @magentoDbIsolation enabled
  * @magentoAppIsolation enabled
  */
@@ -38,24 +42,30 @@ class PromotionDeliveryTest extends TestCase
     /** @var int */
     private $ruleId;
 
-    /** @var array<string, string> contents at the destination by file name */
+    /** @var array<string, string> contents at the first destination by file name */
     private $destination = [];
 
     /** @var string[] names in the order of their transfer */
     private $transfers = [];
 
+    /** @var string[] the same transfers with their port and folder */
+    private $targets = [];
+
     protected function setUp(): void
     {
         $objectManager = Bootstrap::getObjectManager();
-        $uploader = $this->createStub(UploaderInterface::class);
-        $uploader->method('upload')->willReturnCallback(function (string $file): bool {
-            $name = basename($file);
-            $this->transfers[] = $name;
-            $this->destination[$name] = (string)file_get_contents($file);
-            return true;
-        });
         $factory = $this->createStub(UploaderFactory::class);
-        $factory->method('create')->willReturn($uploader);
+        $factory->method('create')->willReturnCallback(function (Upload $upload): UploaderInterface {
+            $uploader = $this->createStub(UploaderInterface::class);
+            $uploader->method('upload')->willReturnCallback(function (string $file) use ($upload): bool {
+                $name = basename($file);
+                $this->transfers[] = $name;
+                $this->targets[] = $upload->getData('port') . $upload->getData('path') . '/' . $name;
+                $this->destination[$name] = (string)file_get_contents($file);
+                return true;
+            });
+            return $uploader;
+        });
         $this->sharedInstances()->addSharedInstance($factory, UploaderFactory::class);
 
         foreach ([1, 2] as $number) {
@@ -93,10 +103,9 @@ class PromotionDeliveryTest extends TestCase
     protected function tearDown(): void
     {
         $paths = Bootstrap::getObjectManager()->get(OutputPath::class);
-        foreach ([$paths->getFeedFile($this->feed), $paths->getPromotionFile($this->feed)] as $path) {
-            foreach (glob($path . '*') ?: [] as $file) {
-                unlink($file);
-            }
+        $directory = dirname($paths->getFeedFile($this->feed));
+        foreach (glob($directory . '/*_' . $this->feed->getId() . '.t*') ?: [] as $file) {
+            is_dir($file) ? rmdir($file) : unlink($file);
         }
         $this->sharedInstances()->removeSharedInstance(UploaderFactory::class);
     }
@@ -132,6 +141,99 @@ class PromotionDeliveryTest extends TestCase
         $this->assertDestination('PROMO_1_');
     }
 
+    /**
+     * The two files are replaced one after the other, so the first can be new while the second is not.
+     */
+    public function testAProductFileThatCannotBeReplacedIsRepairedByTheNextRun(): void
+    {
+        self::assertTrue($this->generate());
+        $this->promotion(2);
+        $products = Bootstrap::getObjectManager()->get(OutputPath::class)->getFeedFile($this->feed);
+        unlink($products);
+        mkdir($products);
+
+        self::assertFalse($this->generate());
+        self::assertStringContainsString('PROMO_2_', $this->publishedPromotions());
+        self::assertCount(2, $this->transfers, 'Destinations keep the matching pair.');
+
+        rmdir($products);
+        self::assertTrue($this->generate());
+        $this->assertDestination('PROMO_2_');
+    }
+
+    /**
+     * The promotions stay the same, so only the edit can make the file go out again.
+     *
+     * @dataProvider deliveryEdits
+     * @param array<string, string> $config
+     * @param array<string, int|string> $upload
+     * @param string[] $expected the product file and the promotions file, with %s for the feed ID
+     */
+    #[DataProvider('deliveryEdits')]
+    public function testUnchangedPromotionsFollowAChangedFileNameOrDestination(
+        array $config,
+        array $upload,
+        array $expected
+    ): void {
+        self::assertTrue($this->generate());
+        $this->assertDestination('PROMO_1_');
+        $this->targets = [];
+
+        $this->edit($config, $upload);
+        self::assertTrue($this->generate());
+        $expected = array_map(fn (string $target): string => sprintf($target, $this->feed->getId()), $expected);
+        self::assertEqualsCanonicalizing($expected, $this->targets);
+
+        $this->targets = [];
+        self::assertTrue($this->generate());
+        self::assertSame([$expected[0]], $this->targets, 'The new target has the promotions now.');
+    }
+
+    /** @return array<string, array{array<string, string>, array<string, int|string>, string[]}> */
+    public static function deliveryEdits(): array
+    {
+        return [
+            'promotions file renamed' => [
+                ['file_promotion' => 'winter_%s.tsv'], [], ['21/offers_%s.txt', '21/winter_%s.tsv'],
+            ],
+            'other port' => [[], ['port' => 2121], ['2121/offers_%s.txt', '2121/discounts_%s.txt']],
+            'other folder' => [[], ['path' => '/new'], ['21/new/offers_%s.txt', '21/new/discounts_%s.txt']],
+            'gzip' => [[], ['gzip' => 1], ['21/offers_%s.txt.gz', '21/discounts_%s.txt.gz']],
+        ];
+    }
+
+    public function testAnOldFileUnderTheNewNameIsReplaced(): void
+    {
+        self::assertTrue($this->generate());
+        $old = dirname($this->promotionFile()) . '/winter_' . $this->feed->getId() . '.tsv';
+        file_put_contents($old, "last year\n");
+
+        $this->edit(['file_promotion' => 'winter_%s.tsv']);
+        self::assertTrue($this->generate());
+        self::assertStringContainsString('PROMO_1_' . $this->ruleId, (string)file_get_contents($old));
+        self::assertSame(file_get_contents($old), $this->destination[basename($old)] ?? null);
+    }
+
+    public function testOneNameForBothFilesDoesNotStopTheProducts(): void
+    {
+        $this->edit(['file_promotion' => 'offers_%s.txt']);
+        self::assertTrue($this->generate());
+        self::assertStringContainsString(
+            'promoted-1',
+            (string)file_get_contents(Bootstrap::getObjectManager()->get(OutputPath::class)->getFeedFile($this->feed))
+        );
+    }
+
+    public function testAPromotionsFileThatWasDeletedIsBuiltAndSentAgain(): void
+    {
+        self::assertTrue($this->generate());
+        unlink($this->promotionFile());
+        $this->destination = [];
+
+        self::assertTrue($this->generate());
+        $this->assertDestination('PROMO_1_');
+    }
+
     private function assertDestination(string $prefix): void
     {
         $id = $prefix . $this->ruleId;
@@ -144,8 +246,29 @@ class PromotionDeliveryTest extends TestCase
 
     private function publishedPromotions(): string
     {
-        $file = Bootstrap::getObjectManager()->get(OutputPath::class)->getPromotionFile($this->feed);
-        return is_file($file) ? (string)file_get_contents($file) : '';
+        return is_file($this->promotionFile()) ? (string)file_get_contents($this->promotionFile()) : '';
+    }
+
+    private function promotionFile(): string
+    {
+        return Bootstrap::getObjectManager()->get(OutputPath::class)->getPromotionFile($this->feed);
+    }
+
+    /**
+     * Save the file name and the upload destination as the feed form does.
+     *
+     * @param array<string, string> $config
+     * @param array<string, int|string> $upload
+     */
+    private function edit(array $config, array $upload = []): void
+    {
+        $feed = Bootstrap::getObjectManager()->create(Feed::class)->load($this->feed->getId());
+        $feed->getConfig()->addData($config);
+        $feed->setUploads(array_map(
+            static fn (array $saved): array => $upload + ['password' => Upload::OBSCURED_VALUE] + $saved,
+            $feed->getUploads()
+        ));
+        $feed->save();
     }
 
     /**

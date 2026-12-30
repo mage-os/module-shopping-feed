@@ -68,8 +68,8 @@ class GeneratorTest extends TestCase
         $generator->method('isTestMode')->willReturn(false);
         $provider = $this->createMock(\MageOS\ShoppingFeed\Model\Promotions\Provider::class);
         $provider->method('getPromotionFile')->willReturn('/test/promotions.txt');
-        $provider->method('getStagedFile')->willReturn('/test/promotions.txt.7.tmp');
-        $provider->expects($this->once())->method('setStaged')->with(self::isString(), 0);
+        $provider->method('getStagedFile')->willReturn('/test/promotions.txt.promotions.7.tmp');
+        $provider->expects($this->once())->method('setStaged')->with(self::callback('is_string'), 0);
         $json = $this->createMock(\Magento\Framework\Json\Helper\Data::class);
         $json->method('jsonEncode')->willReturnCallback(static fn ($data) => json_encode($data));
         $this->observer = new Generator(
@@ -82,10 +82,10 @@ class GeneratorTest extends TestCase
         );
         $header = implode("\t", $this->invoke('createFeedHeader')) . "\n";
         $this->fileDriver->expects($this->once())->method('filePutContents')
-            ->with('/test/promotions.txt.7.tmp.tmp', $header);
+            ->with('/test/promotions.txt.promotions.7.tmp.tmp', $header);
         $this->fileDriver->expects($this->once())
             ->method('rename')
-            ->with('/test/promotions.txt.7.tmp.tmp', '/test/promotions.txt.7.tmp');
+            ->with('/test/promotions.txt.promotions.7.tmp.tmp', '/test/promotions.txt.promotions.7.tmp');
         $event = new \Magento\Framework\Event(['generator' => $generator, 'feed' => $feed]);
         self::assertSame(
             $this->observer,

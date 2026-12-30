@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MageOS\ShoppingFeed\Test\Unit\Model\Product\Adapter;
 
 use Magento\Catalog\Model\Product;
+use Magento\Eav\Model\Config as EavConfig;
+use Magento\Eav\Model\Entity\Attribute\AbstractAttribute;
 use Magento\Framework\App\ObjectManager;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\Pdo\Mysql;
@@ -34,9 +36,8 @@ class ComplexContextPrefixTest extends TestCase
 
     protected function tearDown(): void
     {
-        if ($this->previousObjectManager !== null) {
-            ObjectManager::setInstance($this->previousObjectManager);
-        }
+        // Also when there was none before: a mock that stays would answer for the tests that follow.
+        (new \ReflectionProperty(ObjectManager::class, '_instance'))->setValue(null, $this->previousObjectManager);
     }
 
     public function testParentLookupsUseTheStoresTablePrefix(): void
@@ -76,7 +77,13 @@ class ComplexContextPrefixTest extends TestCase
         $resource->method('getConnection')->willReturn($connection);
         $resource->method('getTableName')->willReturnCallback(static fn ($table): string => 'pfx_' . $table);
         $objectManager = $this->createMock(ObjectManagerInterface::class);
-        $objectManager->method('get')->willReturnMap([[ResourceConnection::class, $resource]]);
+        $status = $this->createMock(AbstractAttribute::class);
+        $status->method('getId')->willReturn(97);
+        $eavConfig = $this->createMock(EavConfig::class);
+        $eavConfig->method('getAttribute')->with(Product::ENTITY, 'status')->willReturn($status);
+        $objectManager->method('get')->willReturnMap([
+            [ResourceConnection::class, $resource], [EavConfig::class, $eavConfig],
+        ]);
         ObjectManager::setInstance($objectManager);
 
         $adapter = $this->getMockBuilder(Simple::class)->disableOriginalConstructor()

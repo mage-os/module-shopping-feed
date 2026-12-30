@@ -204,7 +204,7 @@ bin/magento mage-os:shopping-feed:generate <feed_id> <sku>
 - [ ] Map a dropdown and a multiselect attribute that have store-view option labels. Confirm a non-default store view feed carries that store's labels, falls back to the admin label where no override exists, and keeps multiselect order.
 - [ ] Confirm configured find-and-replace, price buckets, output limits, and empty-column rules work.
 - [ ] Confirm simple, configurable, grouped, bundle, and downloadable product modes match their parent and associated-product settings.
-- [ ] Enable complex-product duplicate checking and confirm a child is not emitted both standalone and as an associated product.
+- [ ] Enable complex-product duplicate checking and confirm a child is not emitted both standalone and as an associated product. For a configurable, a grouped and a bundle product, compare the parent ID in each "scheduled to be processed as part of the complex product" log line with the real parent. Use full generation; SKU tests skip this check. On Adobe Commerce, use parents whose row ID differs from the entity ID, including one with a scheduled update. Magento saves a product status for a whole website, so use a feed on a second website: disable a parent there only, and confirm that its visible child, when it has no other enabled parent, is exported on its own in that feed and still skipped in the feed of the first website.
 - [ ] Confirm URLs use the selected store view and are valid externally.
 - [ ] Confirm image URLs, additional images, stock, quantity, weight, identifiers, and custom attributes match the source catalog.
 - [ ] Confirm regular, final, special, tier, tax-inclusive, and tax-exclusive prices match the selected feed settings.

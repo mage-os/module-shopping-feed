@@ -12,6 +12,7 @@ use Magento\Framework\App\ScopeResolverInterface;
 use Magento\Framework\Locale\ResolverInterface;
 use Magento\Framework\Stdlib\DateTime;
 use Magento\Framework\Stdlib\DateTime\Timezone;
+use MageOS\ShoppingFeed\Model\Product\Adapter\AdapterAbstract;
 use MageOS\ShoppingFeed\Model\Product\Adapter\Type\Bundle;
 use MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple;
 use MageOS\ShoppingFeed\Model\Product\Helper;
@@ -187,8 +188,11 @@ class SpecialPriceDatesTest extends TestCase
         $bundle->method('hasPriceByCatalogRules')->willReturn(false);
         // A bundle can be cheaper for other reasons, so the dates alone must decide here.
         $bundle->method('getProductPrices')->willReturn(['sp_incl_tax' => 80.0, 'p_incl_tax' => 100.0]);
-        (new \ReflectionProperty(Bundle::class, 'product'))->setValue($bundle, $source->getProduct());
-        (new \ReflectionProperty(Bundle::class, 'helper'))->setValue($bundle, $this->createMock(Helper::class));
+        // Everything the simple product has, so that older versions of the check also get as far as the dates.
+        foreach (['product', 'helper', 'localeResolver', 'timezone', 'date'] as $name) {
+            $property = new \ReflectionProperty(AdapterAbstract::class, $name);
+            $property->setValue($bundle, $property->getValue($source));
+        }
 
         self::assertSame($active, $bundle->hasSpecialPrice());
     }

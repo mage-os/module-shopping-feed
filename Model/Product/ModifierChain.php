@@ -159,8 +159,8 @@ class ModifierChain
         foreach ($chain as $row) {
             $argument = $row['value'];
             $value = match ($row['operation']) {
-                'prepend' => $argument . $value,
-                'append' => $value . $argument,
+                'prepend' => $value === '' ? '' : $argument . $value,
+                'append' => $value === '' ? '' : $value . $argument,
                 'lowercase' => mb_strtolower($value, 'UTF-8'),
                 'uppercase' => mb_strtoupper($value, 'UTF-8'),
                 'titlecase' => mb_convert_case($value, MB_CASE_TITLE, 'UTF-8'),

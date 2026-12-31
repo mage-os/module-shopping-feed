@@ -95,9 +95,23 @@ class ColumnModifiersTest extends TestCase
     public function testFeedBindingInvalidatesCompiledChains(): void
     {
         $filter = $this->filter([['column' => 'x', 'operation' => 'append', 'value' => 'first']]);
-        self::assertSame([['x' => 'first']], $filter->modifyRows([['x' => '']]));
+        self::assertSame([['x' => 'afirst']], $filter->modifyRows([['x' => 'a']]));
         $filter->setFeed($this->feed([]));
-        self::assertSame([['x' => '']], $filter->modifyRows([['x' => '']]));
+        self::assertSame([['x' => 'a']], $filter->modifyRows([['x' => 'a']]));
+    }
+
+    public function testPrependAndAppendLeaveEmptyCellsEmptySoTheyAreSkipped(): void
+    {
+        $feed = $this->feed([ModifierChain::CONFIG_KEY => [
+            ['column' => 'title', 'operation' => 'prepend', 'value' => 'prefix '],
+            ['column' => 'title', 'operation' => 'append', 'value' => ' in']
+        ], 'filters_skip_column_empty' => ['title']]);
+        $rows = Modifiers::filter()->setFeed($feed)->modifyRows([
+            ['title' => ''], ['title' => '0'], ['title' => ['', 'x']]
+        ]);
+        self::assertSame('', $rows[0]['title']);
+        self::assertSame('prefix 0 in', $rows[1]['title']);
+        self::assertSame(['', 'prefix x in'], $rows[2]['title']);
     }
 
     public function testAdapterAppliesChainAfterFormattingBeforeEmptyChecks(): void
@@ -108,8 +122,10 @@ class ColumnModifiersTest extends TestCase
         ], 'filters_skip_column_empty' => ['title']]);
         $filter = Modifiers::filter()->setFeed($feed);
         $adapter = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Product\Adapter\Type\Simple::class)
-            ->disableOriginalConstructor()->onlyMethods(['getAdditionalProcessors', 'filterAndFormatRows'])->getMock();
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getAdditionalProcessors', 'filterAndFormatRows', 'setSkipProduct'])->getMock();
         $adapter->method('getAdditionalProcessors')->willReturn([]);
+        $adapter->expects(self::once())->method('setSkipProduct')->with('by product skip rule, has title empty.');
         $adapter->expects(self::once())->method('filterAndFormatRows')->with([
             ['title' => '', 'price' => 12.3], ['title' => 'child', 'price' => 2]
         ])->willReturn([['title' => '', 'price' => '12.30'], ['title' => 'child', 'price' => '2.00']]);
@@ -121,8 +137,8 @@ class ColumnModifiersTest extends TestCase
             ['title' => '', 'price' => 12.3], ['title' => 'child', 'price' => 2]
         ]);
         self::assertSame([
-            ['title' => 'prefix ', 'price' => '12.30 CAD'], ['title' => 'prefix child', 'price' => '2.00 CAD']
-        ], $result);
+            ['title' => 'prefix child', 'price' => '2.00 CAD']
+        ], array_values($result));
     }
 
     public function testInvalidTextRejectsOnlyItsOwnVariantRow(): void

@@ -39,6 +39,9 @@ use PHPUnit\Framework\TestCase;
 class DeliveryTest extends TestCase
 {
     /** @var string */
+    private $directory = '';
+
+    /** @var string */
     private $file = '';
 
     /** @var Feed */
@@ -50,10 +53,15 @@ class DeliveryTest extends TestCase
     /** @var bool */
     private $uploadSucceeds = true;
 
+    /** @var string */
+    private $productFile = '/other/products.txt';
+
     protected function setUp(): void
     {
-        $this->file = (string)tempnam(sys_get_temp_dir(), 'shopping-feed-promotions-');
-        unlink($this->file);
+        $this->directory = (string)tempnam(sys_get_temp_dir(), 'shopping-feed-promotions-');
+        unlink($this->directory);
+        mkdir($this->directory);
+        $this->file = $this->directory . '/discounts.txt';
         $feed = $this->getMockBuilder(Feed::class)->disableOriginalConstructor()
             ->onlyMethods(['saveMessages'])->getMock();
         $feed->setData([
@@ -72,9 +80,10 @@ class DeliveryTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (glob($this->file . '*') ?: [] as $file) {
+        foreach (glob($this->directory . '/*') ?: [] as $file) {
             unlink($file);
         }
+        rmdir($this->directory);
     }
 
     public function testPromotionsOfAFailedRunAreDeliveredByTheNextSuccessfulRun(): void
@@ -96,7 +105,7 @@ class DeliveryTest extends TestCase
         self::assertStringContainsString('PROMO_2_1', $this->published());
         self::assertCount(2, $this->received[1]);
         self::assertStringContainsString('PROMO_2_1', $this->received[1][1]);
-        self::assertSame([$this->file], glob($this->file . '*'));
+        self::assertSame([$this->file], glob($this->directory . '/*'));
     }
 
     public function testUnchangedPromotionsAreUploadedOnceToEachDestination(): void
@@ -142,10 +151,53 @@ class DeliveryTest extends TestCase
         $this->publish();
         $this->promotion(2);
         $this->start();
-        unlink($this->file . '.promotions.7.tmp');
+        unlink($this->directory . '/promotions.7.tmp');
         $this->start();
         $this->publish();
         self::assertStringContainsString('PROMO_2_1', $this->published());
+        self::assertSame(1, $this->feed->getData('messages')['promotion_added']);
+    }
+
+    /**
+     * A worker that is killed right after writing the staged file has not recorded it in the feed.
+     */
+    public function testAStagedFileThatWasNotRecordedIsBuiltAgain(): void
+    {
+        $this->start();
+        file_put_contents($this->directory . '/promotions.7.tmp', "promotion_id\nPROMO_9_1\n");
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+        self::assertStringContainsString('PROMO_1_1', $this->published());
+        self::assertSame([$this->published()], $this->received[1]);
+    }
+
+    /**
+     * A worker that is killed right after recording the staged file has not saved the hash of the promotions.
+     */
+    public function testAStagedFileOfOtherPromotionsIsNotPublishedForTheSavedHash(): void
+    {
+        $this->start();
+        $this->publish();
+        $saved = $this->feed->getConfig('promotions_provider_widget');
+        $this->promotion(2);
+        $this->start();
+        $this->feed->getConfig()->setData('promotions_provider_widget', $saved);
+        $this->start();
+        $this->publish();
+        self::assertStringContainsString('PROMO_1_1', $this->published());
+    }
+
+    public function testPreviewsAndDisabledPromotionsWriteNothing(): void
+    {
+        $this->start(true);
+        self::assertSame([], glob($this->directory . '/*'));
+        self::assertSame([], $this->feed->getData('messages'));
+
+        $this->start();
+        $this->feed->getConfig()->setData('promotions_enabled', 0);
+        $this->publish();
+        self::assertFileDoesNotExist($this->file);
     }
 
     public function testRevertedPromotionsReplaceTheStagedFile(): void
@@ -268,6 +320,47 @@ class DeliveryTest extends TestCase
         self::assertStringNotContainsString('PROMO_7_2', $this->received[1][1]);
     }
 
+    public function testThePromotionsNeverReplaceAProductFileOfTheSameName(): void
+    {
+        $this->productFile = $this->file;
+        file_put_contents($this->file, 'products');
+        foreach ([1, 2] as $run) {
+            $this->start();
+            // The second run has nothing to stage.
+            self::assertCount($run === 1 ? 2 : 1, glob($this->directory . '/*') ?: []);
+            $this->publish();
+            $this->upload(1);
+            self::assertSame('products', $this->published());
+            self::assertSame([$this->file], glob($this->directory . '/*'));
+        }
+        self::assertSame([], $this->received);
+        self::assertNull($this->feed->getData('messages')['promotion_file']);
+    }
+
+    /**
+     * The products went to the destination under the name of the promotions, so its copy of the promotions is gone.
+     */
+    public function testPromotionsAreSentAgainAfterTheProductsHadTheirName(): void
+    {
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+        $promotions = $this->published();
+
+        $this->productFile = $this->file;
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+
+        $this->productFile = '/other/products.txt';
+        // Another feed with the same promotions and file name wrote the same contents in the meantime.
+        file_put_contents($this->file, $promotions);
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+        self::assertSame([$promotions, $promotions], $this->received[1]);
+    }
+
     public function testAFileWithoutPromotionsIsPublishedButNotSent(): void
     {
         $this->start();
@@ -308,7 +401,7 @@ class DeliveryTest extends TestCase
         return (string)file_get_contents($this->file);
     }
 
-    private function start(): void
+    private function start(bool $preview = false): void
     {
         $json = $this->createMock(JsonHelper::class);
         $json->method('jsonEncode')->willReturnCallback(static fn ($data) => json_encode($data));
@@ -326,7 +419,8 @@ class DeliveryTest extends TestCase
                 return $feed;
             }
         );
-        (new Generator($json, $this->provider(), $map, $collection, $rules, new File()))->execute($this->event());
+        (new Generator($json, $this->provider(), $map, $collection, $rules, new File()))
+            ->execute($this->event([], $preview));
     }
 
     private function publish(): void
@@ -353,10 +447,10 @@ class DeliveryTest extends TestCase
     }
 
     /** @param array<string, mixed> $data */
-    private function event(array $data = []): Observer
+    private function event(array $data = [], bool $preview = false): Observer
     {
         $generator = $this->createMock(FeedGenerator::class);
-        $generator->method('isTestMode')->willReturn(false);
+        $generator->method('isTestMode')->willReturn($preview);
         $generator->method('getLogger')->willReturn($this->createMock(Logger::class));
         return new Observer(['event' => new Event(['generator' => $generator, 'feed' => $this->feed] + $data)]);
     }
@@ -366,6 +460,7 @@ class DeliveryTest extends TestCase
     {
         $paths = $this->createMock(OutputPath::class);
         $paths->method('getPromotionFile')->willReturn($this->file);
+        $paths->method('getFeedFile')->willReturn($this->productFile);
         return $this->getMockBuilder(Provider::class)->setConstructorArgs([
             $this->createMock(JsonHelper::class),
             $this->createMock(StoreManagerInterface::class),

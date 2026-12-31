@@ -33,8 +33,15 @@ class Publisher implements ObserverInterface
         }
 
         $this->provider->setFeed($feed);
-        if ($this->provider->publishStagedFile()) {
-            $observer->getEvent()->getData('generator')->getLogger()->info(
+        $logger = $observer->getEvent()->getData('generator')->getLogger();
+        $published = $this->provider->publishStagedFile();
+        if ($this->provider->isProductFile()) {
+            $logger->warning(
+                'The promotions file has the same name as the product file, so only the products are published. '
+                . 'Give the promotions file its own name.'
+            );
+        } elseif ($published) {
+            $logger->info(
                 sprintf('Published promotions in %s', $this->provider->getPromotionFile())
             );
         }

@@ -50,7 +50,7 @@ The grid also supports mass enable, disable, clone, and delete operations when t
 
 ## Feeds without rows
 
-After 1.3.0, a generation that exports no rows fails instead of publishing an empty file. The last published file stays in place, no upload runs and the feed goes to **Error**. A feed that has never been published has no file at all. The feed log gives one of two reasons:
+After 1.3.0, a generation that exports no rows fails instead of publishing an empty file. The last published file stays in place, no upload runs and the feed goes to **Error**. A feed that has never been published has no published file. The feed log gives one of two reasons:
 
 * **No products match this feed:** the store view, attribute sets, product types, category settings or stock settings select nothing, or an index is empty.
 * **None of the matching products produced a feed row:** products were found, but each one was skipped. The log lists the skipped products and the reasons before this message when **Logging Level** is Warning or more detailed. At Error level only this message is written; raise the detail and run the feed again.

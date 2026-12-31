@@ -163,13 +163,18 @@ class Provider
     /**
      * Absolute path of the promotions file that waits for the product file of the same generation.
      *
-     * Not the partial file name of the products, because one name can be configured for both files.
+     * A name of its own, so that it stays the same when the promotions file is renamed. No configured file can have it,
+     * and neither can a partial product file, because every configured name ends in the extension of a feed.
      *
      * @return string
      */
     public function getStagedFile(): string
     {
-        return sprintf('%s.promotions.%d.tmp', $this->getPromotionFile(), (int)$this->getFeed()->getId());
+        return sprintf(
+            '%s/promotions.%d.tmp',
+            $this->fileDriver->getParentDirectory($this->getPromotionFile()),
+            (int)$this->getFeed()->getId()
+        );
     }
 
     /**
@@ -177,18 +182,22 @@ class Provider
      *
      * @param string $hash settings the file was built from
      * @param int $rows
+     * @param string $contents what was written to the file
      * @return void
      */
-    public function setStaged(string $hash, int $rows): void
+    public function setStaged(string $hash, int $rows, string $contents): void
     {
-        $this->getFeed()->saveMessages(['promotion_staged' => ['hash' => $hash, 'rows' => $rows]]);
+        $this->getFeed()->saveMessages([
+            'promotion_staged' => ['hash' => $hash, 'rows' => $rows, 'contents' => hash('sha256', $contents)],
+        ]);
     }
 
     /**
      * Whether the file that this generation will leave published was built from these settings.
      *
-     * Only the file that was recorded when it was published counts. A file with the current name can also come from an
-     * earlier time, from another feed with the same name or, with a feed of 1.3.0 or earlier, have no promotions in it.
+     * Only the file that was recorded when it was staged or published counts. A file with the current name can also
+     * come from an earlier time, from a stopped run, from another feed with the same name or, with a feed of 1.3.0 or
+     * earlier, have no promotions in it.
      *
      * @param string $hash
      * @return bool
@@ -198,12 +207,45 @@ class Provider
         $messages = $this->getFeed()->getMessages() ?: [];
         $staged = $messages['promotion_staged'] ?? null;
         if (is_array($staged)) {
-            return ($staged['hash'] ?? null) === $hash && $this->fileDriver->isExists($this->getStagedFile());
+            return ($staged['hash'] ?? null) === $hash
+                && $this->hasContents($this->getStagedFile(), $staged['contents'] ?? null);
         }
-        $file = $this->getPromotionFile();
-        return isset($messages['promotion_published'])
+        $published = $messages['promotion_published'] ?? null;
+        if (!is_array($published)
+            || ($published['hash'] ?? null) !== $hash
+            || ($published['file'] ?? null) !== $this->getConfiguredFile()
+        ) {
+            return false;
+        }
+        $contents = $published['contents'] ?? null;
+        return $this->isProductFile()
+            ? $contents === null
+            : $this->hasContents($this->getPromotionFile(), $contents);
+    }
+
+    /**
+     * Whether the feed has one name for its promotions and its products, so only the products can be published.
+     *
+     * @return bool
+     */
+    public function isProductFile(): bool
+    {
+        return $this->getPromotionFile() === $this->outputPath->getFeedFile($this->getFeed());
+    }
+
+    /**
+     * Whether a file still has the contents that were recorded for it.
+     *
+     * @param string $file
+     * @param string|null $checksum
+     * @return bool
+     */
+    private function hasContents(string $file, ?string $checksum): bool
+    {
+        return $checksum !== null
             && $this->fileDriver->isExists($file)
-            && $messages['promotion_published'] === $this->describeFile($hash);
+            // phpcs:ignore Magento2.Functions.DiscouragedFunction -- the driver can only read the whole file into memory
+            && hash_file('sha256', $file) === $checksum;
     }
 
     /**
@@ -218,10 +260,21 @@ class Provider
             return false;
         }
         $file = $this->getPromotionFile();
-        $this->fileDriver->rename($this->getStagedFile(), $file);
+        $contents = $staged['contents'] ?? null;
+        if ($this->isProductFile()) {
+            $this->fileDriver->deleteFile($this->getStagedFile());
+            // Nothing is published, so the promotions are due everywhere once they have their own name.
+            $file = $contents = null;
+        } else {
+            $this->fileDriver->rename($this->getStagedFile(), $file);
+        }
         $this->getFeed()->saveMessages([
             'promotion_staged' => null,
-            'promotion_published' => $this->describeFile((string)($staged['hash'] ?? '')),
+            'promotion_published' => [
+                'hash' => $staged['hash'] ?? null,
+                'file' => $this->getConfiguredFile(),
+                'contents' => $contents,
+            ],
             'promotion_uploaded' => [],
             'promotion_file' => $file,
             'promotion_added' => (int)($staged['rows'] ?? 0),
@@ -244,6 +297,7 @@ class Provider
         return $hash !== null
             && ($messages['promotion_published']['hash'] ?? null) === $hash
             && ($messages['promotion_uploaded'][(int)$upload->getId()] ?? null) !== $this->getUploadTarget($upload)
+            && !$this->isProductFile()
             && $this->fileDriver->isExists($this->getPromotionFile());
     }
 
@@ -263,33 +317,19 @@ class Provider
     /**
      * Where an upload puts the promotions file, as a hash because the feed stores it.
      *
-     * A new password or host key does not change the place, so neither is part of it.
+     * A new password or host key does not change the place, so neither is part of it. A new file name is published as a
+     * new file, which every destination has to receive anyway.
      *
      * @param Upload $upload
      * @return string
      */
     private function getUploadTarget(Upload $upload): string
     {
-        $target = [$this->getConfiguredFile()];
+        $target = [];
         foreach (['mode', 'host', 'port', 'username', 'path', 'gzip'] as $field) {
             $target[] = (string)$upload->getData($field);
         }
         return hash('sha256', implode("\n", $target));
-    }
-
-    /**
-     * What identifies the published promotions file: its settings, its name and its contents.
-     *
-     * @param string $hash settings the file was built from
-     * @return array{hash: string, file: string, contents: string}
-     */
-    private function describeFile(string $hash): array
-    {
-        return [
-            'hash' => $hash,
-            'file' => $this->getConfiguredFile(),
-            'contents' => hash('sha256', (string)$this->fileDriver->fileGetContents($this->getPromotionFile())),
-        ];
     }
 
     /**

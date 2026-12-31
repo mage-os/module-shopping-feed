@@ -52,15 +52,15 @@ The default companion filename is:
 pub/media/mageos-shopping-feed/shopping_feed_promotion_<feed_id>.txt
 ```
 
-The Promotions file stays tab-delimited even when the product feed uses XML. Keep a separate `.txt`, `.tsv` or `.csv` filename for it.
+The Promotions file stays tab-delimited even when the product feed uses XML. Keep a separate `.txt`, `.tsv` or `.csv` filename for it. If both files have the same name, only the products are published and uploaded, and the feed log has a warning.
 
 The file includes promotion ID, product applicability, title, effective dates, display dates, redemption channel, Shopping ads and free-listing destinations, offer type, coupon code, and minimum purchase amount.
 
 ## Change detection
 
-The module hashes the saved promotion configuration. If the configuration has not changed and the existing file is still the one it published, it does not rebuild the companion file. Give each feed its own companion file name, for example with `%s` for the feed ID. Feeds that share a name overwrite each other's file, and each run then builds and sends its own again. The first run after an upgrade from 1.3.0 or earlier builds it once more.
+The module hashes the saved promotion configuration. If the configuration has not changed and the existing file is still the one it published, it does not rebuild the companion file. A file without any included promotion is built again on each run. Give each feed its own companion file name, for example with `%s` for the feed ID. Feeds that share a name overwrite each other's file, and a run that finds other contents builds and sends its own again. The first run after an upgrade from 1.3.0 or earlier builds it once more.
 
-After 1.3.0, a changed companion file is first written next to the published one with `.promotions.<feed_id>.tmp` added to its name. It replaces the published file right before the product file of the same generation does. If that generation fails before then, both published files stay as they were and the next successful run publishes both. The two files are replaced one after the other: if replacing the product file itself fails, for example because of file permissions, the companion file on the server is already the new one. Nothing is uploaded in that case, and the next successful run brings both files back together. Up to 1.3.0 the companion file was replaced at the start of the run.
+After 1.3.0, a changed companion file is first written to `promotions.<feed_id>.tmp` in the same folder. It replaces the published file right before the product file of the same generation does. If that generation fails before then, both published files stay as they were and the next successful run publishes both. The two files are replaced one after the other: if replacing the product file itself fails, for example because of file permissions, a new companion file is already in place on the server. Nothing is uploaded in that case, and the next successful run brings both files back together. Up to 1.3.0 the companion file was replaced at the start of the run.
 
 Use **Submit as new promotion** when an already approved promotion must receive incremented IDs. Save the feed after incrementing, then generate again.
 

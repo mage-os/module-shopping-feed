@@ -104,7 +104,7 @@ class PromotionDeliveryTest extends TestCase
     {
         $paths = Bootstrap::getObjectManager()->get(OutputPath::class);
         $directory = dirname($paths->getFeedFile($this->feed));
-        foreach (glob($directory . '/*_' . $this->feed->getId() . '.t*') ?: [] as $file) {
+        foreach (glob($directory . '/*[_.]' . $this->feed->getId() . '.t*') ?: [] as $file) {
             is_dir($file) ? rmdir($file) : unlink($file);
         }
         $this->sharedInstances()->removeSharedInstance(UploaderFactory::class);
@@ -129,6 +129,35 @@ class PromotionDeliveryTest extends TestCase
 
         self::assertTrue($this->generate());
         self::assertCount(5, $this->transfers, 'Unchanged promotions are not sent again.');
+    }
+
+    /**
+     * Two empty runs stage the promotions under two names, and only the last ones belong to the saved settings.
+     */
+    public function testAStagedFileOfAnEarlierNameIsNotPublished(): void
+    {
+        self::assertTrue($this->generate());
+        $this->attributeSets('["999999"]');
+        $this->promotion(2);
+        self::assertFalse($this->generate());
+        $this->edit(['file_promotion' => 'winter_%s.tsv']);
+        $this->promotion(3);
+        self::assertFalse($this->generate());
+
+        $this->edit(['file_promotion' => 'discounts_%s.txt']);
+        $this->attributeSets('[]');
+        self::assertTrue($this->generate());
+        $this->assertDestination('PROMO_3_');
+
+        $sent = count($this->transfers);
+        self::assertTrue($this->generate());
+        self::assertCount($sent + 1, $this->transfers, 'Only the products are sent again.');
+        $id = $this->feed->getId();
+        self::assertEqualsCanonicalizing(
+            ['discounts_' . $id . '.txt', 'offers_' . $id . '.txt'],
+            array_map('basename', glob(dirname($this->promotionFile()) . '/*[_.]' . $id . '.t*') ?: []),
+            'No staged file is left behind.'
+        );
     }
 
     public function testPromotionsArePublishedAndUploadedAfterTheLastBatch(): void
@@ -196,6 +225,11 @@ class PromotionDeliveryTest extends TestCase
             'promotions file renamed' => [
                 ['file_promotion' => 'winter_%s.tsv'], [], ['21/offers_%s.txt', '21/winter_%s.tsv'],
             ],
+            'long promotions file name' => [
+                ['file_promotion' => str_repeat('a', 240) . '_%s.txt'],
+                [],
+                ['21/offers_%s.txt', '21/' . str_repeat('a', 240) . '_%s.txt'],
+            ],
             'other port' => [[], ['port' => 2121], ['2121/offers_%s.txt', '2121/discounts_%s.txt']],
             'other folder' => [[], ['path' => '/new'], ['21/new/offers_%s.txt', '21/new/discounts_%s.txt']],
             'gzip' => [[], ['gzip' => 1], ['21/offers_%s.txt.gz', '21/discounts_%s.txt.gz']],
@@ -214,14 +248,31 @@ class PromotionDeliveryTest extends TestCase
         self::assertSame(file_get_contents($old), $this->destination[basename($old)] ?? null);
     }
 
-    public function testOneNameForBothFilesDoesNotStopTheProducts(): void
+    public function testOneNameForBothFilesSendsOnlyTheProducts(): void
     {
         $this->edit(['file_promotion' => 'offers_%s.txt']);
+        $name = 'offers_' . $this->feed->getId() . '.txt';
+        foreach ([1, 2] as $runs) {
+            self::assertTrue($this->generate());
+            self::assertSame(array_fill(0, $runs, $name), $this->transfers);
+            self::assertStringContainsString('promoted-1', $this->destination[$name]);
+        }
+
+        $this->edit(['file_promotion' => 'discounts_%s.txt']);
         self::assertTrue($this->generate());
-        self::assertStringContainsString(
-            'promoted-1',
-            (string)file_get_contents(Bootstrap::getObjectManager()->get(OutputPath::class)->getFeedFile($this->feed))
-        );
+        $this->assertDestination('PROMO_1_');
+    }
+
+    public function testAnEarlierNameIsSentAgainAfterRenamingBack(): void
+    {
+        self::assertTrue($this->generate());
+        $this->edit(['file_promotion' => 'winter_%s.tsv']);
+        self::assertTrue($this->generate());
+
+        $this->destination = [];
+        $this->edit(['file_promotion' => 'discounts_%s.txt']);
+        self::assertTrue($this->generate());
+        $this->assertDestination('PROMO_1_');
     }
 
     public function testAPromotionsFileThatWasDeletedIsBuiltAndSentAgain(): void

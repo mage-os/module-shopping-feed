@@ -91,19 +91,29 @@ class PublicationTest extends TestCase
         self::assertFileDoesNotExist($this->file . '.7.tmp');
     }
 
-    public function testUnfinishedBatchWithoutRowsIsNotAFailure(): void
+    /**
+     * @dataProvider unfinishedBatches
+     */
+    #[DataProvider('unfinishedBatches')]
+    public function testUnfinishedBatchSavesItsCountsAndIsNotAFailure(int $exported): void
     {
         $queue = $this->getMockBuilder(Queue::class)->disableOriginalConstructor()->onlyMethods(['save'])->getMock();
         $queue->setId(1);
-        $generator = $this->generator($this->feed(), new Batch(['enabled' => true, 'limit' => 5]), 20, 0);
+        $generator = $this->generator($this->feed(), new Batch(['enabled' => true, 'limit' => 5]), 20, $exported);
         (new \ReflectionProperty($generator, 'queue'))->setValue($generator, $queue);
         (new \ReflectionProperty($generator, 'countProductsSkipped'))->setValue($generator, 2);
 
         $this->publish($generator);
 
         self::assertSame('published', file_get_contents($this->file));
-        self::assertSame(0, $queue->getBatch()->getData('exported'));
+        self::assertSame($exported, $queue->getBatch()->getData('exported'));
         self::assertSame(2, $queue->getBatch()->getData('skipped'));
+    }
+
+    /** @return array<string, array{int}> */
+    public static function unfinishedBatches(): array
+    {
+        return ['no rows yet' => [0], 'rows only in the first batch' => [3]];
     }
 
     public function testResumedBatchCountsTheRowsOfEarlierBatches(): void

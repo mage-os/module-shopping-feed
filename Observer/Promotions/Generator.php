@@ -139,7 +139,7 @@ class Generator implements ObserverInterface
             // A non-empty output always contains the header line, so exclude it from the count.
             $linesCount = count($fileLines) - 1;
             // Before the hash: a run that stops in between builds the file again.
-            $this->provider->setStaged($hash, $linesCount);
+            $this->provider->setStaged($hash, $linesCount, $fileOutput);
             if ($linesCount) {
                 // Save the new hash so we don't regenerate the feed if no changes were made.
                 $config['hash'] = $hash;

@@ -31,3 +31,21 @@ function memory_get_usage($usage)
     }
     return 1000000000000000000000;
 }
+
+namespace Magento\Framework\Stdlib\DateTime;
+
+use MageOS\ShoppingFeed\Test\Unit\Model\FrozenClock;
+
+function date(string $format, ?int $timestamp = null): string
+{
+    return \date($format, $timestamp ?? FrozenClock::$now ?? \time());
+}
+
+namespace MageOS\ShoppingFeed\Model\Product\Adapter;
+
+use MageOS\ShoppingFeed\Test\Unit\Model\FrozenClock;
+
+function time(): int
+{
+    return FrozenClock::$now ?? \time();
+}

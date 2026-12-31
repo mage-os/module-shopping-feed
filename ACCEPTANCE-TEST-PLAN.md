@@ -221,7 +221,7 @@ Acceptance: the file parses without row-shape errors and every sampled value mat
 - [ ] Confirm configurable children use stable IDs, correct item group IDs, correct deep links, and the configured inheritance rules.
 - [ ] Confirm every row with `item_group_id` also has `item_group_title`, `variant_option`, and each applicable standard variant attribute.
 - [ ] For apparel variants, confirm `color`, `size`, `gender`, and `age_group` match the selected child product.
-- [ ] Confirm sale price and sale price effective dates match Magento dates in the store timezone.
+- [ ] Confirm sale price and sale price effective dates match Magento dates. Test a simple product and a bundle with a To date of yesterday, today and tomorrow and a From date of today and tomorrow. The feed must have a sale price exactly when the product page does. For the simple product the range must end at 23:59:59 on the To date; a bundle's own special price has no range. Magento uses the default timezone for these dates, so if a website overrides it, compare with the product page near midnight.
 - [ ] Confirm equal or greater sale prices produce empty `sale_price` and `sale_price_effective_date` values.
 - [ ] Confirm the header contains `sale_price` and `sale_price_effective_date` and has no empty column names.
 - [ ] Confirm taxonomy autocomplete and saved category mappings work after reload.

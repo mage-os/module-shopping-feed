@@ -121,18 +121,8 @@ class Bundle extends Composite implements AdapterInterface
             $prices = $this->getProductPrices($product);
             $specialPrice = $prices['sp_incl_tax'];
             $price = $prices['p_incl_tax'];
-            $locale = $this->localeResolver->getLocale();
 
-            if ($specialPrice > 0 && $specialPrice < $price) {
-                $cDate = $this->timezone->date(null, $locale);
-                $dates = $this->getSpecialPriceEffectiveDates($product, false);
-                $start = $dates['start'];
-                $end = $dates['end'];
-
-                if ($start <= $cDate && $end >= $cDate) {
-                    $has = true;
-                }
-            }
+            $has = $specialPrice > 0 && $specialPrice < $price && $this->isSpecialPriceActive($product);
         }
 
         return $has;

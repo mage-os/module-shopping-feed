@@ -8,8 +8,16 @@ use Magento\Catalog\Model\Product\Action;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Framework\App\ResourceConnection;
 use Magento\TestFramework\Helper\Bootstrap;
+use MageOS\ShoppingFeed\Cron\Process;
 use MageOS\ShoppingFeed\Model\Feed;
+use MageOS\ShoppingFeed\Model\Feed\OutputPath;
+use MageOS\ShoppingFeed\Model\Feed\Source\Status as FeedStatus;
+use MageOS\ShoppingFeed\Model\Generator;
 use MageOS\ShoppingFeed\Model\Generator\Factory;
+use MageOS\ShoppingFeed\Model\Generator\PausedException;
+use MageOS\ShoppingFeed\Model\Generator\Queue;
+use MageOS\ShoppingFeed\Model\Uploader\UploaderFactory;
+use MageOS\ShoppingFeed\Model\Uploader\UploaderInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -253,17 +261,182 @@ class PriceIndexTest extends TestCase
 
     public function testASkippedBundleStillStopsAtThePhpLimits(): void
     {
+        $this->bundleWithAMissingIndexRow();
+
+        try {
+            $this->previewSku('feed-kit', [], $this->reachedLimits());
+            self::fail('The run stops after the skipped bundle.');
+        } catch (\MageOS\ShoppingFeed\Model\Exception $exception) {
+            // Without a queue item nothing can continue the run.
+            self::assertStringContainsString('PHP limits were reached', $exception->getMessage());
+        }
+    }
+
+    /**
+     * With a queue item the next worker starts after the skipped bundles, so only this one can count and name them.
+     *
+     * The first one is named with the progress of the run, the second only because the run pauses.
+     */
+    public function testSkippedBundlesAreCountedAndNamedBeforeAQueuedRunPauses(): void
+    {
+        $this->bundleWithAMissingIndexRow();
+        $this->bundle('feed-second', 0, [[1, ['feed-9']]]);
+        $this->bundle('feed-third', 0, [[1, ['feed-9']]]);
+        $this->removeIndexRow($this->id('feed-9'));
+        $feed = $this->bundleFeed();
+        /** @var Queue $queue */
+        $queue = Bootstrap::getObjectManager()->create(Queue::class);
+        $queue->add($feed);
+        // As the worker does before it generates.
+        $queue->setRunning();
+        $generator = $this->generator($feed, $queue, null, $this->reachedLimits(2));
+
+        try {
+            try {
+                $generator->run();
+                self::fail('The run pauses after the second bundle.');
+            } catch (PausedException $exception) {
+                self::assertStringContainsString('PHP Limits reached', $exception->getMessage());
+            }
+            $saved = Bootstrap::getObjectManager()->create(Queue::class)->load($queue->getId())->getBatch();
+            // Not cast: a checkpoint without the exported count starts again from the first product.
+            self::assertSame(
+                [2, 0, 2],
+                [$saved->getData('offset'), $saved->getData('exported'), $saved->getData('skipped')]
+            );
+            $log = (string)file_get_contents($this->paths()->getLogFile($feed));
+            self::assertStringContainsString('Skipped product(s) [SKU feed-kit]', $log);
+            self::assertStringContainsString('Skipped product(s) [SKU feed-second]', $log);
+            self::assertStringNotContainsString('feed-third', $log);
+        } finally {
+            $this->deleteFiles($feed);
+        }
+    }
+
+    /**
+     * A run whose only bundle is left out must not replace the published file or send it again.
+     *
+     * @dataProvider reasonsToLeaveABundleOut
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('reasonsToLeaveABundleOut')]
+    public function testPublishedFileStaysWhenItsOnlyBundleIsLeftOut(bool $soldOut): void
+    {
+        $this->simple('feed-9', 9);
+        $this->simple('feed-25', 25);
+        $this->bundle('feed-kit', 0, [[1, ['feed-9', 'feed-25']]]);
+        $transfers = [];
+        $factory = $this->createStub(UploaderFactory::class);
+        $factory->method('create')->willReturnCallback(function () use (&$transfers): UploaderInterface {
+            $uploader = $this->createStub(UploaderInterface::class);
+            $uploader->method('upload')->willReturnCallback(static function (string $file) use (&$transfers): bool {
+                $transfers[] = (string)file_get_contents($file);
+                return true;
+            });
+            return $uploader;
+        });
+        /** @var \Magento\TestFramework\ObjectManager $om */
+        $om = Bootstrap::getObjectManager();
+        $om->addSharedInstance($factory, UploaderFactory::class);
+        $feed = $this->bundleFeed([[
+            'mode' => 'ftp', 'host' => 'ftp.example.test', 'port' => 21, 'username' => 'feed',
+            'password' => 'test', 'path' => '', 'gzip' => 0,
+        ]]);
+        $file = $this->paths()->getFeedFile($feed);
+
+        try {
+            self::assertTrue($this->process($feed));
+            $published = (string)file_get_contents($file);
+            self::assertStringContainsString('feed-kit', $published);
+            self::assertStringContainsString('9.00 USD', $published);
+            self::assertSame([$published], $transfers);
+
+            if ($soldOut) {
+                $this->outOfStock('feed-9');
+                $this->outOfStock('feed-25');
+                $this->index('feed-kit');
+            } else {
+                $this->removeIndexRow($this->id('feed-9'));
+            }
+            self::assertFalse($this->process($feed));
+            self::assertSame($published, file_get_contents($file));
+            self::assertSame([$published], $transfers, 'Nothing is sent a second time.');
+            $saved = Bootstrap::getObjectManager()->create(Feed::class)->load($feed->getId());
+            self::assertSame(FeedStatus::STATUS_ERROR, (int)$saved->getStatus());
+        } finally {
+            $om->removeSharedInstance(UploaderFactory::class);
+            $this->deleteFiles($feed);
+        }
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function reasonsToLeaveABundleOut(): array
+    {
+        return ['nothing in it can be bought' => [true], 'its cheapest component has no index row' => [false]];
+    }
+
+    private function bundleWithAMissingIndexRow(): void
+    {
         $this->simple('feed-9', 9);
         $this->bundle('feed-kit', 0, [[1, ['feed-9']]]);
         $this->removeIndexRow($this->id('feed-9'));
-        $memory = $this->createStub(\MageOS\ShoppingFeed\Model\Generator\Memory::class);
-        $memory->method('isCloseToPhpLimit')->willReturn(true);
+    }
 
-        try {
-            $this->previewSku('feed-kit', [], $memory);
-            self::fail('The run pauses after the skipped bundle.');
-        } catch (\MageOS\ShoppingFeed\Model\Exception $exception) {
-            self::assertStringContainsString('PHP Limits reached', $exception->getMessage());
+    private function reachedLimits(int $afterProducts = 1): object
+    {
+        $memory = $this->createStub(\MageOS\ShoppingFeed\Model\Generator\Memory::class);
+        $memory->method('isCloseToPhpLimit')->willReturnCallback(
+            static function () use (&$afterProducts): bool {
+                return --$afterProducts <= 0;
+            }
+        );
+        return $memory;
+    }
+
+    /**
+     * A feed that publishes a file with the bundles only, not their simple components.
+     *
+     * @param array<int, array<string, mixed>> $uploads
+     */
+    private function bundleFeed(array $uploads = []): Feed
+    {
+        return $this->feed([
+            'file_feed' => 'price_index_%s.txt',
+            'columns_product_columns' => [
+                ['column' => 'sku', 'attribute' => 'sku', 'param' => '', 'order' => 0],
+                ['column' => 'price', 'attribute' => 'directive_price', 'param' => '1', 'order' => 1],
+            ],
+            'filters_product_types' => ['bundle'],
+        ], $uploads);
+    }
+
+    /**
+     * Queue the feed and process it as the console and cron do.
+     */
+    private function process(Feed $feed): bool
+    {
+        /** @var Queue $queue */
+        $queue = Bootstrap::getObjectManager()->create(Queue::class);
+        $queue->add($feed);
+        /** @var \Magento\TestFramework\ObjectManager $om */
+        $om = Bootstrap::getObjectManager();
+        $om->removeSharedInstance(\Magento\Bundle\Pricing\Adjustment\Calculator::class);
+        /** @var Process $process */
+        $process = $om->create(Process::class);
+        return $process->setDetached()->setFeedId($feed->getId())->execute();
+    }
+
+    private function paths(): OutputPath
+    {
+        return Bootstrap::getObjectManager()->get(OutputPath::class);
+    }
+
+    private function deleteFiles(Feed $feed): void
+    {
+        $files = glob($this->paths()->getFeedFile($feed) . '*') ?: [];
+        foreach (array_merge($files, [$this->paths()->getLogFile($feed)]) as $file) {
+            if (is_file($file)) {
+                unlink($file);
+            }
         }
     }
 
@@ -407,11 +580,29 @@ class PriceIndexTest extends TestCase
         array $config = [],
         ?object $memory = null
     ): array {
+        $feed = $this->feed($config + ['filters_add_out_of_stock' => $addOutOfStock]);
+        $generator = $this->generator($feed, null, $sku, $memory);
+        $generator->run();
+        return [
+            array_map(
+                static fn (array $row): array => array_column($row, 'value', 'label'),
+                $generator->getTestOutput()
+            ),
+            $generator->getCountProductsSkipped(),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     * @param array<int, array<string, mixed>> $uploads
+     */
+    private function feed(array $config, array $uploads = []): Feed
+    {
         $feed = Bootstrap::getObjectManager()->create(Feed::class);
         $feed->setType('generic')->setStoreId($this->storeId)->setName('Price index')->setStatus(0)->setUseMicrodata(0)
-            ->setSchedules([])->setUploads([]);
+            ->setSchedules([])->setUploads($uploads);
         $feed->getConfig()->addData($config + [
-            'filters_add_out_of_stock' => $addOutOfStock,
+            'filters_add_out_of_stock' => 0,
             'filters_skip_column_empty' => [],
             'bundle_associated_products_mode' => 0,
             'columns_product_columns' => [
@@ -421,23 +612,22 @@ class PriceIndexTest extends TestCase
         ]);
         $feed->save();
         $this->feedIds[] = (int)$feed->getId();
+        return $feed;
+    }
+
+    private function generator(Feed $feed, ?Queue $queue, ?string $sku, ?object $memory): Generator
+    {
         // Magento keeps the amounts of a bundle for the rest of the process; every generation starts without them.
         /** @var \Magento\TestFramework\ObjectManager $om */
         $om = Bootstrap::getObjectManager();
         $om->removeSharedInstance(\Magento\Bundle\Pricing\Adjustment\Calculator::class);
-        $generator = Bootstrap::getObjectManager()->get(Factory::class)->create($feed, null, $sku);
+        /** @var Factory $factory */
+        $factory = $om->get(Factory::class);
+        $generator = $factory->create($feed, $queue, $sku);
         if ($memory !== null) {
-            (new \ReflectionProperty(\MageOS\ShoppingFeed\Model\Generator::class, 'memory'))
-                ->setValue($generator, $memory);
+            (new \ReflectionProperty(Generator::class, 'memory'))->setValue($generator, $memory);
         }
-        $generator->run();
-        return [
-            array_map(
-                static fn (array $row): array => array_column($row, 'value', 'label'),
-                $generator->getTestOutput()
-            ),
-            $generator->getCountProductsSkipped(),
-        ];
+        return $generator;
     }
 
     /**

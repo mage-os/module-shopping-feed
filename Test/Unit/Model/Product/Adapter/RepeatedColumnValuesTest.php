@@ -105,6 +105,8 @@ class RepeatedColumnValuesTest extends TestCase
         $feed->method('getColumnsMap')->willReturn(self::COLUMNS);
         $feed->setData(['id' => 1, 'type' => 'generic', 'config' => new DataObject([
             'output_params_format' => $format,
+            // The stock of the associated products does not matter here.
+            'filters_add_out_of_stock' => 1,
         ])]);
         return $feed;
     }

@@ -124,7 +124,7 @@ Its default columns are:
 
 Generic, Google Shopping, Local Inventory and Meta feeds accept several rows with the same column name, for example to send several values of a custom label. Microsoft, Pinterest, TikTok and OpenAI reject a row that has more than one value in a column. Meta also rejects repeated values in its required fields.
 
-* Delimited output writes one header cell and one value cell for each mapping row, in Columns Map order. A mapping without a value keeps its cell, and a list from a custom directive stays in the cell of its own row. Google Shopping, Local Inventory and Microsoft still move the first `id` column to the end.
+* Delimited output writes one header cell and one value cell for each mapping row, in Columns Map order. A mapping without a value keeps its cell, and a list from a custom directive stays in the cell of its own row. Column modifiers, and the limit applied after them, work on each value of such a list before the values are joined. Google Shopping, Local Inventory and Microsoft still move the first `id` column to the end.
 * XML output writes one element for each value. Channel presets omit empty optional values, so they can have fewer elements than mapping rows.
 
 Do not repeat a column for the Price, Sale Price or Tier Price directives: their formatter handles one value per column and leaves a repeated column empty. Use a separate column name for each.

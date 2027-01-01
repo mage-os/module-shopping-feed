@@ -107,6 +107,28 @@ class RepeatedColumnsTest extends TestCase
     }
 
     /**
+     * Modifiers run on each value of a cell, and Append leaves the empty cell of a repeated column empty (#58).
+     *
+     * @magentoDataFixture Magento/Catalog/_files/product_simple.php
+     */
+    public function testAppendKeepsTheEmptyCellOfARepeatedColumn(): void
+    {
+        $feed = $this->feed(
+            [
+                ['extra', self::LIST, ['Red', 'Blue']], ['id', 'sku', ''],
+                ['extra', self::STATIC, ''], ['extra', self::STATIC, 'Green'],
+            ],
+            ['filters_column_modifiers' => [['column' => 'extra', 'operation' => 'append', 'value' => '!']]]
+        );
+
+        self::assertSame(["extra\tid\textra\textra", "Red!,Blue!\tsimple\t\tGreen!"], $this->publish($feed));
+        self::assertSame(
+            [[['extra', 'Red!,Blue!'], ['id', 'simple'], ['extra', ''], ['extra', 'Green!']]],
+            $this->preview($feed, 'simple')
+        );
+    }
+
+    /**
      * Feed::validate() accepts any scalar column name, so a feed saved through the model can hold one.
      *
      * @magentoDataFixture Magento/Catalog/_files/product_simple.php

@@ -1103,22 +1103,51 @@ class AdapterAbstract extends \Magento\Framework\DataObject
 
         // Map current product
         $fields = [];
+        $mapped = [];
         foreach ($this->feed->getColumnsMap() as $arr) {
-            $column = $arr['column'];
-            $row = $this->getMapValue($arr);
-            if (isset($fields[$column])) {
-                if (is_array($fields[$column])) {
-                    $fields[$column][] = $row;
-                } else {
-                    $fields[$column] = [$fields[$column], $row];
-                }
-            } else {
-                $fields[$column] = $row;
-            }
+            $this->addMappedValue($fields, $mapped, $arr['column'], $this->getMapValue($arr));
         }
         $rows[] = $fields;
 
         return $rows;
+    }
+
+    /**
+     * Add the value of one mapping to a row.
+     *
+     * A column that is mapped more than once holds a list. For delimited output the list has one entry for each
+     * mapping, in Columns Map order, so a mapping that returns a list, an empty list or nothing keeps its own
+     * cell. XML output writes one element for each value and keeps the flat list it has always had.
+     *
+     * @param array<int|string,mixed> $fields Row so far, keyed by column
+     * @param array<int|string,int> $mapped Mappings added so far, keyed like the row
+     * @param mixed $column Column name. Feed::validate() accepts any scalar
+     * @param mixed $value
+     * @return void
+     */
+    protected function addMappedValue(array &$fields, array &$mapped, $column, $value): void
+    {
+        $position = $mapped[$column] ?? 0;
+        $mapped[$column] = $position + 1;
+        if ($position === 0) {
+            $fields[$column] = $value;
+            return;
+        }
+        if ($this->getFeed()->getConfig('output_params_format', 'delimited') === 'xml') {
+            if (!isset($fields[$column])) {
+                $fields[$column] = $value;
+            } elseif (is_array($fields[$column])) {
+                $fields[$column][] = $value;
+            } else {
+                $fields[$column] = [$fields[$column], $value];
+            }
+            return;
+        }
+        if ($position === 1) {
+            $fields[$column] = [$fields[$column], $value];
+        } else {
+            $fields[$column][] = $value;
+        }
     }
 
     /**

@@ -276,19 +276,46 @@ class Option extends ProcessorAbstract
     /**
      * Update value for concatenate directive
      *
-     * @param string|null $oldValue Current cell value, null when the column is empty
-     * @param string      $newValue
+     * @param mixed $oldValue Current column value: null when empty, a list when the column is mapped repeatedly
+     * @param string $newValue
      */
     protected function _updateConcatenate($oldValue, $newValue)
     {
         if ($oldValue === null || $oldValue === '') {
             return;
         }
+        if (is_array($oldValue)) {
+            // One mapping of a repeated column can hold a list of its own, which str_replace() cannot search for.
+            $searches = [];
+            array_walk_recursive($oldValue, static function ($value) use (&$searches): void {
+                $searches[] = (string)$value;
+            });
+            $oldValue = $searches;
+        }
         foreach ($this->getAdapter()->getFeed()->getColumnsMap() as $column) {
             if (in_array($column['attribute'], (array)$this->concatenateMapper->getDirectiveNames(), true)) {
-                $this->_item[$column['column']] = str_replace($oldValue, $newValue, $this->_item[$column['column']]);
+                $this->_item[$column['column']] = $this->replaceText(
+                    $oldValue,
+                    $newValue,
+                    $this->_item[$column['column']]
+                );
             }
         }
+    }
+
+    /**
+     * Replace text in a column value, keeping the entries of a repeated column and their lists apart.
+     *
+     * @param mixed $search
+     * @param string $replace
+     * @param mixed $value
+     * @return mixed
+     */
+    private function replaceText($search, $replace, $value)
+    {
+        return is_array($value)
+            ? array_map(fn ($entry) => $this->replaceText($search, $replace, $entry), $value)
+            : str_replace($search, $replace, (string)$value);
     }
 
     /**

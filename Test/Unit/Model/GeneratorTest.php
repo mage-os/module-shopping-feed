@@ -264,8 +264,9 @@ class GeneratorTest extends ModelFramework
         });
         // RSS presets write the feed name, which is stored outside the settings, into the channel header.
         $feed->method('getData')->willReturnCallback(static function ($key = '') use (&$name) {
-            return $key === 'name' ? $name : null;
+            return ['name' => $name, 'type' => 'generic'][$key] ?? null;
         });
+        $feed->method('getType')->willReturn('generic');
         $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(['enabled' => true, 'offset' => 100]);
         $this->objectData['batch'] = $batch;
         $driver->method('isExists')->with('/tmp/feed.xml.0.tmp')->willReturn($partialFileExists);
@@ -285,7 +286,13 @@ class GeneratorTest extends ModelFramework
         } elseif ($change === 'version') {
             // 1.3.0 signs the feed file. Its rows are in another partial file than the one that exists here.
             $batch->setData('output_signature', hash('sha256', (string)json_encode(
-                ['/tmp/feed.xml', null, (string)$store, $settings->getData(), $name]
+                ['/tmp/feed.xml', 'generic', (string)$store, $settings->getData(), $name]
+            )));
+        } elseif ($change === 'cells' || $change === 'cells_xml') {
+            // Before #59 the same settings gave a repeated column more cells. XML did not change.
+            $settings->setData('output_params_format', $change === 'cells' ? 'delimited' : 'xml');
+            $batch->setData('output_signature', hash('sha256', (string)json_encode(
+                ['/tmp/feed.xml.0.tmp', 'generic', (string)$store, $settings->getData(), $name]
             )));
         }
 
@@ -304,6 +311,8 @@ class GeneratorTest extends ModelFramework
             'feed name changed' => ['name', true, 0],
             'partial file missing' => ['', false, 0],
             'checkpoint of 1.3.0' => ['version', true, 0],
+            'delimited checkpoint with other cells' => ['cells', true, 0],
+            'XML checkpoint from before the cells changed' => ['cells_xml', true, 100],
         ];
     }
 

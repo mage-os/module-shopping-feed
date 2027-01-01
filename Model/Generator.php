@@ -1380,6 +1380,11 @@ class Generator extends DataObject
         $parts = [$this->getTemporaryFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config];
         // RSS presets build the document from the preset itself and write the feed name and store URL.
         $parts[] = (string)$this->feed->getData('name');
+        if (!$this->isXmlOutput()) {
+            // The cells written for the same settings. A checkpoint of a version that wrote more cells for a
+            // repeated column must not resume with this one, whose rows would not match the header.
+            $parts[] = 'one cell for each mapping';
+        }
         $preset = $this->isXmlOutput() ? $this->feed->getXmlPreset() : [];
         if ($preset !== []) {
             $parts[] = $preset;

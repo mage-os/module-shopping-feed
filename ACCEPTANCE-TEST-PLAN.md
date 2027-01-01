@@ -168,6 +168,7 @@ Acceptance: the modules can be evaluated together without migration, overwrite, 
 - [ ] Begin with a category that has no saved mapping; set priority zero, taxonomy, and product type, then save and reopen.
 - [ ] Confirm the saved category object carries its embedded ID as well as priority and mapped values. Do not rely on the numeric map key surviving generator sorting.
 - [ ] With one category disabled in the map, generate with **Include products without a category** on and off. Check a product without a category, one only in the disabled category, one only in an enabled category and one in both. With the setting on, the first, third and fourth must appear exactly once; with it off, only the third and fourth. Repeat in batches.
+- [ ] Map **Type by Magento Category Path** and compare it with the category tree for a nested category, an inactive one, and one that is active only in the feed's store view. On Adobe Commerce, use categories whose row ID differs from the entity ID, including one with a scheduled update.
 - [ ] Preview a product assigned to that category and generate the full disposable feed; verify taxonomy and product-type output without warnings or exceptions.
 - [ ] Repeat with inherited values, exclusion, inactive categories, store-root changes, and existing mappings. Preserve unknown saved category entries.
 - [ ] On disposable fixtures, send malformed category containers, scalar rows, and rows missing required fields through both the JSON envelope and legacy JSON-string request form. Require a recoverable validation message and unchanged stored data, without a warning or uncaught `TypeError`. The original candidate failed this check; local repair coverage now includes controlled Admin requests. A normal UI round trip does not exercise it.
@@ -203,7 +204,7 @@ bin/magento mage-os:shopping-feed:generate <feed_id> <sku>
 - [ ] Map a dropdown and a multiselect attribute that have store-view option labels. Confirm a non-default store view feed carries that store's labels, falls back to the admin label where no override exists, and keeps multiselect order.
 - [ ] Confirm configured find-and-replace, price buckets, output limits, and empty-column rules work.
 - [ ] Confirm simple, configurable, grouped, bundle, and downloadable product modes match their parent and associated-product settings.
-- [ ] Enable complex-product duplicate checking and confirm a child is not emitted both standalone and as an associated product.
+- [ ] Enable complex-product duplicate checking and confirm a child is not emitted both standalone and as an associated product. For a configurable, a grouped and a bundle product, compare the parent ID in each "scheduled to be processed as part of the complex product" log line with the real parent. Use full generation; SKU tests skip this check. On Adobe Commerce, use parents whose row ID differs from the entity ID, including one with a scheduled update. Magento saves a product status for a whole website, so use a feed on a second website: disable a parent there only, and confirm that its visible child, when it has no other enabled parent, is exported on its own in that feed and still skipped in the feed of the first website.
 - [ ] Confirm URLs use the selected store view and are valid externally.
 - [ ] Confirm image URLs, additional images, stock, quantity, weight, identifiers, and custom attributes match the source catalog.
 - [ ] Confirm regular, final, special, tier, tax-inclusive, and tax-exclusive prices match the selected feed settings.
@@ -220,9 +221,10 @@ Acceptance: the file parses without row-shape errors and every sampled value mat
 - [ ] Confirm configurable children use stable IDs, correct item group IDs, correct deep links, and the configured inheritance rules.
 - [ ] Confirm every row with `item_group_id` also has `item_group_title`, `variant_option`, and each applicable standard variant attribute.
 - [ ] For apparel variants, confirm `color`, `size`, `gender`, and `age_group` match the selected child product.
-- [ ] Confirm sale price and sale price effective dates match Magento dates in the store timezone.
+- [ ] Confirm sale price and sale price effective dates match Magento dates. Test a simple product and a bundle with a To date of yesterday, today and tomorrow and a From date of today and tomorrow. The feed must have a sale price exactly when the product page does. For the simple product the range must end at 23:59:59 on the To date; a bundle's own special price has no range. Magento uses the default timezone for these dates, so if a website overrides it, compare with the product page near midnight.
 - [ ] Confirm equal or greater sale prices produce empty `sale_price` and `sale_price_effective_date` values.
 - [ ] With out of stock products excluded, disable an in-stock simple product in the default scope, enable it in the feed's store view and reindex. Confirm the feed has it with the price of its product page. On a disposable copy, remove the price index row of the cheapest required component of a dynamically priced bundle and confirm that the bundle's row is left out, the log names its SKU and, with associated products on, every component keeps its row; repeat with an out-of-stock component, an optional one and a fixed-price bundle, and confirm that the bundle is exported with the price of its product page. Set the only required component of a bundle out of stock, reindex, and confirm that a feed without an availability column leaves the bundle out. On a website with its own inventory stock, generate from the command line and confirm that a product that is in stock only there is exported and one that is out of stock only there is not.
+- [ ] In a Generic feed, map one text column twice, with another column between the two rows, and give the first a blank value for one product. Confirm that delimited output has exactly one header and one value cell for each row in Columns Map order, that every line has the same number of cells, and that XML output has the same elements as before the upgrade.
 - [ ] Confirm the header contains `sale_price` and `sale_price_effective_date` and has no empty column names.
 - [ ] Confirm taxonomy autocomplete and saved category mappings work after reload.
 - [ ] Confirm shipping values and weight units match Merchant Center expectations.
@@ -261,7 +263,7 @@ Acceptance: source rows, store codes, quantities, availability, and parent or ch
 
 ## 9. Google Promotions
 
-- [ ] Configure one eligible active cart rule and one ineligible rule.
+- [ ] Configure one eligible active cart rule and one ineligible rule. On Adobe Commerce, use rules whose row ID differs from the rule ID, including one with a scheduled update that adds or removes **NOT LOGGED IN**, and compare the offered rules with the active rules of the website that include **NOT LOGGED IN**, before and after that update takes effect.
 - [ ] Save and reload all promotion fields. Confirm no values disappear or move to another feed.
 - [ ] Set effective-from, effective-to, display-from, and display-to to distinct valid dates. Compare all four stored values after save, reopen, an unchanged save, and another reopen. Include month/day-ambiguous dates and year boundaries under the supported Admin locale.
 - [ ] Verify browser serialization agrees with the provider's `Y/m/d` date contract and generated companion dates. A passing title/counter test does not establish date preservation.
@@ -272,6 +274,7 @@ Acceptance: source rows, store codes, quantities, availability, and parent or ch
 - [ ] Confirm store, product, coupon, date, and redemption restrictions match the source rule.
 - [ ] Test promotion date output when the store timezone is absent; 1.2.4 must use UTC rather than fail during generation.
 - [ ] Upload to a non-serving Promotions data source and record diagnostics.
+- [ ] Upload a matching pair, use **Submit as new promotion**, then set a filter that matches nothing and generate. Confirm that both published files and both uploaded files are unchanged. Remove the filter, generate again and confirm that both uploaded files have the new promotion ID. Repeat in batch mode with a separate process for each batch. Then, without changing the promotion, rename the promotions file, change the destination's folder and switch on gzip, one at a time. Confirm that each edit sends the promotions file once more with the next products, and that a further run sends only the product file.
 
 Acceptance: the promotion file and product promotion IDs agree, saved settings persist, and no inactive or ineligible rule is exported.
 
@@ -288,6 +291,8 @@ Acceptance: the promotion file and product promotion IDs agree, saved settings p
 - [ ] Run `bin/magento mage-os:shopping-feed:generate` and confirm it processes the queue successfully.
 - [ ] Enable batch mode with a small limit. Confirm offsets advance, the final file contains every expected row once, and completion status is correct.
 - [ ] Interrupt a batch between chunks. Restart processing and confirm it resumes or restarts safely without a truncated accepted file.
+- [ ] Map a column to an attribute that does not exist, then run the feed from the command line and from the queue. Confirm the command returns a failure, the feed shows Error with the reason in its log, the queue item and the feed's `.<feed_id>.tmp` file are gone, and the published file is unchanged. Give a second feed the same file name, pause both between batches, make one fail, and confirm the other one resumes and publishes only its own products. Run the process command again and confirm the failure is not repeated. Correct the mapping and confirm a new run completes.
+- [ ] Publish a delimited and an XML feed, record both checksums, then set filters that match nothing. Generate again directly, from the queue and in batches. Confirm Error, an unchanged checksum, no upload and a message that no products match. Repeat with matching products that are all skipped and confirm the other message. Restore the filters and confirm a new run publishes. Confirm that a feed without a published file still has none after an empty run.
 - [ ] Run overlapping process attempts. Confirm locking prevents concurrent writers from corrupting the file or processing the same queue twice.
 - [ ] Run the `mageos_shopping_feed` cron group for at least two complete hourly schedule cycles and monitor queue age, process state, and logs.
 
@@ -471,7 +476,7 @@ Run these Admin, persistence, generation, and batch scenarios on the target inst
 
 1. Create a custom feed, select XML, set an `.xml` filename, and save a header, item element, footer, optional columns, and CDATA columns. Reload and verify every value.
 2. Map a product containing ampersands, Unicode, and `]]>`; map a zero value, an empty optional value, and repeated image values. Generate and parse the downloaded file. Check values and tag counts.
-3. Generate with one product per batch, then with no matching products. Verify exactly one header/footer and publication only after the final batch.
+3. Generate with one product per batch. Verify exactly one header/footer and publication only after the final batch.
 4. Publish a valid feed, then try saving malformed wrappers, an undeclared prefix, an unregistered namespace or a processing instruction. Each save must fail. Use a disposable fixture with invalid stored settings and verify that generation fails and preserves the published file. Confirm that delimited and promotion files reject `.xml` names.
 5. Run Test SKU; verify mapped values still render. Switch to delimited output, save/reload, and compare the generated CSV/TSV with the prior output.
 6. Configure the same XML options in an extension preset and create a feed from it. Verify defaults survive save/reload and generation.

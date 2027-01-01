@@ -34,6 +34,7 @@ Use **View Log** from the Feeds Management grid, or inspect the file as the Mage
 | Feed stays Pending | Confirm Magento cron, the `mageos_shopping_feed` cron group, and the process command are running. |
 | Direct command says generation failed | Check whether another process holds the per-feed lock, then open the feed log. |
 | Feed reaches Error | Read the first exception or error for that run, not only the final status line. |
+| Log says no products match, or that none of the matching products produced a row | The published file was kept. Check the feed's store view, filters, category and stock settings, reindex, and read the skipped products in the log. See [feeds without rows](Feed-Types-and-Lifecycle#feeds-without-rows). |
 | No final file appears | Confirm the configured directory and filename, filesystem permissions, disk space, and whether a `.tmp` generation is still active. |
 | Taxonomy suggestions show `[object Object]` | Check that the deployed Admin assets match 1.3.0. Reopen [Categories Map](Categories-and-Taxonomy) and verify the suggestion labels. |
 | Batch starts again at the first product | Check the restart reason in the feed log and review [batch recovery](Scheduling-and-Queues) before changing the feed. |
@@ -65,7 +66,7 @@ Before intervening, confirm whether a worker is active and whether the file or l
 
 ## Temporary files
 
-A `.tmp` feed is an in-progress artifact. The module moves it to the final filename only after the full generation completes. Diagnose the failed run before removing artifacts, especially when another worker may still be active.
+A `.<feed_id>.tmp` feed is an in-progress artifact (`.tmp` in 1.3.0 and earlier). The module moves it to the final filename only after the full generation completes. Diagnose the failed run before removing artifacts, especially when another worker may still be active.
 
 ## Escalation evidence
 

@@ -1,6 +1,6 @@
 # FTP, SFTP, and gzip uploads
 
-Upload destinations run after a successful feed generation. Establish and validate the feed locally before enabling a transfer.
+Upload destinations run after a successful feed generation. After 1.3.0, a generation without any rows fails and uploads nothing; 1.3.0 and earlier upload the empty file. Establish and validate the feed locally before enabling a transfer.
 
 > Documentation baseline: 1.3.0. Earlier acceptance is identified by version. Last reviewed: 2026-12-22.
 
@@ -28,7 +28,7 @@ Open the feed, select **Uploads**, then add a row:
 | Port | Remote service port |
 | Username | Dedicated remote user |
 | Password | Remote password |
-| Path | Remote directory entered after connection |
+| Path | Remote directory entered after connection. Leave it blank to upload to the account's login directory |
 | Gzip | Compress the generated file before this upload |
 
 The uploaded remote filename is the basename of the local file. **Path** selects the remote directory, not a replacement filename.
@@ -45,9 +45,11 @@ Enter only the `SHA256:...` value in **SFTP Host Key Fingerprint**. A scanned ke
 
 **Credential handling in 1.1:** masked saves explicitly retain the loaded ciphertext, repeated saves avoid double encryption, and the password column uses `text` to hold encryption overhead. Installation requires the normal `setup:upgrade` schema step. If a previously stored password cannot be decrypted, enter it again; the module does not infer a secret from damaged or plaintext data.
 
-Saving the feed does not prove that the remote connection works. A connection and directory change occur during generation and upload.
+Saving the feed does not prove that the remote connection works. The connection is made during generation and upload, and so is the directory change when **Path** is not blank.
 
 When a nonempty **Path** is configured, directory selection must succeed before validation or upload can continue. A missing or inaccessible directory causes an error and no write is attempted in the login directory. Verify the exact path and permissions before retrying.
+
+Up to 1.3.0, a destination with a blank **Path** never received a file. After upgrading, it receives the feed in the login directory, where a file with the same name is replaced.
 
 ## Gzip behavior
 

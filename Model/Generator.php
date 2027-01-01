@@ -31,6 +31,13 @@ class Generator extends DataObject
     public const UTF8_BOM = "\xEF\xBB\xBF";
 
     /**
+     * Path of the file a generation writes before it is complete, from the feed file and the feed ID.
+     *
+     * Feeds can be configured with the same file, so the ID keeps their unfinished output apart.
+     */
+    public const PARTIAL_FILE = '%s.%d.tmp';
+
+    /**
      * @var AdapterFactory
      */
     protected $adapterFactory;
@@ -99,6 +106,13 @@ class Generator extends DataObject
 
     /** @var Output\Xml|null */
     private ?Output\Xml $xmlWriter = null;
+
+    /**
+     * Output columns of this generation: in Columns Map order, and with the id column moved last.
+     *
+     * @var array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}|null
+     */
+    private ?array $outputColumns = null;
 
     /** @var \MageOS\ShoppingFeed\Model\Feed\Validation\MetaCatalog */
     private $metaCatalogValidator;
@@ -281,10 +295,9 @@ class Generator extends DataObject
             $this->batch = $queue->getBatch();
             $this->currentIteration = $this->batch->getOffset();
             if ($this->batch->isEnabled() && $this->batch->getOffset() > 0) {
-                $feedData = $this->feed->getMessages();
-                $feedData = is_array($feedData) ? $feedData : [];
-                $this->countProductsExported = (int)($feedData['exported'] ?? 0);
-                $this->countProductsSkipped = (int)($feedData['skipped'] ?? 0);
+                // A checkpoint without counts restarts in prepareBatchResume().
+                $this->countProductsExported = (int)$this->batch->getData('exported');
+                $this->countProductsSkipped = (int)$this->batch->getData('skipped');
             }
         }
         $this->scheduleFactory = $scheduleFactory;
@@ -418,7 +431,7 @@ class Generator extends DataObject
             $this->getLogger()->debug("---------------------------------------------------------------------");
             $this->getLogger()->notice(
                 sprintf(
-                    'Processed %d products (%s/%s) | Added %d rows, %d skipped | in file %s(.tmp)',
+                    'Processed %d products (%s/%s) | Added %d rows, %d skipped | for file %s',
                     $addedItems,
                     $this->currentIteration,
                     $this->getTotalItems(),
@@ -448,7 +461,8 @@ class Generator extends DataObject
      * Iterator callback: add one product row to the feed; switches to batch mode near PHP limits.
      *
      * @param array<string,mixed> $args iterator arguments; "row" holds the product row
-     * @throws FeedException when PHP time or memory limits are close
+     * @throws Generator\PausedException when PHP limits are close and the queue holds the checkpoint
+     * @throws FeedException when PHP limits are close and nothing can resume the generation
      */
     public function processProductCallback($args)
     {
@@ -457,6 +471,8 @@ class Generator extends DataObject
 
         // Skip if product type is not enabled
         if (!$this->feed->isProductTypeEnabled($row['type_id'])) {
+            // The batch offset counts collection rows, so a rejected row must advance it too.
+            $this->currentIteration++;
             return false;
         }
 
@@ -476,6 +492,7 @@ class Generator extends DataObject
                 ->load($row['entity_id']);
         } catch (\Exception $e) {
             $this->logger->error(sprintf('Product ID %s - %s', $row['entity_id'], $e->getMessage()));
+            $this->currentIteration++;
             return;
         }
 
@@ -523,12 +540,17 @@ class Generator extends DataObject
                 );
             }
 
-            $this->updateBatchQueue();
-
-            // Exit the iterator but don't set the feed as failed
-            throw new FeedException(
-                new \Magento\Framework\Phrase('EARLY END / PHP Limits reached')
-            );
+            if ($this->updateBatchQueue()) {
+                // Exit the iterator but don't set the feed as failed
+                throw new Generator\PausedException(
+                    new \Magento\Framework\Phrase('EARLY END / PHP Limits reached')
+                );
+            }
+            // Without a saved queue item, such as a direct CLI run, no worker can continue.
+            throw new FeedException(__(
+                'PHP limits were reached before every product was processed. '
+                . 'Raise memory_limit or max_execution_time, or use Run Now to generate the feed in batches.'
+            ));
         }
 
         unset($product, $adapter, $row);
@@ -772,26 +794,26 @@ class Generator extends DataObject
         $encloseEscape = $params['encloseEscape'];
         $row = [];
 
+        // Joins a list inside one cell. Without an enclosure it must not look like the cell delimiter.
+        $glue = $encloseCell === '' && str_contains($delimiter, ',') ? '|' : ',';
         foreach ($this->getOutputColumns($isGoogleFeed || $isMicrosoftFeed) as $arr) {
             $column = $arr['column'];
-            $values = isset($fields[$column]) ? $fields[$column] : '';
-            if (!is_array($values)) {
-                $values = [$values];
+            // A scalar is the only mapping's value, or one a processor or formatter set for the whole column.
+            $value = $fields[$column] ?? '';
+            if (is_array($value)) {
+                $value = $this->getCellValue($value, $arr['occurrence'], $arr['mappings'], $glue);
             }
-
-            foreach ($values as $value) {
-                if ($value === null || $value == "") {
-                    $value = $defaultValue;
+            if ($value === null || $value == "") {
+                $value = $defaultValue;
+            }
+            if (!$this->isTestMode()) {
+                if ($encloseCell !== '') {
+                    $value = str_replace($encloseCell, $encloseEscape . $encloseCell, $value);
+                    $value = sprintf('%s%s%s', $encloseCell, $value, $encloseCell);
                 }
-                if (!$this->isTestMode()) {
-                    if ($encloseCell !== '') {
-                        $value = str_replace($encloseCell, $encloseEscape . $encloseCell, $value);
-                        $value = sprintf('%s%s%s', $encloseCell, $value, $encloseCell);
-                    }
-                    $row[] = $value;
-                } else {
-                    $row[] = ['label' => $column, 'value' => $value];
-                }
+                $row[] = $value;
+            } else {
+                $row[] = ['label' => $column, 'value' => $value];
             }
         }
 
@@ -839,27 +861,77 @@ class Generator extends DataObject
     }
 
     /**
+     * Value of one delimited cell from the list its column holds.
+     *
+     * A column mapped once holds its value, which a custom mapper can return as a list. A column mapped several
+     * times holds one entry for each mapping, in mapping order; the adapters build it in addMappedValue().
+     *
+     * @param array<mixed> $values
+     * @param int $occurrence zero-based position of this mapping among the mappings of its column
+     * @param int $mappings number of mappings of the column
+     * @param string $glue joins a list that has to stay in one cell
+     * @return mixed
+     */
+    private function getCellValue(array $values, int $occurrence, int $mappings, string $glue): mixed
+    {
+        if ($mappings > 1) {
+            $values = array_slice(array_values($values), $occurrence);
+            // More entries than mappings can only come from a processor. The last mapping keeps them.
+            $values = $occurrence === $mappings - 1 && count($values) > 1 ? $values : $values[0] ?? '';
+        }
+        return is_array($values) ? $this->joinCell($values, $glue) : $values;
+    }
+
+    /**
+     * Join a possibly nested list into one cell.
+     *
+     * @param array<mixed> $values
+     * @param string $glue
+     * @return string
+     */
+    private function joinCell(array $values, string $glue): string
+    {
+        return implode($glue, array_map(
+            fn ($value): string => is_array($value) ? $this->joinCell($value, $glue) : (string)$value,
+            $values
+        ));
+    }
+
+    /**
      * Columns map in output order, optionally with the id column moved last.
+     *
+     * Each entry also has its "occurrence" among the "mappings" of the same column, counted before the move.
+     * Built once for each generation, because every row needs it.
      *
      * @param bool $putIdLast
      * @return array
      */
     private function getOutputColumns(bool $putIdLast): array
     {
-        $columns = $this->feed->getColumnsMap();
-        if (!$putIdLast) {
-            return $columns;
-        }
-
-        foreach ($columns as $key => $column) {
-            if ($column['column'] === 'id') {
-                unset($columns[$key]);
-                $columns[] = $column;
-                break;
+        if ($this->outputColumns === null) {
+            $columns = $this->feed->getColumnsMap();
+            // Counted under the array key the adapters store the column's values under. Feed::validate()
+            // accepts any scalar name, and PHP stores true under 1, for example.
+            $counts = [];
+            foreach ($columns as $key => $column) {
+                $columns[$key]['occurrence'] = $counts[$column['column']] ?? 0;
+                $counts[$column['column']] = $columns[$key]['occurrence'] + 1;
             }
+            foreach ($columns as $key => $column) {
+                $columns[$key]['mappings'] = $counts[$column['column']];
+            }
+            $idLast = $columns;
+            foreach ($idLast as $key => $column) {
+                if ($column['column'] === 'id') {
+                    unset($idLast[$key]);
+                    $idLast[] = $column;
+                    break;
+                }
+            }
+            $this->outputColumns = [$columns, $idLast];
         }
 
-        return $columns;
+        return $this->outputColumns[(int)$putIdLast];
     }
 
     /**
@@ -890,18 +962,58 @@ class Generator extends DataObject
             if ($this->batch->isEnabled()) {
                 // if this was the last batch
                 if ($this->getTotalItems() <= $this->currentIteration) {
+                    $this->assertHasRows();
                     $this->moveFeedFile();
                     $this->processUploads();
                 } else {
                     $this->updateBatchQueue();
                 }
             } else {
+                $this->assertHasRows();
                 $this->moveFeedFile();
                 $this->processUploads();
             }
         }
 
         return $this;
+    }
+
+    /**
+     * Fail a finished generation that has no rows, instead of replacing the published file with an empty one.
+     *
+     * The count includes earlier batches, so a last batch without rows is not a failure by itself.
+     *
+     * @return void
+     * @throws FeedException
+     */
+    private function assertHasRows(): void
+    {
+        if ($this->getCountProductsExported() > 0) {
+            return;
+        }
+        $total = (int)$this->getTotalItems();
+        throw new FeedException($total === 0
+            ? __(
+                'No products match this feed, so the published file was not replaced and nothing was uploaded. '
+                . 'Check the feed\'s store view, product filters, category settings and stock settings, '
+                . 'and that the stock and price indexes are up to date.'
+            )
+            : __(
+                'None of the %1 matching products produced a feed row, so the published file was not replaced '
+                . 'and nothing was uploaded. Review the skipped products in the feed log, '
+                . 'the Columns Map and Product Selection.',
+                $total
+            ));
+    }
+
+    /**
+     * Absolute path of the partial file of this feed.
+     *
+     * @return string
+     */
+    private function getTemporaryFile(): string
+    {
+        return sprintf(self::PARTIAL_FILE, $this->getFeedFile(), (int)$this->feed->getId());
     }
 
     /**
@@ -917,7 +1029,7 @@ class Generator extends DataObject
             if (!$this->batch->isEnabled() || $this->batch->isNew()) {
                 $mode = "w";
             }
-            $handle = $this->fileDriver->fileOpen($this->getFeedFile() . '.tmp', $mode);
+            $handle = $this->fileDriver->fileOpen($this->getTemporaryFile(), $mode);
 
             // Microsoft TSV uses plain UTF-8 so the first header has no BOM prefix.
             if ($mode === "w" && !$this->isXmlOutput()
@@ -935,16 +1047,23 @@ class Generator extends DataObject
     /**
      * Moves the feed file to it's final location after being generated in a temporary location.
      *
+     * Companion files are published first: a product row must not refer to a promotion that is not there yet. If the
+     * product file then cannot be replaced, the companion is already the new one until the next successful run.
+     *
      * Removes queue since we are done with generation
      *
      * @return Generator
      */
     protected function moveFeedFile()
     {
-        $this->fileDriver->rename($this->getFeedFile() . '.tmp', $this->getFeedFile());
+        $this->eventManager->dispatch(
+            sprintf('mageos_shopping_feed_before_publish_%s', $this->feed->getData('type')),
+            ['generator' => $this, 'feed' => $this->feed]
+        );
+        $this->fileDriver->rename($this->getTemporaryFile(), $this->getFeedFile());
         $this->removeQueue();
         $this->getLogger()->debug(
-            sprintf('Moved %s to %s, queue removed', $this->getFeedFile() . '.tmp', $this->getFeedFile())
+            sprintf('Moved %s to %s, queue removed', $this->getTemporaryFile(), $this->getFeedFile())
         );
         $this->updateStatus(\MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_COMPLETED);
 
@@ -982,6 +1101,7 @@ class Generator extends DataObject
                         'mageos_shopping_feed_upload_after',
                         [
                         'generator' => $this,
+                        'feed' => $this->feed,
                         'uploader' => $uploader,
                         'upload' => $upload,
                         'result' => $result
@@ -1284,6 +1404,8 @@ class Generator extends DataObject
         $this->closeTemporaryHandle();
         $this->batch->setOffset($this->currentIteration);
         $this->batch?->setData('output_signature', $this->getOutputSignature());
+        $this->batch?->setData('exported', $this->countProductsExported);
+        $this->batch?->setData('skipped', $this->countProductsSkipped);
 
         if ($this->queue !== null && $this->queue->getId()) {
             $this->queue->setBatch($this->batch);
@@ -1311,15 +1433,18 @@ class Generator extends DataObject
         }
         $reason = null;
         if ($batch->getData('output_signature') !== $this->getOutputSignature()) {
-            $reason = 'the feed settings or file name changed';
-        } elseif (!$this->fileDriver->isExists($this->getFeedFile() . '.tmp')) {
+            $reason = 'the feed settings or file name changed since the previous batch';
+        } elseif (!$this->fileDriver->isExists($this->getTemporaryFile())) {
             $reason = 'its partial file is missing';
+        } elseif ($batch->getData('exported') === null) {
+            // Without the count of written rows a finished generation could be mistaken for an empty one.
+            $reason = 'an earlier version saved it without row counts';
         }
         if ($reason === null) {
             return;
         }
         $this->getLogger()->warning(sprintf(
-            'Restarting batch generation from the first product because %s since the previous batch.',
+            'Restarting batch generation from the first product because %s.',
             $reason
         ));
         $batch->setData('offset', 0);
@@ -1340,9 +1465,16 @@ class Generator extends DataObject
         if ($config instanceof \Magento\Framework\DataObject) {
             $config = $config->getData();
         }
-        $parts = [$this->getFeedFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config];
+        // The path of the partial file, not of the feed file: a checkpoint of a version that used another partial
+        // file for the same feed must not resume with this one, which can hold fewer rows.
+        $parts = [$this->getTemporaryFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config];
         // RSS presets build the document from the preset itself and write the feed name and store URL.
         $parts[] = (string)$this->feed->getData('name');
+        if (!$this->isXmlOutput()) {
+            // The cells written for the same settings. A checkpoint of a version that wrote more cells for a
+            // repeated column must not resume with this one, whose rows would not match the header.
+            $parts[] = 'one cell for each mapping';
+        }
         $preset = $this->isXmlOutput() ? $this->feed->getXmlPreset() : [];
         if ($preset !== []) {
             $parts[] = $preset;
@@ -1379,6 +1511,53 @@ class Generator extends DataObject
             return true;
         }
         return false;
+    }
+
+    /**
+     * End a failed generation: mark the feed as Error, delete its queue item and discard its partial file.
+     *
+     * This does not touch the published file. Deleting the queue item keeps cron from starting the same
+     * failure again every minute; the next schedule or manual request starts from the first product.
+     *
+     * @return void
+     */
+    public function fail(): void
+    {
+        // Saving the status of a feed that does not exist would create an empty one.
+        if ($this->isTestMode() || !$this->feed->getId()) {
+            return;
+        }
+        $steps = [
+            fn () => $this->updateStatus(\MageOS\ShoppingFeed\Model\Feed\Source\Status::STATUS_ERROR),
+            fn () => $this->removeTemporaryFile(),
+            fn () => $this->removeQueue(),
+        ];
+        $errors = [];
+        foreach ($steps as $step) {
+            try {
+                $step();
+            } catch (\Throwable $exception) {
+                $errors[] = $exception->getMessage();
+            }
+        }
+        // Log after the last step, because an unwritable log throws too.
+        foreach ($errors as $error) {
+            $this->logger->error(sprintf('Cleanup after a failed generation: %s', $error));
+        }
+    }
+
+    /**
+     * Close and delete the partial file of this feed; the queue item that could resume it is removed as well.
+     *
+     * @return void
+     */
+    private function removeTemporaryFile(): void
+    {
+        $this->closeTemporaryHandle();
+        $file = $this->getTemporaryFile();
+        if ($this->fileDriver->isExists($file)) {
+            $this->fileDriver->deleteFile($file);
+        }
     }
 
     /**

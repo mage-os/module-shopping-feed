@@ -1873,18 +1873,6 @@ parameters:
 			path: Model/MicrodataFactory.php
 
 		-
-			message: '#^Cannot access offset ''end'' on array\|false\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: Model/Product/Adapter/AdapterAbstract.php
-
-		-
-			message: '#^Cannot access offset ''start'' on array\|false\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: Model/Product/Adapter/AdapterAbstract.php
-
-		-
 			message: '#^Cannot call method getCategoryIds\(\) on Magento\\Catalog\\Model\\Product\|null\.$#'
 			identifier: method.nonObject
 			count: 3
@@ -2109,7 +2097,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$product of method MageOS\\ShoppingFeed\\Model\\Product\\Adapter\\AdapterAbstract\:\:getSpecialPriceEffectiveDates\(\) expects Magento\\Catalog\\Model\\Product, Magento\\Catalog\\Model\\Product\|null given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 1
 			path: Model/Product/Adapter/AdapterAbstract.php
 
 		-
@@ -2221,18 +2209,6 @@ parameters:
 			path: Model/Product/Adapter/AdapterInterface.php
 
 		-
-			message: '#^Cannot access offset ''end'' on array\|false\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: Model/Product/Adapter/Type/Bundle.php
-
-		-
-			message: '#^Cannot access offset ''start'' on array\|false\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: Model/Product/Adapter/Type/Bundle.php
-
-		-
 			message: '#^Cannot call method getTypeInstance\(\) on Magento\\Catalog\\Model\\Product\|null\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -2247,12 +2223,6 @@ parameters:
 		-
 			message: '#^Method MageOS\\ShoppingFeed\\Model\\Product\\Adapter\\Type\\Bundle\:\:getUrlOptions\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: Model/Product/Adapter/Type/Bundle.php
-
-		-
-			message: '#^Parameter \#1 \$product of method MageOS\\ShoppingFeed\\Model\\Product\\Adapter\\AdapterAbstract\:\:getSpecialPriceEffectiveDates\(\) expects Magento\\Catalog\\Model\\Product, Magento\\Catalog\\Model\\Product\|null given\.$#'
-			identifier: argument.type
 			count: 1
 			path: Model/Product/Adapter/Type/Bundle.php
 
@@ -5841,7 +5811,7 @@ parameters:
 		-
 			message: '#^Cannot call method run\(\) on MageOS\\ShoppingFeed\\Model\\Generator\|null\.$#'
 			identifier: method.nonObject
-			count: 6
+			count: 4
 			path: Test/Unit/Model/GeneratorTest.php
 
 		-
@@ -6979,12 +6949,6 @@ parameters:
 			path: Test/Unit/Model/Product/Adapter/Type/SimpleTest.php
 
 		-
-			message: '#^Method MageOS\\ShoppingFeed\\Test\\Unit\\Model\\Adapter\\Type\\SimpleTest\:\:testHasSpecialPriceDate\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: Test/Unit/Model/Product/Adapter/Type/SimpleTest.php
-
-		-
 			message: '#^Method MageOS\\ShoppingFeed\\Test\\Unit\\Model\\Adapter\\Type\\SimpleTest\:\:testHasSpecialPriceMsrp\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -7105,18 +7069,6 @@ parameters:
 			path: Test/Unit/Model/Product/Adapter/Type/SimpleTest.php
 
 		-
-			message: '#^Parameter \#1 \$mock of method MageOS\\ShoppingFeed\\Test\\Unit\\Model\\ModelFramework\:\:expectAdvencedReturn\(\) expects PHPUnit\\Framework\\MockObject\\MockObject, Magento\\Framework\\Stdlib\\DateTime\\Timezone\|PHPUnit\\Framework\\MockObject\\MockObject given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Test/Unit/Model/Product/Adapter/Type/SimpleTest.php
-
-		-
-			message: '#^Parameter \#1 \$mock of method MageOS\\ShoppingFeed\\Test\\Unit\\Model\\ModelFramework\:\:expectAdvencedReturn\(\) expects PHPUnit\\Framework\\MockObject\\MockObject, Magento\\Framework\\Stdlib\\DateTime\|PHPUnit\\Framework\\MockObject\\MockObject given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Test/Unit/Model/Product/Adapter/Type/SimpleTest.php
-
-		-
 			message: '#^Parameter \#1 \$mock of method MageOS\\ShoppingFeed\\Test\\Unit\\Model\\ModelFramework\:\:expectAdvencedReturn\(\) expects PHPUnit\\Framework\\MockObject\\MockObject, Magento\\Store\\Model\\Store\|PHPUnit\\Framework\\MockObject\\MockObject given\.$#'
 			identifier: argument.type
 			count: 1
@@ -7191,7 +7143,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$mock of method MageOS\\ShoppingFeed\\Test\\Unit\\Model\\ModelFramework\:\:expectReturn\(\) expects PHPUnit\\Framework\\MockObject\\MockObject, Magento\\Catalog\\Model\\Product\|PHPUnit\\Framework\\MockObject\\MockObject given\.$#'
 			identifier: argument.type
-			count: 28
+			count: 24
 			path: Test/Unit/Model/Product/Adapter/Type/SimpleTest.php
 
 		-

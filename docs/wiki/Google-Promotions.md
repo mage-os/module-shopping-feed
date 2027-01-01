@@ -40,6 +40,10 @@ Open **Google Promotions**, a tab in 1.1 and a collapsible section in 1.2.0:
 5. Confirm coupon-code requirements.
 6. Save the feed before generating it.
 
+The list has the active cart price rules of the feed's website that include the **NOT LOGGED IN** customer group. It does not check the dates of a rule. A generation with Google Promotions enabled removes a saved selection that is no longer in this list.
+
+Up to 1.3.0, the list was wrong on Adobe Commerce: eligible rules could be missing, and rules that do not allow guests could be offered. Review the selected rules after the upgrade. Rules that were missing appear unselected, unless an earlier selection is still saved. If a matching product then has no promotion ID for a selected rule, delete `var/cache/mageos_shopping_feed_promotions.cache` and generate again: the cached result can come from the old list.
+
 Version 1.1 preserves all selected included rule IDs rather than treating a list as one ID. Test a product eligible for more than one selected rule.
 
 The Admin limits titles to 60 characters and notes when a shipping promotion has no coupon code; it does not check Google's other editorial rules. Google remains the authority for final policy and editorial acceptance.
@@ -52,19 +56,21 @@ The default companion filename is:
 pub/media/mageos-shopping-feed/shopping_feed_promotion_<feed_id>.txt
 ```
 
-The Promotions file stays tab-delimited even when the product feed uses XML. Keep a separate `.txt`, `.tsv` or `.csv` filename for it.
+The Promotions file stays tab-delimited even when the product feed uses XML. Keep a separate `.txt`, `.tsv` or `.csv` filename for it. If both files have the same name, only the products are published and uploaded, and the feed log has a warning.
 
 The file includes promotion ID, product applicability, title, effective dates, display dates, redemption channel, Shopping ads and free-listing destinations, offer type, coupon code, and minimum purchase amount.
 
 ## Change detection
 
-The module hashes the saved promotion configuration. If the configuration has not changed and the existing file is still present, it does not rebuild or re-upload the companion file.
+The module hashes the saved promotion configuration. If the configuration has not changed and the existing file is still the one it published, it does not rebuild the companion file. A file without any included promotion is built again on each run. Give each feed its own companion file name, for example with `%s` for the feed ID. Feeds that share a name overwrite each other's file, and a run that finds other contents builds and sends its own again. The first run after an upgrade from 1.3.0 or earlier builds it once more.
+
+After 1.3.0, a changed companion file is first written to `promotions.<feed_id>.tmp` in the same folder. It replaces the published file right before the product file of the same generation does. If that generation fails before then, both published files stay as they were and the next successful run publishes both. The two files are replaced one after the other: if replacing the product file itself fails, for example because of file permissions, a new companion file is already in place on the server. Nothing is uploaded in that case, and the next successful run brings both files back together. Up to 1.3.0 the companion file was replaced at the start of the run.
 
 Use **Submit as new promotion** when an already approved promotion must receive incremented IDs. Save the feed after incrementing, then generate again.
 
 ## Upload behavior
 
-When a new Promotions file is created, it uses the Google Shopping feed's configured upload destination. If gzip is enabled for that destination, the module compresses the Promotions file for transfer and removes the temporary gzip file afterward.
+The Promotions file uses the Google Shopping feed's configured upload destinations. After 1.3.0, each destination receives it after a successful upload of the product file: once for every new companion file, and again when the file name or the destination's mode, host, port, username, path or gzip setting changes. A new password alone does not send it again. A companion file without any included promotion is published on the server but not sent, so the destination keeps its last promotions until they end or you remove them there. If that transfer fails, or the generation stops before it, the next successful run sends the file. Up to 1.3.0 only the run that created the file uploaded it. If gzip is enabled for a destination, the module compresses the Promotions file for transfer and removes the temporary gzip file afterward.
 
 ## Verification
 

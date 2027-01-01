@@ -118,10 +118,12 @@ abstract class UploaderAbstract extends \Magento\Framework\DataObject
         if (!isset($config['host'])
             || !isset($config['username'])
             || !isset($config['password'])
-            || !isset($config['path'])
         ) {
-            throw new \InvalidArgumentException('Required config elements: host, username, password, path');
+            throw new \InvalidArgumentException('Required config elements: host, username, password');
         }
+
+        // A blank path is stored as NULL and means the login directory.
+        $path = (string)($config['path'] ?? '');
 
         $config['user'] = $config['username'];
         $config['password'] = $this->feedUpload->getDecryptedPassword();
@@ -129,10 +131,10 @@ abstract class UploaderAbstract extends \Magento\Framework\DataObject
 
         $this->connection->open($this->getConnectionConfiguration($config));
 
-        if (strlen($config['path']) && !$this->connection->cd($config['path'])) {
+        if ($path !== '' && !$this->connection->cd($path)) {
             $this->connection->close();
             throw new \Magento\Framework\Exception\LocalizedException(
-                __('Cannot change to upload directory "%1".', $config['path'])
+                __('Cannot change to upload directory "%1".', $path)
             );
         }
 

@@ -26,6 +26,11 @@ class ModifierChainTest extends TestCase
         return [
             ['prepend', 'Brand: ', 'Shoe', 'Brand: Shoe'],
             ['append', ' 0', 'Shoe', 'Shoe 0'],
+            // Empty cells stay empty so "Skip products with empty column" still works; "0" is a real value.
+            ['prepend', 'Brand: ', '', ''],
+            ['append', ' in', '', ''],
+            ['prepend', 'Brand: ', '0', 'Brand: 0'],
+            ['append', ' in', '0', '0 in'],
             ['lowercase', '', 'CAFÉ 東京', 'café 東京'],
             ['uppercase', '', 'café 東京', 'CAFÉ 東京'],
             ['titlecase', '', 'café noir', 'Café Noir'],

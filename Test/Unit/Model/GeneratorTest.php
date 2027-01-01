@@ -264,8 +264,9 @@ class GeneratorTest extends ModelFramework
         });
         // RSS presets write the feed name, which is stored outside the settings, into the channel header.
         $feed->method('getData')->willReturnCallback(static function ($key = '') use (&$name) {
-            return $key === 'name' ? $name : null;
+            return ['name' => $name, 'type' => 'generic'][$key] ?? null;
         });
+        $feed->method('getType')->willReturn('generic');
         $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(
             ['enabled' => true, 'offset' => 100] + ($change === 'no_counts' ? [] : ['exported' => 0])
         );
@@ -287,7 +288,13 @@ class GeneratorTest extends ModelFramework
         } elseif ($change === 'version') {
             // 1.3.0 signs the feed file. Its rows are in another partial file than the one that exists here.
             $batch->setData('output_signature', hash('sha256', (string)json_encode(
-                ['/tmp/feed.xml', null, (string)$store, $settings->getData(), $name]
+                ['/tmp/feed.xml', 'generic', (string)$store, $settings->getData(), $name]
+            )));
+        } elseif ($change === 'cells' || $change === 'cells_xml') {
+            // Before #59 the same settings gave a repeated column more cells. XML did not change.
+            $settings->setData('output_params_format', $change === 'cells' ? 'delimited' : 'xml');
+            $batch->setData('output_signature', hash('sha256', (string)json_encode(
+                ['/tmp/feed.xml.0.tmp', 'generic', (string)$store, $settings->getData(), $name]
             )));
         }
 
@@ -314,6 +321,8 @@ class GeneratorTest extends ModelFramework
             'partial file missing' => ['', false, 0],
             'checkpoint of 1.3.0' => ['version', true, 0],
             'checkpoint without row counts' => ['no_counts', true, 0],
+            'delimited checkpoint with other cells' => ['cells', true, 0],
+            'XML checkpoint from before the cells changed' => ['cells_xml', true, 100],
         ];
     }
 
@@ -475,6 +484,147 @@ class GeneratorTest extends ModelFramework
 
         $method = new \ReflectionMethod($this->model, 'writeFeed');
         $method->invoke($this->model, ['id' => '1']);
+    }
+
+    /**
+     * @dataProvider repeatedColumns
+     * @param array<int, scalar> $columns
+     * @param array<int|string, mixed> $fields
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('repeatedColumns')]
+    public function testRepeatedColumnsWriteOneCellPerMapping(
+        string $type,
+        array $columns,
+        array $fields,
+        string $header,
+        string $row,
+        string $delimiter = '\\t'
+    ): void {
+        $settings = ['output_params_delimiter' => $delimiter, 'output_params_default_value' => 'none'];
+        /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
+        $feed = $this->feedMock;
+        /** @var \Magento\Framework\Filesystem\Driver\File&\PHPUnit\Framework\MockObject\MockObject $driver */
+        $driver = $this->fileDriverMock;
+        $feed->method('getData')->willReturn($type);
+        $feed->method('getConfig')->willReturnCallback(static fn ($key, $default = '') => $settings[$key] ?? $default);
+        $feed->method('getColumnsMap')->willReturn(
+            array_map(static fn ($column): array => ['column' => $column], $columns)
+        );
+        $written = [];
+        $driver->method('fileWrite')->willReturnCallback(static function ($handle, $line) use (&$written): int {
+            $written[] = $line;
+            return strlen($line);
+        });
+        $this->createModel();
+        $model = $this->model;
+        self::assertNotNull($model);
+        $model->setData('temporary_handle', 'handle');
+        $write = new \ReflectionMethod($model, 'writeFeed');
+        $write->invoke($model, (new \ReflectionMethod($model, 'getHeader'))->invoke($model), false);
+        $write->invoke($model, $fields);
+
+        self::assertSame([$header, PHP_EOL . $row], $written);
+    }
+
+    /**
+     * @return array<string, array{
+     *     0: string, 1: array<int, scalar>, 2: array<int|string, mixed>, 3: string, 4: string, 5?: string
+     * }>
+     */
+    public static function repeatedColumns(): array
+    {
+        return [
+            'adjacent' => [
+                'generic', ['id', 'extra', 'extra'], ['id' => 7, 'extra' => ['A', 'B']],
+                "id\textra\textra", "7\tA\tB",
+            ],
+            'interleaved' => [
+                'generic', ['extra', 'id', 'extra', 'title', 'extra'],
+                ['id' => 7, 'title' => 'T', 'extra' => ['A', 'B', 'C']],
+                "extra\tid\textra\ttitle\textra", "A\t7\tB\tT\tC",
+            ],
+            'blank first value keeps its cell' => [
+                'generic', ['extra', 'extra', 'extra'], ['extra' => ['', 'B', 0]],
+                "extra\textra\textra", "none\tB\t0",
+            ],
+            'missing values' => [
+                'generic', ['extra', 'id', 'extra'], ['id' => 7], "extra\tid\textra", "none\t7\tnone",
+            ],
+            'id is moved last' => [
+                'google_shopping', ['id', 'extra', 'extra'], ['id' => 7, 'extra' => ['A', 'B']],
+                "extra\textra\tid", "A\tB\t7",
+            ],
+            'the first id mapping is moved with its own value' => [
+                'google_shopping', ['id', 'title', 'id'], ['id' => ['first', 'second'], 'title' => 'T'],
+                "title\tid\tid", "T\tsecond\tfirst",
+            ],
+            'one value set for the whole column' => [
+                'generic', ['size', 'size'], ['size' => 'XL'], "size\tsize", "XL\tXL",
+            ],
+            'a list from one mapping stays in its cell' => [
+                'generic', ['extra', 'id'], ['id' => 7, 'extra' => ['A', 'B']], "extra\tid", "A,B\t7",
+            ],
+            'a list does not split an unenclosed comma row' => [
+                'google_shopping', ['extra', 'id'], ['id' => 7, 'extra' => ['A', 'B']], 'extra,id', 'A|B,7', ',',
+            ],
+            'a list in a repeated column' => [
+                'generic', ['extra', 'extra'], ['extra' => ['A', ['B', 'C']]], "extra\textra", "A\tB,C",
+            ],
+            'a formatter cleared the repeated column' => [
+                'generic', ['cost', 'id', 'cost'], ['id' => 7, 'cost' => ''], "cost\tid\tcost", "none\t7\tnone",
+            ],
+            'a list from the first of two mappings stays in its cell' => [
+                'generic', ['extra', 'id', 'extra'], ['id' => 7, 'extra' => [['Red', 'Blue'], 'Green']],
+                "extra\tid\textra", "Red,Blue\t7\tGreen",
+            ],
+            'an empty list from the first mapping keeps its cell' => [
+                'generic', ['extra', 'id', 'extra'], ['id' => 7, 'extra' => [[], 'Green']],
+                "extra\tid\textra", "none\t7\tGreen",
+            ],
+            'a missing first value keeps its cell' => [
+                'generic', ['extra', 'id', 'extra'], ['id' => 7, 'extra' => [null, 'Green']],
+                "extra\tid\textra", "none\t7\tGreen",
+            ],
+            // Feed::validate() accepts any scalar name. PHP stores true under the array key 1.
+            'a boolean heading' => ['generic', ['id', true], ['id' => 7, 1 => 'x'], "id\t1", "7\tx"],
+            'a boolean heading mapped twice' => [
+                'generic', [true, 'id', true], ['id' => 7, 1 => ['A', 'B']], "1\tid\t1", "A\t7\tB",
+            ],
+        ];
+    }
+
+    /**
+     * @dataProvider outputFormats
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('outputFormats')]
+    public function testOutputColumnsAreBuiltOncePerGeneration(string $format): void
+    {
+        $settings = ['output_params_format' => $format];
+        /** @var \MageOS\ShoppingFeed\Model\Feed&\PHPUnit\Framework\MockObject\MockObject $feed */
+        $feed = $this->feedMock;
+        $feed->method('getData')->willReturn('generic');
+        $feed->method('getConfig')->willReturnCallback(static fn ($key, $default = '') => $settings[$key] ?? $default);
+        $feed->expects(self::once())->method('getColumnsMap')->willReturn([
+            ['column' => 'id'], ['column' => 'extra'], ['column' => 'extra'],
+        ]);
+        $this->createModel();
+        $model = $this->model;
+        self::assertNotNull($model);
+        $model->setData('temporary_handle', 'handle');
+        (new \ReflectionProperty($model, 'xmlWriter'))->setValue(
+            $model,
+            new \MageOS\ShoppingFeed\Model\Output\Xml('<feed>', 'item', '</feed>')
+        );
+        $write = new \ReflectionMethod($model, 'writeFeed');
+        foreach ([1, 2, 3] as $id) {
+            $write->invoke($model, ['id' => $id, 'extra' => ['A', 'B']]);
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function outputFormats(): array
+    {
+        return ['delimited' => ['delimited'], 'xml' => ['xml']];
     }
 
     public function testWriteFeedPreservesGoogleColumnNames(): void

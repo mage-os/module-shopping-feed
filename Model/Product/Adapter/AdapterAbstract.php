@@ -512,20 +512,32 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             $has = true;
         } else {
             $specialPrice = $product->getSpecialPrice();
-            $locale = $this->localeResolver->getLocale();
-            if ($specialPrice > 0) {
-                $dates = $this->getSpecialPriceEffectiveDates($product, false);
-                $cDate = $this->timezone->date(null, $locale);
-                $start = $dates['start'];
-                $end = $dates['end'];
-
-                if ($start <= $cDate && $end >= $cDate && $specialPrice < $product->getPrice()) {
-                    $has = true;
-                }
-            }
+            $has = $specialPrice > 0
+                && $specialPrice < $product->getPrice()
+                && $this->isSpecialPriceActive($product);
         }
 
         return $has || $this->getSingleUnitTierPrice($product) !== null;
+    }
+
+    /**
+     * Whether today is within the product's special price dates, as Magento decides it for the storefront.
+     *
+     * The price model is asked with fixed amounts, so the result depends on the dates only and also holds
+     * for bundles, whose special price is a percentage.
+     *
+     * @param \Magento\Catalog\Model\Product|null $product
+     * @return bool
+     */
+    protected function isSpecialPriceActive(?\Magento\Catalog\Model\Product $product): bool
+    {
+        return $product !== null && $product->getPriceModel()->calculateSpecialPrice(
+            100.0,
+            50.0,
+            $product->getSpecialFromDate(),
+            $product->getSpecialToDate(),
+            \Magento\Store\Api\Data\WebsiteInterface::ADMIN_CODE
+        ) < 100.0;
     }
 
     /**
@@ -726,25 +738,33 @@ class AdapterAbstract extends \Magento\Framework\DataObject
             return false;
         }
 
-        $locale = $this->localeResolver->getLocale();
+        // The dates are whole days in the timezone Magento prices with. That is the default scope's, even
+        // when the website overrides it.
+        $timezone = new \DateTimeZone(
+            $this->timezone->getConfigTimezone(null, \Magento\Store\Api\Data\WebsiteInterface::ADMIN_CODE) ?: 'UTC'
+        );
+        $now = (new \DateTime('@' . time()))->setTimezone($timezone);
 
-        $fromDate = null;
         if (!$this->date->isEmptyDate($specialFromDate)) {
-            $fromDate = \DateTime::createFromFormat('Y-m-d H:i:s', $specialFromDate);
+            $fromDate = new \DateTime($specialFromDate, $timezone);
         } else {
-            $fromDate = \DateTime::createFromFormat('Y-m-d H:i:s', date('Y-m-d H:i:s', time()-(30*86400)));
+            $fromDate = (clone $now)->modify('-30 days');
         }
 
-        /**
- * @var \DateTime $fromDate
-*/
-        $fromDate = $this->timezone->date($fromDate, $locale);
-
         if (!$this->date->isEmptyDate($specialToDate)) {
-            $toDate = \DateTime::createFromFormat('Y-m-d H:i:s', $specialToDate);
+            $toDate = new \DateTime($specialToDate, $timezone);
+            // Read the stored text itself: where clocks change at midnight, that local time may not exist.
+            $stored = new \DateTime($specialToDate, new \DateTimeZone('UTC'));
+            if ($stored->format('H:i:s') === '00:00:00') {
+                // The To date is included, so it ends one second before the next local day starts.
+                $nextDay = new \DateTime($stored->modify('+1 day')->format('Y-m-d'), $timezone);
+                $toDate = $nextDay->setTimestamp($nextDay->getTimestamp() - 1);
+            }
         } else {
             $toDate = clone $fromDate;
-            $toDate->add(new \DateInterval('P5Y'));
+            do {
+                $toDate->modify('+5 years');
+            } while ($toDate <= $now);
         }
 
         return [
@@ -1083,22 +1103,51 @@ class AdapterAbstract extends \Magento\Framework\DataObject
 
         // Map current product
         $fields = [];
+        $mapped = [];
         foreach ($this->feed->getColumnsMap() as $arr) {
-            $column = $arr['column'];
-            $row = $this->getMapValue($arr);
-            if (isset($fields[$column])) {
-                if (is_array($fields[$column])) {
-                    $fields[$column][] = $row;
-                } else {
-                    $fields[$column] = [$fields[$column], $row];
-                }
-            } else {
-                $fields[$column] = $row;
-            }
+            $this->addMappedValue($fields, $mapped, $arr['column'], $this->getMapValue($arr));
         }
         $rows[] = $fields;
 
         return $rows;
+    }
+
+    /**
+     * Add the value of one mapping to a row.
+     *
+     * A column that is mapped more than once holds a list. For delimited output the list has one entry for each
+     * mapping, in Columns Map order, so a mapping that returns a list, an empty list or nothing keeps its own
+     * cell. XML output writes one element for each value and keeps the flat list it has always had.
+     *
+     * @param array<int|string,mixed> $fields Row so far, keyed by column
+     * @param array<int|string,int> $mapped Mappings added so far, keyed like the row
+     * @param mixed $column Column name. Feed::validate() accepts any scalar
+     * @param mixed $value
+     * @return void
+     */
+    protected function addMappedValue(array &$fields, array &$mapped, $column, $value): void
+    {
+        $position = $mapped[$column] ?? 0;
+        $mapped[$column] = $position + 1;
+        if ($position === 0) {
+            $fields[$column] = $value;
+            return;
+        }
+        if ($this->getFeed()->getConfig('output_params_format', 'delimited') === 'xml') {
+            if (!isset($fields[$column])) {
+                $fields[$column] = $value;
+            } elseif (is_array($fields[$column])) {
+                $fields[$column][] = $value;
+            } else {
+                $fields[$column] = [$fields[$column], $value];
+            }
+            return;
+        }
+        if ($position === 1) {
+            $fields[$column] = [$fields[$column], $value];
+        } else {
+            $fields[$column][] = $value;
+        }
     }
 
     /**

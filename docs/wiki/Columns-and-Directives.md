@@ -25,7 +25,7 @@ In **Columns Map > Column modifiers (top to bottom)**, add one row per operation
 
 | Modifier | Value and behavior |
 | --- | --- |
-| Prepend / Append | Literal text, including spaces and `0`. Applies even to an empty cell. |
+| Prepend / Append | Literal text, including spaces and `0`. Empty cells stay empty (unreleased; in 1.3.0, Prepend and Append also ran on empty cells), so **Skip products with empty column** still skips them; use **Replace Empty Values** to fill empty cells. |
 | Lowercase / Uppercase / Title case | Unicode case conversion. Leave Value blank. |
 | Round | Decimal precision from `0` to `12`; ties round away from zero. Uses plain decimal text without exponents or negative zero, independent of PHP's `precision` setting. Trailing zeros are not padded. |
 | Integer (truncate) | Removes the fractional part toward zero. Leave Value blank. |
@@ -38,7 +38,7 @@ In **Columns Map > Column modifiers (top to bottom)**, add one row per operation
 
 Numeric modifiers accept plain numbers or numbers with the uppercase currency suffix used by price directives, for example `12.50 USD`. Round, Integer and Decimal places retain that suffix. Blank, nonnumeric, and nonfinite values stay unchanged. These operations use PHP floating-point arithmetic, not arbitrary-precision decimal arithmetic.
 
-The chain receives the mapped value after fallback, inheritance, custom-option processing, and built-in directive formatting. Price directives may therefore already have rounded to two decimal places. Use a raw numeric attribute or Conditional Value output when more source precision is needed. The chain runs once per final cell, including each member of a repeated column, before **Skip products with empty column** checks and **Limit column output**. A prepend can fill a formerly empty cell. Limits count the final text, including escape entities, and may truncate an entity. Put modifiers in the order the recipient needs.
+The chain receives the mapped value after fallback, inheritance, custom-option processing, and built-in directive formatting. Price directives may therefore already have rounded to two decimal places. Use a raw numeric attribute or Conditional Value output when more source precision is needed. The chain runs once per final cell, including each member of a repeated column, before **Skip products with empty column** checks and **Limit column output**. Prepend and Append leave empty cells empty (unreleased; in 1.3.0, they could fill an empty cell). Limits count the final text, including escape entities, and may truncate an entity. Put modifiers in the order the recipient needs.
 
 Existing find/replace rules still run at their current mapping/formatting stage. Columns with an explicit Strip tags or Escape HTML row bypass the cleaner's default markup removal and entity decoding so the selected operation can see the source markup. Other columns keep their existing cleaning. Modifier text that introduces row or unquoted field separators is normalized before writing. For Escape HTML with a semicolon delimiter, set **Cell Enclosure** to a double quote so entity semicolons survive as part of the cell. This also applies when even one delimiter character belongs to the entity alphabet described above: a separator can overlap an entity boundary. Comma (automatically enclosed for Generic feeds), tab, pipe, and double pipe remain supported. Escape HTML produces literal HTML entities in the output value. XML always uses UTF-8 and ignores delimited-output settings; its serializer escapes the resulting text again as needed so parsing XML recovers those literal HTML entities. Modifiers preserve structured XML lists and compound groups and apply to each scalar member, including each shipping component. A blanket modifier on shipping affects every component, so check the resulting recipient values.
 
@@ -119,6 +119,17 @@ Its default columns are:
 * `sale_price`
 * `sale_price_effective_date`
 * `quantity`
+
+## Map a column more than once
+
+Generic, Google Shopping, Local Inventory and Meta feeds accept several rows with the same column name, for example to send several values of a custom label. Microsoft, Pinterest, TikTok and OpenAI reject a row that has more than one value in a column. Meta also rejects repeated values in its required fields.
+
+* Delimited output writes one header cell and one value cell for each mapping row, in Columns Map order. A mapping without a value keeps its cell, and a list from a custom directive stays in the cell of its own row. Column modifiers, and the limit applied after them, work on each value of such a list before the values are joined. Google Shopping, Local Inventory and Microsoft still move the first `id` column to the end.
+* XML output writes one element for each value. A list from a custom directive works there only in the first mapping row of its column. Channel presets omit empty optional values, so they can have fewer elements than mapping rows.
+
+Do not repeat a column for the Price, Sale Price or Tier Price directives: their formatter handles one value per column and leaves a repeated column empty. Use a separate column name for each.
+
+Up to 1.3.0, delimited output wrote every value once for each mapping, so two rows produced four cells, and a list from a custom directive took one cell for each of its values. If an importer reads cells by position, check it after upgrading.
 
 ## Sale-price behavior
 

@@ -107,6 +107,13 @@ class Generator extends DataObject
     /** @var Output\Xml|null */
     private ?Output\Xml $xmlWriter = null;
 
+    /**
+     * Output columns of this generation: in Columns Map order, and with the id column moved last.
+     *
+     * @var array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}|null
+     */
+    private ?array $outputColumns = null;
+
     /** @var \MageOS\ShoppingFeed\Model\Feed\Validation\MetaCatalog */
     private $metaCatalogValidator;
 
@@ -753,26 +760,26 @@ class Generator extends DataObject
         $encloseEscape = $params['encloseEscape'];
         $row = [];
 
+        // Joins a list inside one cell. Without an enclosure it must not look like the cell delimiter.
+        $glue = $encloseCell === '' && str_contains($delimiter, ',') ? '|' : ',';
         foreach ($this->getOutputColumns($isGoogleFeed || $isMicrosoftFeed) as $arr) {
             $column = $arr['column'];
-            $values = isset($fields[$column]) ? $fields[$column] : '';
-            if (!is_array($values)) {
-                $values = [$values];
+            // A scalar is the only mapping's value, or one a processor or formatter set for the whole column.
+            $value = $fields[$column] ?? '';
+            if (is_array($value)) {
+                $value = $this->getCellValue($value, $arr['occurrence'], $arr['mappings'], $glue);
             }
-
-            foreach ($values as $value) {
-                if ($value === null || $value == "") {
-                    $value = $defaultValue;
+            if ($value === null || $value == "") {
+                $value = $defaultValue;
+            }
+            if (!$this->isTestMode()) {
+                if ($encloseCell !== '') {
+                    $value = str_replace($encloseCell, $encloseEscape . $encloseCell, $value);
+                    $value = sprintf('%s%s%s', $encloseCell, $value, $encloseCell);
                 }
-                if (!$this->isTestMode()) {
-                    if ($encloseCell !== '') {
-                        $value = str_replace($encloseCell, $encloseEscape . $encloseCell, $value);
-                        $value = sprintf('%s%s%s', $encloseCell, $value, $encloseCell);
-                    }
-                    $row[] = $value;
-                } else {
-                    $row[] = ['label' => $column, 'value' => $value];
-                }
+                $row[] = $value;
+            } else {
+                $row[] = ['label' => $column, 'value' => $value];
             }
         }
 
@@ -820,27 +827,77 @@ class Generator extends DataObject
     }
 
     /**
+     * Value of one delimited cell from the list its column holds.
+     *
+     * A column mapped once holds its value, which a custom mapper can return as a list. A column mapped several
+     * times holds one entry for each mapping, in mapping order; the adapters build it in addMappedValue().
+     *
+     * @param array<mixed> $values
+     * @param int $occurrence zero-based position of this mapping among the mappings of its column
+     * @param int $mappings number of mappings of the column
+     * @param string $glue joins a list that has to stay in one cell
+     * @return mixed
+     */
+    private function getCellValue(array $values, int $occurrence, int $mappings, string $glue): mixed
+    {
+        if ($mappings > 1) {
+            $values = array_slice(array_values($values), $occurrence);
+            // More entries than mappings can only come from a processor. The last mapping keeps them.
+            $values = $occurrence === $mappings - 1 && count($values) > 1 ? $values : $values[0] ?? '';
+        }
+        return is_array($values) ? $this->joinCell($values, $glue) : $values;
+    }
+
+    /**
+     * Join a possibly nested list into one cell.
+     *
+     * @param array<mixed> $values
+     * @param string $glue
+     * @return string
+     */
+    private function joinCell(array $values, string $glue): string
+    {
+        return implode($glue, array_map(
+            fn ($value): string => is_array($value) ? $this->joinCell($value, $glue) : (string)$value,
+            $values
+        ));
+    }
+
+    /**
      * Columns map in output order, optionally with the id column moved last.
+     *
+     * Each entry also has its "occurrence" among the "mappings" of the same column, counted before the move.
+     * Built once for each generation, because every row needs it.
      *
      * @param bool $putIdLast
      * @return array
      */
     private function getOutputColumns(bool $putIdLast): array
     {
-        $columns = $this->feed->getColumnsMap();
-        if (!$putIdLast) {
-            return $columns;
-        }
-
-        foreach ($columns as $key => $column) {
-            if ($column['column'] === 'id') {
-                unset($columns[$key]);
-                $columns[] = $column;
-                break;
+        if ($this->outputColumns === null) {
+            $columns = $this->feed->getColumnsMap();
+            // Counted under the array key the adapters store the column's values under. Feed::validate()
+            // accepts any scalar name, and PHP stores true under 1, for example.
+            $counts = [];
+            foreach ($columns as $key => $column) {
+                $columns[$key]['occurrence'] = $counts[$column['column']] ?? 0;
+                $counts[$column['column']] = $columns[$key]['occurrence'] + 1;
             }
+            foreach ($columns as $key => $column) {
+                $columns[$key]['mappings'] = $counts[$column['column']];
+            }
+            $idLast = $columns;
+            foreach ($idLast as $key => $column) {
+                if ($column['column'] === 'id') {
+                    unset($idLast[$key]);
+                    $idLast[] = $column;
+                    break;
+                }
+            }
+            $this->outputColumns = [$columns, $idLast];
         }
 
-        return $columns;
+        return $this->outputColumns[(int)$putIdLast];
     }
 
     /**
@@ -1368,6 +1425,11 @@ class Generator extends DataObject
         $parts = [$this->getTemporaryFile(), $this->feed->getData('type'), (string)$this->feed->getStoreId(), $config];
         // RSS presets build the document from the preset itself and write the feed name and store URL.
         $parts[] = (string)$this->feed->getData('name');
+        if (!$this->isXmlOutput()) {
+            // The cells written for the same settings. A checkpoint of a version that wrote more cells for a
+            // repeated column must not resume with this one, whose rows would not match the header.
+            $parts[] = 'one cell for each mapping';
+        }
         $preset = $this->isXmlOutput() ? $this->feed->getXmlPreset() : [];
         if ($preset !== []) {
             $parts[] = $preset;

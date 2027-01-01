@@ -359,29 +359,6 @@ class SimpleTest extends ModelFramework
         $this->assertEquals(true, $this->model->hasSpecialPrice());
     }
 
-    public function testHasSpecialPriceDate()
-    {
-        $this->expectReturn($this->productMock, 'getPrice', 20);
-        $this->expectReturn($this->productMock, 'getSpecialPrice', 10);
-        $this->expectReturn($this->productMock, 'getSpecialFromDate', '2016-03-01 00:00:00');
-        $this->expectReturn($this->productMock, 'getSpecialToDate', '2016-03-10 00:00:00');
-        $this->expectAdvencedReturn(
-            $this->dateTimeMock,
-            'date',
-            $this->onConsecutiveCalls(
-                new \DateTime('2016-03-01'),
-                new \DateTime('2016-03-05'),
-            )
-        );
-        $this->expectAdvencedReturn(
-            $this->dateMock,
-            'isEmptyDate',
-            $this->onConsecutiveCalls(false, false)
-        );
-
-        $this->assertEquals(true, $this->model->hasSpecialPrice(false));
-    }
-
     public function testGetSalePriceEffectiveDates()
     {
         $this->expectReturn($this->helperMock, 'hasMsrp', true);

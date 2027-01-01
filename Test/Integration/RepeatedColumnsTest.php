@@ -162,7 +162,7 @@ class RepeatedColumnsTest extends TestCase
             $map[] = ['column' => $column, 'attribute' => $attribute, 'param' => $param, 'order' => count($map)];
         }
         $feed->getConfig()->addData($config + [
-            'file' => 'repeated_columns_' . bin2hex(random_bytes(4)) . '.' . $extension,
+            'file_feed' => 'repeated_columns_' . bin2hex(random_bytes(4)) . '.' . $extension,
             'shipping_cache_enabled' => 0,
             'filters_skip_column_empty' => [],
             'categories_include_all_products' => 1,

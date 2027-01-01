@@ -67,6 +67,55 @@ class GenerationFailureTest extends TestCase
     }
 
     /**
+     * @magentoDataFixture Magento/Catalog/_files/product_simple.php
+     * @dataProvider formats
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('formats')]
+    public function testEmptyGenerationKeepsThePublishedFile(string $format, string $extension): void
+    {
+        $feed = $this->feed('generation_empty_%s.' . $extension, ['output_params_format' => $format]);
+        $this->map($feed, 'sku');
+
+        $this->config($feed, 'filters_attribute_sets', '["999999"]');
+        self::assertFalse($this->generate($feed));
+        self::assertFileDoesNotExist($this->file, 'A feed without a published file must not get an empty one.');
+
+        $this->config($feed, 'filters_attribute_sets', '[]');
+        self::assertTrue($this->generate($feed));
+        $published = (string)file_get_contents($this->file);
+        self::assertStringContainsString('simple', $published);
+
+        // Nothing matches.
+        $this->config($feed, 'filters_attribute_sets', '["999999"]');
+        $this->assertFailedWithPublishedFile($feed, $published);
+
+        // The product matches but its only column is empty, so its row is skipped.
+        $this->config($feed, 'filters_attribute_sets', '[]');
+        $this->config($feed, 'filters_skip_column_empty', '["value"]');
+        $this->map($feed, 'manufacturer');
+        $this->assertFailedWithPublishedFile($feed, $published);
+
+        $this->map($feed, 'sku');
+        self::assertTrue($this->generate($feed));
+        self::assertSame(Status::STATUS_COMPLETED, $this->feedStatus($feed));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function formats(): array
+    {
+        return ['delimited' => ['delimited', 'txt'], 'xml' => ['xml', 'xml']];
+    }
+
+    private function assertFailedWithPublishedFile(Feed $feed, string $published): void
+    {
+        self::assertFalse($this->generate($feed));
+        self::assertSame(Status::STATUS_ERROR, $this->feedStatus($feed));
+        self::assertSame(0, $this->queued($feed));
+        self::assertSame([], glob($this->file . '*.tmp'));
+        self::assertSame($published, file_get_contents($this->file));
+    }
+
+    /**
      * Two feeds that write to the same file are each waiting for their next batch when one of them fails.
      *
      * @dataProvider sharedFiles
@@ -143,9 +192,11 @@ class GenerationFailureTest extends TestCase
     }
 
     /**
-     * Save a delimited feed with one mapped column.
+     * Save a feed with one mapped column, delimited unless the settings say otherwise.
+     *
+     * @param array<string, mixed> $config
      */
-    private function feed(string $fileName = 'generation_failure_%s.txt'): Feed
+    private function feed(string $fileName = 'generation_failure_%s.txt', array $config = []): Feed
     {
         $feed = Bootstrap::getObjectManager()->create(Feed::class);
         $feed->setType('generic')->setStoreId(1)->setName('Generation failure')->setStatus(Status::STATUS_SCHEDULED)
@@ -153,7 +204,9 @@ class GenerationFailureTest extends TestCase
         $feed->getConfig()->setData('file_feed', $fileName)
             ->setData('filters_skip_column_empty', [])
             ->setData('filters_add_out_of_stock', 1)
-            ->setData('output_params_enclose_cell', '');
+            ->setData('output_params_enclose_cell', '')
+            ->setData('columns_product_columns', [['column' => 'value', 'attribute' => 'sku', 'order' => '10']])
+            ->addData($config);
         $feed->save();
         $this->file = Bootstrap::getObjectManager()->get(OutputPath::class)->getFeedFile($feed);
         return $feed;

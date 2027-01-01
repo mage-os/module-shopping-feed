@@ -2,6 +2,8 @@
 
 namespace MageOS\ShoppingFeed\Model\Promotions;
 
+use MageOS\ShoppingFeed\Model\Feed\Upload;
+
 class Provider
 {
     public const MAX_PROMOTION_DAYS = 183;
@@ -77,11 +79,6 @@ class Provider
     private int $cacheBatchDepth = 0;
 
     /**
-     * @var bool
-     */
-    protected $fileCreated = false;
-
-    /**
      * @param \Magento\Framework\Json\Helper\Data $helper
      * @param \Magento\Store\Model\StoreManagerInterface $storeManager
      * @param \Magento\Quote\Model\Quote\ItemFactory $quoteItem
@@ -130,7 +127,6 @@ class Provider
         $this->feed = $feed;
         $this->hashCache = null;
         $this->hashCacheKey = null;
-        $this->fileCreated = false;
         return $this;
     }
 
@@ -165,24 +161,197 @@ class Provider
     }
 
     /**
-     * Whether the promotions file was created in this run.
+     * Absolute path of the promotions file that waits for the product file of the same generation.
      *
-     * @return bool
+     * A name of its own, so that it stays the same when the promotions file is renamed. No configured file can have it,
+     * and neither can a partial product file, because every configured name ends in the extension of a feed.
+     *
+     * @return string
      */
-    public function isFileCreated()
+    public function getStagedFile(): string
     {
-        return $this->fileCreated;
+        return sprintf(
+            '%s/promotions.%d.tmp',
+            $this->fileDriver->getParentDirectory($this->getPromotionFile()),
+            (int)$this->getFeed()->getId()
+        );
     }
 
     /**
-     * Mark the promotions file as created in this run.
+     * Record the staged file in the feed, so another worker can publish it.
      *
-     * @return $this
+     * @param string $hash settings the file was built from
+     * @param int $rows
+     * @param string $contents what was written to the file
+     * @return void
      */
-    public function setFileCreated()
+    public function setStaged(string $hash, int $rows, string $contents): void
     {
-        $this->fileCreated = true;
-        return $this;
+        $this->getFeed()->saveMessages([
+            'promotion_staged' => ['hash' => $hash, 'rows' => $rows, 'contents' => hash('sha256', $contents)],
+        ]);
+    }
+
+    /**
+     * Whether the file that this generation will leave published was built from these settings.
+     *
+     * Only the file that was recorded when it was staged or published counts. A file with the current name can also
+     * come from an earlier time, from a stopped run, from another feed with the same name or, with a feed of 1.3.0 or
+     * earlier, have no promotions in it.
+     *
+     * @param string $hash
+     * @return bool
+     */
+    public function hasFileFor(string $hash): bool
+    {
+        $messages = $this->getFeed()->getMessages() ?: [];
+        $staged = $messages['promotion_staged'] ?? null;
+        if (is_array($staged)) {
+            return ($staged['hash'] ?? null) === $hash
+                && $this->hasContents($this->getStagedFile(), $staged['contents'] ?? null);
+        }
+        $published = $messages['promotion_published'] ?? null;
+        if (!is_array($published)
+            || ($published['hash'] ?? null) !== $hash
+            || ($published['file'] ?? null) !== $this->getConfiguredFile()
+        ) {
+            return false;
+        }
+        $contents = $published['contents'] ?? null;
+        return $this->isProductFile()
+            ? $contents === null
+            : $this->hasContents($this->getPromotionFile(), $contents);
+    }
+
+    /**
+     * Whether the feed has one name for its promotions and its products, so only the products can be published.
+     *
+     * @return bool
+     */
+    public function isProductFile(): bool
+    {
+        return $this->getPromotionFile() === $this->outputPath->getFeedFile($this->getFeed());
+    }
+
+    /**
+     * Whether a file still has the contents that were recorded for it.
+     *
+     * @param string $file
+     * @param string|null $checksum
+     * @return bool
+     */
+    private function hasContents(string $file, ?string $checksum): bool
+    {
+        return $checksum !== null
+            && $this->fileDriver->isExists($file)
+            // phpcs:ignore Magento2.Functions.DiscouragedFunction -- the driver can only read the whole file into memory
+            && hash_file('sha256', $file) === $checksum;
+    }
+
+    /**
+     * Replace the published promotions file with the staged one, which no destination has received yet.
+     *
+     * @return bool false when nothing was staged
+     */
+    public function publishStagedFile(): bool
+    {
+        $staged = ($this->getFeed()->getMessages() ?: [])['promotion_staged'] ?? null;
+        if (!is_array($staged)) {
+            return false;
+        }
+        $file = $this->getPromotionFile();
+        $contents = $staged['contents'] ?? null;
+        if ($this->isProductFile()) {
+            $this->fileDriver->deleteFile($this->getStagedFile());
+            // Nothing is published, so the promotions are due everywhere once they have their own name.
+            $file = $contents = null;
+        } else {
+            $this->fileDriver->rename($this->getStagedFile(), $file);
+        }
+        $this->getFeed()->saveMessages([
+            'promotion_staged' => null,
+            'promotion_published' => [
+                'hash' => $staged['hash'] ?? null,
+                'file' => $this->getConfiguredFile(),
+                'contents' => $contents,
+            ],
+            'promotion_uploaded' => [],
+            'promotion_file' => $file,
+            'promotion_added' => (int)($staged['rows'] ?? 0),
+        ]);
+        return true;
+    }
+
+    /**
+     * Whether an upload destination still has to receive the published promotions file.
+     *
+     * A file without promotions has another hash than the saved one and is not sent.
+     *
+     * @param Upload $upload
+     * @return bool
+     */
+    public function isUploadPending(Upload $upload): bool
+    {
+        $hash = $this->getSavedHash();
+        $messages = $this->getFeed()->getMessages() ?: [];
+        return $hash !== null
+            && ($messages['promotion_published']['hash'] ?? null) === $hash
+            && ($messages['promotion_uploaded'][(int)$upload->getId()] ?? null) !== $this->getUploadTarget($upload)
+            && !$this->isProductFile()
+            && $this->fileDriver->isExists($this->getPromotionFile());
+    }
+
+    /**
+     * Record that an upload destination has the published promotions file.
+     *
+     * @param Upload $upload
+     * @return void
+     */
+    public function setUploaded(Upload $upload): void
+    {
+        $uploaded = ($this->getFeed()->getMessages() ?: [])['promotion_uploaded'] ?? [];
+        $uploaded[(int)$upload->getId()] = $this->getUploadTarget($upload);
+        $this->getFeed()->saveMessages(['promotion_uploaded' => $uploaded]);
+    }
+
+    /**
+     * Where an upload puts the promotions file, as a hash because the feed stores it.
+     *
+     * A new password or host key does not change the place, so neither is part of it. A new file name is published as a
+     * new file, which every destination has to receive anyway.
+     *
+     * @param Upload $upload
+     * @return string
+     */
+    private function getUploadTarget(Upload $upload): string
+    {
+        $target = [];
+        foreach (['mode', 'host', 'port', 'username', 'path', 'gzip'] as $field) {
+            $target[] = (string)$upload->getData($field);
+        }
+        return hash('sha256', implode("\n", $target));
+    }
+
+    /**
+     * Folder and name of the promotions file as configured, which stay the same when a deployment moves Magento.
+     *
+     * @return string
+     */
+    private function getConfiguredFile(): string
+    {
+        $feed = $this->getFeed();
+        return $feed->getConfig('general_feed_dir') . '/' . $feed->getConfig('file_promotion');
+    }
+
+    /**
+     * Hash of the last promotion settings with at least one promotion.
+     *
+     * @return string|null
+     */
+    private function getSavedHash(): ?string
+    {
+        $config = $this->getFeed()->getConfig('promotions_provider_widget');
+        return is_array($config) && isset($config['hash']) ? (string)$config['hash'] : null;
     }
 
     /**

@@ -273,6 +273,7 @@ Acceptance: source rows, store codes, quantities, availability, and parent or ch
 - [ ] Confirm store, product, coupon, date, and redemption restrictions match the source rule.
 - [ ] Test promotion date output when the store timezone is absent; 1.2.4 must use UTC rather than fail during generation.
 - [ ] Upload to a non-serving Promotions data source and record diagnostics.
+- [ ] Upload a matching pair, use **Submit as new promotion**, then set a filter that matches nothing and generate. Confirm that both published files and both uploaded files are unchanged. Remove the filter, generate again and confirm that both uploaded files have the new promotion ID. Repeat in batch mode with a separate process for each batch. Then, without changing the promotion, rename the promotions file, change the destination's folder and switch on gzip, one at a time. Confirm that each edit sends the promotions file once more with the next products, and that a further run sends only the product file.
 
 Acceptance: the promotion file and product promotion IDs agree, saved settings persist, and no inactive or ineligible rule is exported.
 
@@ -290,6 +291,7 @@ Acceptance: the promotion file and product promotion IDs agree, saved settings p
 - [ ] Enable batch mode with a small limit. Confirm offsets advance, the final file contains every expected row once, and completion status is correct.
 - [ ] Interrupt a batch between chunks. Restart processing and confirm it resumes or restarts safely without a truncated accepted file.
 - [ ] Map a column to an attribute that does not exist, then run the feed from the command line and from the queue. Confirm the command returns a failure, the feed shows Error with the reason in its log, the queue item and the feed's `.<feed_id>.tmp` file are gone, and the published file is unchanged. Give a second feed the same file name, pause both between batches, make one fail, and confirm the other one resumes and publishes only its own products. Run the process command again and confirm the failure is not repeated. Correct the mapping and confirm a new run completes.
+- [ ] Publish a delimited and an XML feed, record both checksums, then set filters that match nothing. Generate again directly, from the queue and in batches. Confirm Error, an unchanged checksum, no upload and a message that no products match. Repeat with matching products that are all skipped and confirm the other message. Restore the filters and confirm a new run publishes. Confirm that a feed without a published file still has none after an empty run.
 - [ ] Run overlapping process attempts. Confirm locking prevents concurrent writers from corrupting the file or processing the same queue twice.
 - [ ] Run the `mageos_shopping_feed` cron group for at least two complete hourly schedule cycles and monitor queue age, process state, and logs.
 
@@ -473,7 +475,7 @@ Run these Admin, persistence, generation, and batch scenarios on the target inst
 
 1. Create a custom feed, select XML, set an `.xml` filename, and save a header, item element, footer, optional columns, and CDATA columns. Reload and verify every value.
 2. Map a product containing ampersands, Unicode, and `]]>`; map a zero value, an empty optional value, and repeated image values. Generate and parse the downloaded file. Check values and tag counts.
-3. Generate with one product per batch, then with no matching products. Verify exactly one header/footer and publication only after the final batch.
+3. Generate with one product per batch. Verify exactly one header/footer and publication only after the final batch.
 4. Publish a valid feed, then try saving malformed wrappers, an undeclared prefix, an unregistered namespace or a processing instruction. Each save must fail. Use a disposable fixture with invalid stored settings and verify that generation fails and preserves the published file. Confirm that delimited and promotion files reject `.xml` names.
 5. Run Test SKU; verify mapped values still render. Switch to delimited output, save/reload, and compare the generated CSV/TSV with the prior output.
 6. Configure the same XML options in an extension preset and create a feed from it. Verify defaults survive save/reload and generation.

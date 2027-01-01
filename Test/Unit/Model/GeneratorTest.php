@@ -267,7 +267,9 @@ class GeneratorTest extends ModelFramework
             return ['name' => $name, 'type' => 'generic'][$key] ?? null;
         });
         $feed->method('getType')->willReturn('generic');
-        $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(['enabled' => true, 'offset' => 100]);
+        $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch(
+            ['enabled' => true, 'offset' => 100] + ($change === 'no_counts' ? [] : ['exported' => 0])
+        );
         $this->objectData['batch'] = $batch;
         $driver->method('isExists')->with('/tmp/feed.xml.0.tmp')->willReturn($partialFileExists);
         // The published file is only replaced after a complete run.
@@ -296,9 +298,16 @@ class GeneratorTest extends ModelFramework
             )));
         }
 
+        foreach (['countProductsExported', 'countProductsSkipped'] as $count) {
+            (new \ReflectionProperty($model, $count))->setValue($model, 7);
+        }
+
         (new \ReflectionMethod($model, 'prepareBatchResume'))->invoke($model);
 
         self::assertSame($expectedOffset, $batch->getOffset());
+        $expectedCount = $expectedOffset === 0 ? 0 : 7;
+        self::assertSame($expectedCount, $model->getCountProductsExported(), 'A restart counts from the beginning.');
+        self::assertSame($expectedCount, $model->getCountProductsSkipped());
     }
 
     /** @return array<string, array{string, bool, int}> */
@@ -311,6 +320,7 @@ class GeneratorTest extends ModelFramework
             'feed name changed' => ['name', true, 0],
             'partial file missing' => ['', false, 0],
             'checkpoint of 1.3.0' => ['version', true, 0],
+            'checkpoint without row counts' => ['no_counts', true, 0],
             'delimited checkpoint with other cells' => ['cells', true, 0],
             'XML checkpoint from before the cells changed' => ['cells_xml', true, 100],
         ];
@@ -1058,6 +1068,7 @@ class GeneratorTest extends ModelFramework
         $this->objectData['queue'] = $this->queueMock;
         $this->createModel();
 
+        $this->markRowExported();
         $this->assertInstanceOf('MageOS\ShoppingFeed\Model\Generator', $this->model->run());
     }
 
@@ -1078,6 +1089,7 @@ class GeneratorTest extends ModelFramework
         $path = tempnam(sys_get_temp_dir(), 'feed-log-');
         file_put_contents($path, 'original log');
         $this->model->setData('feed_log_file', $path);
+        $this->markRowExported();
         try {
             self::assertSame($this->model, $this->model->run());
             self::assertSame('original log', file_get_contents($path));
@@ -1156,6 +1168,17 @@ class GeneratorTest extends ModelFramework
     }
 
     /**
+     * Count one written row, because the mocked iterator walks no products and an empty feed is not published.
+     */
+    private function markRowExported(): \MageOS\ShoppingFeed\Model\Generator
+    {
+        self::assertNotNull($this->model);
+        (new \ReflectionProperty(\MageOS\ShoppingFeed\Model\Generator::class, 'countProductsExported'))
+            ->setValue($this->model, 1);
+        return $this->model;
+    }
+
+    /**
      * Configure the generation collaborators.
      *
      * @param array<string, mixed> $settings
@@ -1222,7 +1245,7 @@ class GeneratorTest extends ModelFramework
         $feed->method('getId')->willReturn(1);
         $feed->method('getUploadCollection')->willReturn([]);
         $batch = new \MageOS\ShoppingFeed\Model\Generator\Batch([
-            'enabled' => $enabled, 'offset' => $offset,
+            'enabled' => $enabled, 'offset' => $offset, 'exported' => $offset,
         ]);
         $this->objectData['batch'] = $batch;
         // Later batches resume a checkpoint written with the same settings and partial file.
@@ -1241,7 +1264,7 @@ class GeneratorTest extends ModelFramework
         $model->setData('total_items', $total);
         $batch->setData('output_signature', (new \ReflectionMethod($model, 'getOutputSignature'))->invoke($model));
         (new \ReflectionProperty($this->model, 'currentIteration'))->setValue($this->model, $offset);
-        $this->model->run();
+        $this->markRowExported()->run();
         self::assertSame($expected, implode('', $writes));
     }
 
@@ -1249,7 +1272,7 @@ class GeneratorTest extends ModelFramework
     public static function xmlBatchCases(): array
     {
         return [
-            'empty full feed' => [false, 0, 0, "<products>\n</products>\n"],
+            'full feed' => [false, 0, 0, "<products>\n</products>\n"],
             'first batch' => [true, 0, 2, "<products>\n"],
             'middle batch' => [true, 1, 2, ''],
             'last batch' => [true, 2, 2, "</products>\n"],

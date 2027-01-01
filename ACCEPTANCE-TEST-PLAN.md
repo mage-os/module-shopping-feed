@@ -204,7 +204,7 @@ bin/magento mage-os:shopping-feed:generate <feed_id> <sku>
 - [ ] Map a dropdown and a multiselect attribute that have store-view option labels. Confirm a non-default store view feed carries that store's labels, falls back to the admin label where no override exists, and keeps multiselect order.
 - [ ] Confirm configured find-and-replace, price buckets, output limits, and empty-column rules work.
 - [ ] Confirm simple, configurable, grouped, bundle, and downloadable product modes match their parent and associated-product settings.
-- [ ] Enable complex-product duplicate checking and confirm a child is not emitted both standalone and as an associated product.
+- [ ] Enable complex-product duplicate checking and confirm a child is not emitted both standalone and as an associated product. For a configurable, a grouped and a bundle product, compare the parent ID in each "scheduled to be processed as part of the complex product" log line with the real parent. Use full generation; SKU tests skip this check. On Adobe Commerce, use parents whose row ID differs from the entity ID, including one with a scheduled update. Magento saves a product status for a whole website, so use a feed on a second website: disable a parent there only, and confirm that its visible child, when it has no other enabled parent, is exported on its own in that feed and still skipped in the feed of the first website.
 - [ ] Confirm URLs use the selected store view and are valid externally.
 - [ ] Confirm image URLs, additional images, stock, quantity, weight, identifiers, and custom attributes match the source catalog.
 - [ ] Confirm regular, final, special, tier, tax-inclusive, and tax-exclusive prices match the selected feed settings.
@@ -221,7 +221,7 @@ Acceptance: the file parses without row-shape errors and every sampled value mat
 - [ ] Confirm configurable children use stable IDs, correct item group IDs, correct deep links, and the configured inheritance rules.
 - [ ] Confirm every row with `item_group_id` also has `item_group_title`, `variant_option`, and each applicable standard variant attribute.
 - [ ] For apparel variants, confirm `color`, `size`, `gender`, and `age_group` match the selected child product.
-- [ ] Confirm sale price and sale price effective dates match Magento dates in the store timezone.
+- [ ] Confirm sale price and sale price effective dates match Magento dates. Test a simple product and a bundle with a To date of yesterday, today and tomorrow and a From date of today and tomorrow. The feed must have a sale price exactly when the product page does. For the simple product the range must end at 23:59:59 on the To date; a bundle's own special price has no range. Magento uses the default timezone for these dates, so if a website overrides it, compare with the product page near midnight.
 - [ ] Confirm equal or greater sale prices produce empty `sale_price` and `sale_price_effective_date` values.
 - [ ] In a Generic feed, map one text column twice, with another column between the two rows, and give the first a blank value for one product. Confirm that delimited output has exactly one header and one value cell for each row in Columns Map order, that every line has the same number of cells, and that XML output has the same elements as before the upgrade.
 - [ ] Confirm the header contains `sale_price` and `sale_price_effective_date` and has no empty column names.
@@ -289,6 +289,7 @@ Acceptance: the promotion file and product promotion IDs agree, saved settings p
 - [ ] Run `bin/magento mage-os:shopping-feed:generate` and confirm it processes the queue successfully.
 - [ ] Enable batch mode with a small limit. Confirm offsets advance, the final file contains every expected row once, and completion status is correct.
 - [ ] Interrupt a batch between chunks. Restart processing and confirm it resumes or restarts safely without a truncated accepted file.
+- [ ] Map a column to an attribute that does not exist, then run the feed from the command line and from the queue. Confirm the command returns a failure, the feed shows Error with the reason in its log, the queue item and the feed's `.<feed_id>.tmp` file are gone, and the published file is unchanged. Give a second feed the same file name, pause both between batches, make one fail, and confirm the other one resumes and publishes only its own products. Run the process command again and confirm the failure is not repeated. Correct the mapping and confirm a new run completes.
 - [ ] Run overlapping process attempts. Confirm locking prevents concurrent writers from corrupting the file or processing the same queue twice.
 - [ ] Run the `mageos_shopping_feed` cron group for at least two complete hourly schedule cycles and monitor queue age, process state, and logs.
 

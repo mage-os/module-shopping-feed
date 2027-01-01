@@ -71,6 +71,8 @@ For other availability values, a valid mapped date is normalized the same way. A
 
 The feed uses the selected store context and currency. Catalog price rules can participate when enabled. Sale dates use the configured store timezone.
 
+After 1.3.0, a special price is in the feed exactly while Magento sells at it. The To date is included, so its range ends at 23:59:59 that day. A special price without a From date starts 30 days ago in the range, and one without a To date ends five years after it started, or a later multiple of five years. Magento evaluates special price dates in the default timezone even when a website overrides **Timezone**, and the feed does the same. For a bundle, the range comes from its component products only, so a special price on the bundle itself has a sale price without a range. Regenerate the feed soon after midnight when sales begin or end.
+
 Guest and all-group tier discounts available at quantity one are included. Bulk-only tiers and discounts restricted to other customer groups are excluded. A tier-only discount does not inherit dates from an expired special price. Compare the result with the product page as a signed-out visitor.
 
 If the rendered sale price is equal to or greater than regular price, the module leaves sale price and its effective date empty. The header and row shape remain intact.

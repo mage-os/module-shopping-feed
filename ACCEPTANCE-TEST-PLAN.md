@@ -223,6 +223,7 @@ Acceptance: the file parses without row-shape errors and every sampled value mat
 - [ ] For apparel variants, confirm `color`, `size`, `gender`, and `age_group` match the selected child product.
 - [ ] Confirm sale price and sale price effective dates match Magento dates. Test a simple product and a bundle with a To date of yesterday, today and tomorrow and a From date of today and tomorrow. The feed must have a sale price exactly when the product page does. For the simple product the range must end at 23:59:59 on the To date; a bundle's own special price has no range. Magento uses the default timezone for these dates, so if a website overrides it, compare with the product page near midnight.
 - [ ] Confirm equal or greater sale prices produce empty `sale_price` and `sale_price_effective_date` values.
+- [ ] In a Generic feed, map one text column twice, with another column between the two rows, and give the first a blank value for one product. Confirm that delimited output has exactly one header and one value cell for each row in Columns Map order, that every line has the same number of cells, and that XML output has the same elements as before the upgrade.
 - [ ] Confirm the header contains `sale_price` and `sale_price_effective_date` and has no empty column names.
 - [ ] Confirm taxonomy autocomplete and saved category mappings work after reload.
 - [ ] Confirm shipping values and weight units match Merchant Center expectations.

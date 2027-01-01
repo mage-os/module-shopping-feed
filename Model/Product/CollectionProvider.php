@@ -4,6 +4,9 @@ namespace MageOS\ShoppingFeed\Model\Product;
 
 class CollectionProvider
 {
+    /** Product types whose price the feed calculates itself, so they can do without a price index row */
+    private const TYPES_WITH_OWN_PRICE = ['simple', 'virtual', 'downloadable', 'configurable', 'grouped', 'bundle'];
+
     /**
      * @var \Magento\Catalog\Model\ResourceModel\Product\CollectionFactory
      */
@@ -95,7 +98,7 @@ class CollectionProvider
         }
 
         if (!$feed->getConfig('filters_add_out_of_stock')) {
-            $this->addPriceIndex($collection);
+            $this->addPriceIndex($collection, true);
             $this->addStockFilter($collection, (int)$feed->getStoreId());
         }
 
@@ -109,12 +112,15 @@ class CollectionProvider
     /**
      * Join the price index without dropping the products that have no row in it.
      *
-     * The feed calculates prices from the products themselves, so a missing row is no reason to leave one out.
+     * The feed calculates prices from the products themselves, so a missing row is no reason to leave one out. That
+     * holds for the product types of Magento Open Source. The price of another type can come out empty, because such
+     * a type has no adapter of its own.
      *
      * @param \Magento\Catalog\Model\ResourceModel\Product\Collection $collection
+     * @param bool $requireRowOfOtherTypes
      * @return void
      */
-    private function addPriceIndex($collection): void
+    private function addPriceIndex($collection, bool $requireRowOfOtherTypes = false): void
     {
         $collection->addPriceData(null);
         $select = $collection->getSelect();
@@ -122,6 +128,12 @@ class CollectionProvider
         if (isset($from['price_index'])) {
             $from['price_index']['joinType'] = \Magento\Framework\DB\Select::LEFT_JOIN;
             $select->setPart(\Magento\Framework\DB\Select::FROM, $from);
+            if ($requireRowOfOtherTypes) {
+                $select->where(
+                    'price_index.entity_id IS NOT NULL OR e.type_id IN (?)',
+                    self::TYPES_WITH_OWN_PRICE
+                );
+            }
         }
     }
 

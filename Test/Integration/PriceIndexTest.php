@@ -59,6 +59,28 @@ class PriceIndexTest extends TestCase
     }
 
     /**
+     * The feed has no adapter for the type of another module, so its price can be empty. It stays out, as before.
+     */
+    public function testAProductOfAnotherTypeStillNeedsItsIndexRow(): void
+    {
+        $this->simple('feed-other', 9);
+        $this->simple('feed-9', 9);
+        $resource = Bootstrap::getObjectManager()->get(ResourceConnection::class);
+        $resource->getConnection()->update(
+            $resource->getTableName('catalog_product_entity'),
+            ['type_id' => 'feed_other'],
+            ['entity_id = ?' => $this->id('feed-other')]
+        );
+        $config = ['filters_product_types' => ['simple', 'feed_other']];
+        self::assertSame([['feed-other' => '9.00 USD'], 0], $this->previewPrices('feed-other', $config));
+
+        $this->removeIndexRow($this->id('feed-other'));
+        $this->removeIndexRow($this->id('feed-9'));
+        self::assertSame([[], 0], $this->previewPrices('feed-other', $config));
+        self::assertSame([['feed-9' => '9.00 USD'], 0], $this->previewPrices('feed-9', $config));
+    }
+
+    /**
      * @dataProvider stockSettings
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('stockSettings')]

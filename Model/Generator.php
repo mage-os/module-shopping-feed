@@ -412,6 +412,7 @@ class Generator extends DataObject
             $collection->getSelect(),
             [[$this, 'processProductCallback']]
         );
+        $this->logSkippedProducts();
 
         $addedItems = $this->currentIteration;
         if ($this->batch->isEnabled()) {
@@ -553,6 +554,39 @@ class Generator extends DataObject
         }
 
         unset($product, $adapter, $row);
+    }
+
+    /**
+     * Which of these products can be bought in the feed's store, and whether each has a price index row there.
+     *
+     * @param int[] $productIds
+     * @return array<int, bool>
+     */
+    public function getSaleablePriceIndexState(array $productIds): array
+    {
+        return $this->collectionProvider->getSaleablePriceIndexState($productIds, (int)$this->feed->getStoreId());
+    }
+
+    /**
+     * Code of a website, or of the current one, whose stock Magento uses for the price of a bundle.
+     *
+     * @param int|null $websiteId
+     * @return string
+     */
+    public function getWebsiteCode(?int $websiteId = null): string
+    {
+        return $this->collectionProvider->getWebsiteCode($websiteId);
+    }
+
+    /**
+     * The bundle selections of which the feed's store has enough stock for the bundle.
+     *
+     * @param \Magento\Bundle\Model\ResourceModel\Selection\Collection $selections
+     * @return int[] Selection IDs
+     */
+    public function getSelectionIdsWithEnoughStock($selections): array
+    {
+        return $this->collectionProvider->getSelectionIdsWithEnoughStock($selections, (int)$this->feed->getStoreId());
     }
 
     /**
@@ -1184,13 +1218,7 @@ class Generator extends DataObject
             && ($this->currentIteration % $this->batch->getLimit() == 0
             || $this->memory->isCloseToPhpLimit($this->getData('started_at'), false)            )))
         ) {
-            // Log skipped products
-            foreach ($this->skippedData as $message => $ids) {
-                $this->logger->warning(
-                    sprintf("Skipped product(s) [%s] - %s", implode(', ', $ids), $message)
-                );
-            }
-            $this->skippedData = [];
+            $this->logSkippedProducts();
 
             // Log no. of products
             $percent = sprintf('%d', round($this->currentIteration / $this->getTotalItems() * 100));
@@ -1215,6 +1243,21 @@ class Generator extends DataObject
             $this->setProgressTiming($time);
         }
         return $this;
+    }
+
+    /**
+     * Log the products skipped since the last call, grouped by reason.
+     *
+     * @return void
+     */
+    private function logSkippedProducts(): void
+    {
+        foreach ($this->skippedData as $message => $ids) {
+            $this->logger->warning(
+                sprintf("Skipped product(s) [%s] - %s", implode(', ', $ids), $message)
+            );
+        }
+        $this->skippedData = [];
     }
 
     /**
@@ -1355,6 +1398,8 @@ class Generator extends DataObject
      */
     public function updateBatchQueue()
     {
+        // The next worker starts with an empty list, so name the products this one skipped.
+        $this->logSkippedProducts();
         // Flush output before making the next offset available to another worker.
         $this->closeTemporaryHandle();
         $this->batch->setOffset($this->currentIteration);

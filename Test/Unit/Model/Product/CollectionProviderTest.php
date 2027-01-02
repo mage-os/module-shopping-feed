@@ -30,7 +30,7 @@ class CollectionProviderTest extends CompatibilityTestCase
         $feed = $this->createCompatibleMock(Feed::class, ['getStoreId', 'getConfig']);
         $feed->method('getStoreId')->willReturn(1);
         $feed->method('getConfig')->willReturnCallback(static fn (string $key, $default = null) => match ($key) {
-            'filters_product_types' => ['simple', 'configurable', 'bundle', 'virtual', 'downloadable', 'grouped'],
+            'filters_product_types' => ['simple', 'configurable', 'virtual', 'downloadable', 'grouped'],
             'categories_include_all_products', 'filters_add_out_of_stock' => true,
             default => $default,
         });

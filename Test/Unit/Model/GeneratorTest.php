@@ -445,6 +445,31 @@ class GeneratorTest extends ModelFramework
         );
     }
 
+    public function testSkippedProductsAreNamedBeforeTheNextWorkerContinues(): void
+    {
+        $warnings = [];
+        $logger = $this->createMock(\MageOS\ShoppingFeed\Model\Logger::class);
+        $logger->method('warning')->willReturnCallback(static function ($message) use (&$warnings): void {
+            $warnings[] = (string)$message;
+        });
+        $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
+        $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)
+            ->disableOriginalConstructor()->onlyMethods([])->getMock();
+        foreach ([
+            'logger' => $logger, 'feed' => $feed, 'queue' => null,
+            'batch' => new \MageOS\ShoppingFeed\Model\Generator\Batch(['enabled' => true]),
+        ] as $name => $value) {
+            (new \ReflectionProperty($generator, $name))->setValue($generator, $value);
+        }
+        $generator->setData('feed_file', '/tmp/feed.txt');
+        $generator->addSkippedProduct('no price', 'SKU KIT-1');
+
+        $generator->updateBatchQueue();
+        $generator->updateBatchQueue();
+
+        self::assertSame(['Skipped product(s) [SKU KIT-1] - no price'], $warnings);
+    }
+
     public function testDestructionDoesNotCommitPartialBatchProgress(): void
     {
         $generator = $this->getMockBuilder(\MageOS\ShoppingFeed\Model\Generator::class)

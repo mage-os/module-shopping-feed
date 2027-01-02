@@ -107,4 +107,43 @@ class ApiTest extends TestCase
         );
         self::assertEquals(0, $api->getReservations('SKU'));
     }
+
+    public function testStocksOfTwoWebsitesAreComparedAndResolvedOnce(): void
+    {
+        $resolver = $this->createMock(\Magento\InventorySalesApi\Api\StockResolverInterface::class);
+        $resolver->expects(self::exactly(3))->method('execute')->willReturnCallback(function ($type, $code) {
+            self::assertSame('website', $type);
+            $stock = $this->createMock(\Magento\InventoryApi\Api\Data\StockInterface::class);
+            $stock->method('getStockId')->willReturn($code === 'west' ? 20 : 1);
+            return $stock;
+        });
+        $api = $this->apiForStocks(true, $resolver);
+
+        self::assertFalse($api->isSameStock('west', 'base'));
+        self::assertFalse($api->isSameStock('base', 'west'));
+        self::assertTrue($api->isSameStock('base', 'outlet'), 'Two websites can share a stock.');
+        self::assertTrue($api->isSameStock('west', 'west'));
+    }
+
+    public function testWithoutMsiEveryWebsiteHasTheSameStock(): void
+    {
+        $resolver = $this->createMock(\Magento\InventorySalesApi\Api\StockResolverInterface::class);
+        $resolver->expects(self::never())->method('execute');
+
+        self::assertTrue($this->apiForStocks(false, $resolver)->isSameStock('west', 'base'));
+    }
+
+    private function apiForStocks(bool $isMsiEnabled, object $resolver): Api
+    {
+        $modules = $this->createMock(Manager::class);
+        $modules->method('isEnabled')->willReturn($isMsiEnabled);
+        $objects = $this->createMock(ObjectManagerInterface::class);
+        $objects->method('create')->willReturn($resolver);
+        return new Api(
+            $modules,
+            $objects,
+            $this->createMock(SearchCriteriaBuilder::class),
+            $this->createMock(ResourceConnection::class)
+        );
+    }
 }

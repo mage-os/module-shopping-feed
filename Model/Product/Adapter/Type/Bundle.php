@@ -28,6 +28,9 @@ use \MageOS\ShoppingFeed\Model\Product\Adapter\AdapterInterface;
  */
 class Bundle extends Composite implements AdapterInterface
 {
+    /** @var bool Whether a mapped column asked for the price of the bundle */
+    private $usesPrice = false;
+
     /**
      * @inheritdoc
      */
@@ -69,6 +72,136 @@ class Bundle extends Composite implements AdapterInterface
 
     /**
      * @inheritdoc
+     *
+     * @return array<string, float|int>
+     */
+    public function getPrices()
+    {
+        $this->usesPrice = true;
+        return parent::getPrices();
+    }
+
+    /**
+     * Leave out a bundle whose exported price would ignore a component that can be bought.
+     *
+     * Decided after mapping, so a feed without the price keeps the row. The storefront markup maps columns with
+     * this adapter as well and never gets here.
+     *
+     * @return string|null
+     */
+    protected function getParentRowRejection(): ?string
+    {
+        $reason = parent::getParentRowRejection();
+        if ($reason === null && $this->usesPrice && !$this->hasCompletePrice()) {
+            $reason = 'bundle with a component that has no price index row, so its price would be wrong. Check that '
+                . 'its components are enabled for the default store view of the website, then reindex Product Price.';
+        }
+        if ($reason === null && $this->usesPrice && $this->hasUnreliablePriceWithoutIndexRow()) {
+            $reason = 'bundle without a price index row, whose price is empty or uses the stock of another website. '
+                . 'Check that it is enabled for the default store view of the website and that its components are in '
+                . 'stock on the default website, then reindex Product Price.';
+        }
+        return $reason;
+    }
+
+    /**
+     * Whether the bundle has no price index row and its price is empty or uses the stock of another website.
+     *
+     * Magento prices a bundle with the stock of the current website, which is the default one in cron and on the
+     * command line. For a feed of a website with another stock, that price can be empty, too high or too low. Its
+     * index row decided whether such a bundle was exported before a missing row stopped keeping products out.
+     *
+     * @return bool
+     */
+    private function hasUnreliablePriceWithoutIndexRow(): bool
+    {
+        // The price index is joined only when out of stock products are excluded.
+        if ($this->getFeed()->getConfig('filters_add_out_of_stock')) {
+            return false;
+        }
+        $generator = $this->getGenerator();
+        $isSameStock = $this->sourceInventoryApi->isSameStock(
+            $generator->getWebsiteCode((int)$this->getFeed()->getStore()->getWebsiteId()),
+            $generator->getWebsiteCode()
+        );
+        if ($isSameStock && $this->getPrices()['p_excl_tax'] > 0) {
+            return false;
+        }
+        /** @var \Magento\Catalog\Model\Product $product */
+        $product = $this->product;
+        $productId = (int)$product->getId();
+        return ($generator->getSaleablePriceIndexState([$productId])[$productId] ?? null) === false;
+    }
+
+    /**
+     * Whether every component that can lower the price of the bundle takes part in it.
+     *
+     * Magento takes the cheapest component of each required option, or of all options when none is required. For a
+     * dynamic price it finds them in the price index, so it does not see a component without a row there. It ignores
+     * a component that is sold out, or of which there is less than the bundle needs.
+     *
+     * @return bool
+     */
+    private function hasCompletePrice(): bool
+    {
+        /** @var \Magento\Catalog\Model\Product $product */
+        $product = $this->product;
+        if ((int)$product->getPriceType() !== \Magento\Bundle\Model\Product\Price::PRICE_TYPE_DYNAMIC) {
+            return true;
+        }
+        $required = [];
+        /** @var \Magento\Bundle\Model\Product\Type $typeInstance */
+        $typeInstance = $product->getTypeInstance();
+        foreach ($typeInstance->getOptionsCollection($product) as $option) {
+            if ($option->getRequired()) {
+                $required[(int)$option->getOptionId()] = true;
+            }
+        }
+        $state = $this->getComponentPriceIndexState();
+        $isMissing = false;
+        $groups = [];
+        foreach ($this->getData('associated_product_adapters') as $adapter) {
+            $optionId = (int)$adapter->getProduct()->getData('option_id');
+            if ($required === [] || isset($required[$optionId])) {
+                $groups[$required === [] ? 0 : $optionId][] = $adapter;
+                $isMissing = $isMissing || ($state[(int)$adapter->getProduct()->getId()] ?? null) === false;
+            }
+        }
+        if (!$isMissing) {
+            return true;
+        }
+        $enoughStock = $this->getGenerator()->getSelectionIdsWithEnoughStock(
+            $typeInstance->getSelectionsCollection($typeInstance->getOptionsIds($product), $product)
+        );
+        // Magento compares catalog prices as entered: with tax, or without.
+        $codes = $this->taxHelper->priceIncludesTax($this->getStore())
+            ? ['p_incl_tax', 'sp_incl_tax'] : ['p_excl_tax', 'sp_excl_tax'];
+        foreach ($groups as $adapters) {
+            $lowest = [];
+            foreach ([true, false] as $isIndexed) {
+                foreach ($adapters as $adapter) {
+                    if (($state[(int)$adapter->getProduct()->getId()] ?? null) !== $isIndexed
+                        || !in_array((int)$adapter->getProduct()->getData('selection_id'), $enoughStock, true)
+                    ) {
+                        continue;
+                    }
+                    $prices = $adapter->getProductPrices(clone $adapter->getProduct());
+                    foreach ($codes as $code) {
+                        $price = $prices[$code] * (float)$adapter->getProduct()->getData('selection_qty');
+                        if ($isIndexed) {
+                            $lowest[$code] = min($lowest[$code] ?? $price, $price);
+                        } elseif (!isset($lowest[$code]) || $price < $lowest[$code]) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @inheritdoc
      */
     protected function getProductPrices(\Magento\Catalog\Model\Product $product)
     {
@@ -76,6 +209,7 @@ class Bundle extends Composite implements AdapterInterface
  * @var \MageOS\ShoppingFeed\Model\Product\Helper\Catalog $catalogHelper
 */
         $catalogHelper = $this->catalogHelper;
+        $this->usesPrice = true;
 
         $prices = [];
         /** @var \Magento\Bundle\Pricing\Price\RegularPriceInterface $regularPriceModel Bundle price pool */

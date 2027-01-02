@@ -285,7 +285,8 @@ class Provider
     /**
      * Whether an upload destination still has to receive the published promotions file.
      *
-     * A file without promotions has another hash than the saved one and is not sent.
+     * A file without promotions has another hash than the saved one and is not sent. Neither is a file that another
+     * feed with the same name has replaced since it was published; the next run builds this feed's own again.
      *
      * @param Upload $upload
      * @return bool
@@ -298,7 +299,7 @@ class Provider
             && ($messages['promotion_published']['hash'] ?? null) === $hash
             && ($messages['promotion_uploaded'][(int)$upload->getId()] ?? null) !== $this->getUploadTarget($upload)
             && !$this->isProductFile()
-            && $this->fileDriver->isExists($this->getPromotionFile());
+            && $this->hasContents($this->getPromotionFile(), $messages['promotion_published']['contents'] ?? null);
     }
 
     /**

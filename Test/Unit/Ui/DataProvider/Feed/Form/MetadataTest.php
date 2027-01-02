@@ -33,6 +33,10 @@ class MetadataTest extends TestCase
         $taxonomy = $this->createMock(\MageOS\ShoppingFeed\Model\Taxonomy\ProviderFactory::class);
         $promotions = $this->createMock(\MageOS\ShoppingFeed\Ui\DataProvider\Feed\Form\Promotions::class);
         $promotions->method('rules')->willReturn([new \Magento\Framework\DataObject(['id' => 12, 'name' => 'Sale'])]);
+        $changed = [];
+        $promotions->method('changed')->willReturnCallback(static function () use (&$changed): array {
+            return $changed;
+        });
         $metadata = new Metadata(
             $fields,
             $options,
@@ -77,5 +81,14 @@ class MetadataTest extends TestCase
             self::assertSame('MageOS_ShoppingFeed/js/form/promotion-date', $config['component']);
             self::assertSame('date', $config['formElement']);
         }
+
+        $counter = $meta['promotions']['children']['counter']['arguments']['data']['config'];
+        self::assertFalse($meta['promotions']['arguments']['data']['config']['opened']);
+        self::assertSame('', $counter['warning']);
+        $changed = ['Sale', 'Free shipping'];
+        $promotionSection = $metadata->get($feed)['promotions'];
+        $counter = $promotionSection['children']['counter']['arguments']['data']['config'];
+        self::assertTrue($promotionSection['arguments']['data']['config']['opened']);
+        self::assertStringContainsString('with the same ID: Sale, Free shipping.', (string)$counter['warning']);
     }
 }

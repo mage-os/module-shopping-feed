@@ -32,6 +32,28 @@ class Promotions
     }
 
     /**
+     * Names of the rules whose published promotion differs from the first version with its current ID.
+     *
+     * @param Feed $feed
+     * @param iterable<\Magento\SalesRule\Model\Rule> $rules
+     * @return string[]
+     */
+    public function changed(Feed $feed, iterable $rules): array
+    {
+        $names = [];
+        if (!$feed->getConfig('promotions_enabled')) {
+            return $names;
+        }
+        $this->provider->setFeed($feed);
+        foreach ($rules as $rule) {
+            if ($this->provider->isPromotionChanged($rule)) {
+                $names[] = (string)$rule->getName();
+            }
+        }
+        return $names;
+    }
+
+    /**
      * Add the promotions widget values for each cart price rule to the form data.
      *
      * @param Feed $feed

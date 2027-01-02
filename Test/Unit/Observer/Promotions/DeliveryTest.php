@@ -50,6 +50,12 @@ class DeliveryTest extends TestCase
     /** @var array<int, string[]> contents each destination received */
     private $received = [];
 
+    /** @var string coupon code of the cart price rule */
+    private $coupon = 'SALE10';
+
+    /** @var string[] warnings in the feed log */
+    private $warnings = [];
+
     /** @var bool */
     private $uploadSucceeds = true;
 
@@ -383,6 +389,66 @@ class DeliveryTest extends TestCase
         self::assertStringContainsString('PROMO_1_1', $this->received[1][1]);
     }
 
+    public function testAChangedCartPriceRuleIsPublishedAndSent(): void
+    {
+        $this->generate();
+        self::assertStringContainsString("\tSALE10\t", $this->published());
+
+        $this->coupon = 'SALE20';
+        $this->generate();
+        self::assertStringContainsString("\tSALE20\t", $this->published());
+        self::assertSame($this->published(), $this->received[1][1] ?? null);
+
+        $this->generate();
+        self::assertCount(2, $this->received[1], 'An unchanged rule is not sent again.');
+    }
+
+    /**
+     * Google ignores changes to a promotion it has approved, unless the promotion has a new ID.
+     */
+    public function testAPromotionThatDiffersFromItsFirstVersionIsReportedUntilItHasANewId(): void
+    {
+        $this->generate();
+        self::assertSame([], $this->changed());
+
+        $this->coupon = 'SALE20';
+        $this->generate();
+        self::assertSame(['PROMO_1_1'], $this->changed());
+        self::assertStringContainsString('with the same ID: PROMO_1_1.', implode("\n", $this->warnings));
+
+        $this->coupon = 'SALE10';
+        $this->generate();
+        self::assertSame([], $this->changed(), 'The rule has its first values again.');
+
+        // The same rule is left out for a while and comes back with another code.
+        $this->promotion(1, []);
+        $this->generate();
+        $this->coupon = 'SALE30';
+        $this->promotion(1);
+        $this->generate();
+        self::assertSame(['PROMO_1_1'], $this->changed());
+
+        $this->warnings = [];
+        $this->promotion(2);
+        $this->generate();
+        self::assertSame([], $this->changed());
+        self::assertSame([], $this->warnings);
+
+        $this->coupon = 'SALE40';
+        $this->generate();
+        self::assertSame(['PROMO_2_1'], $this->changed());
+    }
+
+    public function testARuleThatChangedBeforeTheUpgradeIsReportedByTheFirstRun(): void
+    {
+        $this->generate();
+        // 1.3.0 kept the old code in its file and recorded nothing about it.
+        $this->feed->setData('messages', ['promotion_file' => $this->file, 'promotion_added' => 1]);
+        $this->coupon = 'SALE20';
+        $this->generate();
+        self::assertSame(['PROMO_1_1'], $this->changed());
+    }
+
     /**
      * Save promotions as the feed form does, which keeps the stored hash.
      *
@@ -401,6 +467,19 @@ class DeliveryTest extends TestCase
         return (string)file_get_contents($this->file);
     }
 
+    /** @return string[] */
+    private function changed(): array
+    {
+        return $this->provider()->setFeed($this->feed)->getChangedPromotions();
+    }
+
+    private function generate(): void
+    {
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+    }
+
     private function start(bool $preview = false): void
     {
         $json = $this->createMock(JsonHelper::class);
@@ -412,6 +491,7 @@ class DeliveryTest extends TestCase
         $rules->method('create')->willReturn($rule);
         $map = $this->createMock(Map::class);
         $map->method('mapPromotionId')->willReturnCallback(static fn ($counter) => sprintf('PROMO_%d_1', $counter));
+        $map->method('mapGenericRedemptionCode')->willReturn($this->coupon);
         $collection = $this->createMock(Collection::class);
         $collection->method('updatePromotionsData')->willReturnCallback(
             static function (Feed $feed, array $data): Feed {
@@ -451,7 +531,11 @@ class DeliveryTest extends TestCase
     {
         $generator = $this->createMock(FeedGenerator::class);
         $generator->method('isTestMode')->willReturn($preview);
-        $generator->method('getLogger')->willReturn($this->createMock(Logger::class));
+        $logger = $this->createMock(Logger::class);
+        $logger->method('warning')->willReturnCallback(function ($message): void {
+            $this->warnings[] = (string)$message;
+        });
+        $generator->method('getLogger')->willReturn($logger);
         return new Observer(['event' => new Event(['generator' => $generator, 'feed' => $this->feed] + $data)]);
     }
 
@@ -471,6 +555,6 @@ class DeliveryTest extends TestCase
             $this->createMock(Collection::class),
             $paths,
             new File(),
-        ])->onlyMethods(['validateGooglePromotions', 'clearPromotionCache'])->getMock();
+        ])->onlyMethods(['validateGooglePromotions'])->getMock();
     }
 }

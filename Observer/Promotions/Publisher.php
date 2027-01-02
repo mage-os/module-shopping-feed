@@ -44,6 +44,16 @@ class Publisher implements ObserverInterface
             $logger->info(
                 sprintf('Published promotions in %s', $this->provider->getPromotionFile())
             );
+            $changed = $this->provider->getChangedPromotions();
+            if ($changed) {
+                $logger->warning(sprintf(
+                    'Promotions changed since they were first published with the same ID: %s. '
+                    . 'If Google had already approved them, it keeps the old values. '
+                    . 'In that case, click "Submit as new promotion" under Google Promotions, save and run the feed, '
+                    . 'then end the old promotions in Google Merchant Center.',
+                    implode(', ', $changed)
+                ));
+            }
         }
     }
 }

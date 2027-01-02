@@ -42,7 +42,7 @@ Open **Google Promotions**, a tab in 1.1 and a collapsible section in 1.2.0:
 
 The list has the active cart price rules of the feed's website that include the **NOT LOGGED IN** customer group. It does not check the dates of a rule. A generation with Google Promotions enabled removes a saved selection that is no longer in this list.
 
-Up to 1.3.0, the list was wrong on Adobe Commerce: eligible rules could be missing, and rules that do not allow guests could be offered. Review the selected rules after the upgrade. Rules that were missing appear unselected, unless an earlier selection is still saved. If a matching product then has no promotion ID for a selected rule, delete `var/cache/mageos_shopping_feed_promotions.cache` and generate again: the cached result can come from the old list.
+Up to 1.3.0, the list was wrong on Adobe Commerce: eligible rules could be missing, and rules that do not allow guests could be offered. Review the selected rules after the upgrade. Rules that were missing appear unselected, unless an earlier selection is still saved.
 
 Version 1.1 preserves all selected included rule IDs rather than treating a list as one ID. Test a product eligible for more than one selected rule.
 
@@ -64,9 +64,19 @@ The file includes promotion ID, product applicability, title, effective dates, d
 
 The module hashes the saved promotion configuration. If the configuration has not changed and the existing file is still the one it published, it does not rebuild the companion file. A file without any included promotion is built again on each run. Give each feed its own companion file name, for example with `%s` for the feed ID. Feeds that share a name overwrite each other's file, and a run that finds other contents builds and sends its own again. The first run after an upgrade from 1.3.0 or earlier builds it once more.
 
+After 1.3.0, the values of the included cart price rules count as well. A new coupon code or minimum subtotal, or a switch between all and specific products, builds the companion file again in the next run. The promotion IDs of the products are looked up in every run, so products that join or leave a rule follow without a new companion file. If a rule changes while the feed is generated in batches, the generation can start again from the first product. Up to 1.3.0, only a change to the feed's own settings counted, and `var/cache/mageos_shopping_feed_promotions.cache` kept the IDs of each product until then. That file is no longer used and can be deleted.
+
 After 1.3.0, a changed companion file is first written to `promotions.<feed_id>.tmp` in the same folder. It replaces the published file right before the product file of the same generation does. If that generation fails before then, both published files stay as they were and the next successful run publishes both. The two files are replaced one after the other: if replacing the product file itself fails, for example because of file permissions, a new companion file is already in place on the server. Nothing is uploaded in that case, and the next successful run brings both files back together. Up to 1.3.0 the companion file was replaced at the start of the run.
 
-Use **Submit as new promotion** when an already approved promotion must receive incremented IDs. Save the feed after incrementing, then generate again.
+### Changes to an approved promotion
+
+Google [does not accept changes to an approved promotion in a file](https://support.google.com/merchants/answer/13506134?hl=en), whether you edited its title and dates in the feed or the cart price rule. A promotion that is still under review or was disapproved can be updated with the same ID. For an approved one:
+
+1. Click **Submit as new promotion** in the feed. All promotions of the feed get new IDs, so Google reviews all of them again.
+2. Save the feed and generate it.
+3. End the old promotions in Google Merchant Center.
+
+After 1.3.0, the feed log and the **Google Promotions** section name each promotion that differs from the first version published with the same ID. The module cannot see whether Google has approved a promotion. The hint therefore stays until the promotion has a new ID or its first values again.
 
 ## Upload behavior
 

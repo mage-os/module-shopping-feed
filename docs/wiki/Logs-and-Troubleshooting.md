@@ -27,6 +27,7 @@ Use **View Log** from the Feeds Management grid, or inspect the file as the Mage
 | --- | --- |
 | New category mapping causes `Undefined array key "id"` in candidate `9f07e46` | Upgrade to 1.2.0, which stores category IDs and recovers them from saved map keys before generation. Verify the mapped output after upgrading. |
 | Promotion dates reopen blank in candidate `9f07e46` | Upgrade to the repaired date component before saving again. Recover previously erased dates from the pre-upgrade configuration; the code fix cannot infer them. |
+| Google shows an old coupon code or minimum amount | Open the Promotions companion file. If it has the new values, Google had already approved the promotion and ignores the change; follow [Changes to an approved promotion](Google-Promotions). If it has the old ones, the installed version is 1.3.0 or earlier and does not follow changed cart price rules. |
 | An unchanged editor save changes a legacy blank currency | Candidate `133af71` preserves the effective generation currency. Review earlier explicit selections against a backup; the fix does not silently reverse them. |
 | Feed stock inclusion conflicts with storefront out-of-stock hiding | The stock correction in 1.2.0 makes feed-specific inclusion settings take precedence. Recompile after upgrading, then check simple and associated-product settings. |
 | Frontend feature overrides appear ignored | The scope correction in 1.2.0 honors website/store overrides. Check the effective store value and clear the applicable caches. |

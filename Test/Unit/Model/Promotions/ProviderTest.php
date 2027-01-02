@@ -28,64 +28,52 @@ class ProviderTest extends TestCase
                 'promotion' => [12 => ['include' => 0], 34 => ['include' => false]]]);
         $collection = $this->createMock(Collection::class);
         $collection->expects(self::never())->method('getPromotionRules');
-        $provider = $this->getMockBuilder(Provider::class)->disableOriginalConstructor()
-            ->onlyMethods(['getPromotionCache'])->getMock();
-        $provider->method('getPromotionCache')->willReturn(false);
-        (new \ReflectionProperty($provider, 'promotionsCollection'))->setValue($provider, $collection);
-        (new \ReflectionProperty($provider, 'map'))->setValue($provider, $this->createMock(Map::class));
+        $provider = $this->createProvider($collection, $this->createMock(ItemFactory::class));
         $provider->setFeed($feed);
         self::assertSame([], $provider->getPromotionIds($this->createMock(\Magento\Catalog\Model\Product::class)));
     }
 
-    public function testAssigningTheSameFeedDoesNotDiscardTheWarmCache(): void
+    public function testEachGenerationReadsTheRulesAndProductsAgain(): void
     {
-        $directories = $this->createMock(DirectoryList::class);
-        $directories->method('getPath')->willReturn('/magento/var');
-        $helper = $this->createMock(JsonHelper::class);
-        $helper->method('jsonDecode')->willReturnCallback(static fn ($data) => json_decode($data, true));
-        $driver = $this->createMock(File::class);
-        $driver->method('isExists')->willReturn(true);
-        $driver->method('isReadable')->willReturn(true);
-        $driver->expects(self::once())->method('fileGetContents')
-            ->willReturn('{"hash":"hash","cache":{"42":["PROMO"]}}');
-        $provider = $this->createProvider($helper, $directories, $driver);
         $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
-        $method = new \ReflectionMethod($provider, 'getPromotionCache');
-        $provider->setFeed($feed);
-        self::assertSame(['PROMO'], $method->invoke($provider, 42, 'hash'));
-        $provider->setFeed($feed);
-        self::assertSame(['PROMO'], $method->invoke($provider, 42, 'hash'));
-    }
-
-    public function testGenerationBatchesCacheWritesAndKeepsEveryProduct(): void
-    {
-        $directories = $this->createMock(DirectoryList::class);
-        $directories->method('getPath')->willReturn('/magento/var');
-        $helper = $this->createMock(JsonHelper::class);
-        $helper->method('jsonEncode')->willReturnCallback(static fn ($data) => json_encode($data));
-        $driver = $this->createMock(File::class);
-        $driver->method('isExists')->willReturn(false);
-        $driver->expects(self::once())->method('filePutContents')->willReturnCallback(
-            function ($path, $contents) {
-                $cache = json_decode($contents, true);
-                self::assertCount(100, $cache['cache']);
-                self::assertSame(['PROMO-1'], $cache['cache'][1]);
-                self::assertSame(['PROMO-100'], $cache['cache'][100]);
-                return strlen($contents);
+        $feed->method('getConfig')->willReturnCallback(static fn ($key) => $key === 'promotions_enabled'
+            ? true : ['hash' => 'test', 'counter' => 1, 'promotion' => [12 => ['include' => 1]]]);
+        $inCategory = [1 => true, 2 => false];
+        $actions = $this->createMock(\Magento\SalesRule\Model\Rule\Condition\Product\Combine::class);
+        $actions->method('validate')->willReturnCallback(
+            static function ($item) use (&$inCategory): bool {
+                return $inCategory[$item->getData('product')->getId()];
             }
         );
-        $driver->expects(self::once())->method('rename');
-        $provider = $this->createProvider($helper, $directories, $driver);
-        $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
-        $provider->setFeed($feed);
-        $method = new \ReflectionMethod($provider, 'setPromotionCache');
-        $provider->beginCacheBatch();
-        for ($id = 1; $id <= 100; $id++) {
-            $provider->setFeed($feed);
-            $method->invoke($provider, $id, 'hash', ['PROMO-' . $id]);
-        }
-        $provider->endCacheBatch();
-        $provider->flushPromotionCache();
+        $rule = $this->createMock(\Magento\SalesRule\Model\Rule::class);
+        $rule->method('getId')->willReturn(12);
+        $rule->method('getActions')->willReturn($actions);
+        $rules = $this->createMock(\Magento\SalesRule\Model\ResourceModel\Rule\Quote\Collection::class);
+        $rules->method('getIterator')->willReturnCallback(static fn () => new \ArrayIterator([$rule]));
+        $collection = $this->createMock(Collection::class);
+        $collection->expects(self::exactly(2))->method('getPromotionRules')->willReturn($rules);
+        $items = $this->createMock(ItemFactory::class);
+        $items->method('create')->willReturnCallback(function () {
+            $item = $this->getMockBuilder(\Magento\Quote\Model\Quote\Item::class)->disableOriginalConstructor()
+                ->onlyMethods(['setProduct'])->getMock();
+            $item->method('setProduct')
+                ->willReturnCallback(static fn ($product) => $item->setData('product', $product));
+            return $item;
+        });
+        $provider = $this->createProvider($collection, $items);
+        $ids = function (int $productId) use ($provider, $feed): array {
+            $product = $this->createMock(\Magento\Catalog\Model\Product::class);
+            $product->method('getId')->willReturn($productId);
+            // The mapper does this for every product.
+            return $provider->setFeed($feed)->getPromotionIds($product);
+        };
+        self::assertSame([[12 => 'PROMO_1_12'], []], [$ids(1), $ids(2)]);
+
+        $inCategory = [1 => false, 2 => true];
+        self::assertSame([[12 => 'PROMO_1_12'], []], [$ids(1), $ids(2)], 'A generation looks at a product once.');
+
+        $provider->clearPromotionCache();
+        self::assertSame([[], [12 => 'PROMO_1_12']], [$ids(1), $ids(2)]);
     }
 
     /** @dataProvider malformedWidgetConfiguration */
@@ -110,56 +98,6 @@ class ProviderTest extends TestCase
         return [[null], [''], [['promotion' => 'invalid']], [['promotion' => 1]]];
     }
 
-    public function testPromotionCacheIsReloadedWhenConfigurationHashChanges(): void
-    {
-        $directoryList = $this->createMock(DirectoryList::class);
-        $directoryList->method('getPath')->with('var')->willReturn('/magento/var');
-
-        $helper = $this->createMock(JsonHelper::class);
-        $helper->method('jsonDecode')->willReturnCallback(
-            static fn (string $value): array => json_decode($value, true)
-        );
-
-        $fileDriver = $this->createMock(File::class);
-        $fileDriver->method('isExists')->willReturn(true);
-        $fileDriver->method('isReadable')->willReturn(true);
-        $fileDriver->expects($this->exactly(2))->method('fileGetContents')->willReturnOnConsecutiveCalls(
-            '{"hash":"first","cache":{"42":["FIRST"]}}',
-            '{"hash":"second","cache":{"42":["SECOND"]}}'
-        );
-
-        $provider = $this->createProvider($helper, $directoryList, $fileDriver);
-        $method = new \ReflectionMethod($provider, 'getHashCache');
-
-        $this->assertSame(['42' => ['FIRST']], $method->invoke($provider, 'first'));
-        $this->assertSame(['42' => ['SECOND']], $method->invoke($provider, 'second'));
-    }
-
-    public function testPromotionCacheIsReplacedAtomically(): void
-    {
-        $cacheFile = '/magento/var/cache/mageos_shopping_feed_promotions.cache';
-        $temporaryFile = $cacheFile . '.' . getmypid() . '.tmp';
-
-        $directoryList = $this->createMock(DirectoryList::class);
-        $directoryList->method('getPath')->with('var')->willReturn('/magento/var');
-
-        $helper = $this->createMock(JsonHelper::class);
-        $helper->expects($this->once())->method('jsonEncode')->willReturn('{"cache":[],"hash":"hash"}');
-
-        $fileDriver = $this->createMock(File::class);
-        $fileDriver->method('isExists')->willReturn(false);
-        $fileDriver->expects($this->once())->method('createDirectory')->with('/magento/var/cache');
-        $fileDriver->expects($this->once())
-            ->method('filePutContents')
-            ->with($temporaryFile, '{"cache":[],"hash":"hash"}');
-        $fileDriver->expects($this->once())->method('rename')->with($temporaryFile, $cacheFile);
-
-        $provider = $this->createProvider($helper, $directoryList, $fileDriver);
-
-        $method = new \ReflectionMethod($provider, 'setPromotionCache');
-        $method->invoke($provider, 42, 'hash', ['PROMO']);
-    }
-
     public function testMultipleIncludedRulesAreFilteredAsSeparateIds(): void
     {
         $feed = $this->createMock(\MageOS\ShoppingFeed\Model\Feed::class);
@@ -177,28 +115,23 @@ class ProviderTest extends TestCase
         $rules->method('getIterator')->willReturn(new \ArrayIterator([]));
         $collection = $this->createMock(Collection::class);
         $collection->method('getPromotionRules')->with($feed)->willReturn($rules);
-        $provider = $this->getMockBuilder(Provider::class)->disableOriginalConstructor()
-            ->onlyMethods(['getPromotionCache', 'setPromotionCache'])->getMock();
-        $provider->method('getPromotionCache')->willReturn(false);
-        foreach (['promotionsCollection' => $collection, 'map' => $this->createMock(Map::class)] as $name => $value) {
-            (new \ReflectionProperty(Provider::class, $name))->setValue($provider, $value);
-        }
+        $provider = $this->createProvider($collection, $this->createMock(ItemFactory::class));
         $provider->setFeed($feed);
         $this->assertSame([], $provider->getPromotionIds($this->createMock(\Magento\Catalog\Model\Product::class)));
     }
 
-    private function createProvider(JsonHelper $helper, DirectoryList $directoryList, File $fileDriver): Provider
+    private function createProvider(Collection $collection, ItemFactory $items): Provider
     {
         return new Provider(
-            $helper,
+            $this->createMock(JsonHelper::class),
             $this->createMock(StoreManagerInterface::class),
-            $this->createMock(ItemFactory::class),
-            $directoryList,
+            $items,
+            $this->createMock(DirectoryList::class),
             $this->createMock(ObjectManagerInterface::class),
-            $this->createMock(Map::class),
-            $this->createMock(Collection::class),
+            new Map($this->createMock(\Magento\Framework\Serialize\SerializerInterface::class)),
+            $collection,
             $this->createMock(OutputPath::class),
-            $fileDriver
+            $this->createMock(File::class)
         );
     }
 }

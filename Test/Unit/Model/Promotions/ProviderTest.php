@@ -117,7 +117,9 @@ class ProviderTest extends TestCase
         $collection->method('getPromotionRules')->with($feed)->willReturn($rules);
         $provider = $this->createProvider($collection, $this->createMock(ItemFactory::class));
         $provider->setFeed($feed);
-        $this->assertSame([], $provider->getPromotionIds($this->createMock(\Magento\Catalog\Model\Product::class)));
+        $product = $this->createMock(\Magento\Catalog\Model\Product::class);
+        $product->method('getId')->willReturn(1);
+        $this->assertSame([], $provider->getPromotionIds($product));
     }
 
     private function createProvider(Collection $collection, ItemFactory $items): Provider

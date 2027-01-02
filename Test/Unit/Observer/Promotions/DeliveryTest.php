@@ -320,6 +320,21 @@ class DeliveryTest extends TestCase
         self::assertStringNotContainsString('PROMO_7_2', $this->received[1][1]);
     }
 
+    public function testAFileThatAnotherFeedReplacedBeforeTheUploadIsNotSent(): void
+    {
+        $this->start();
+        $this->publish();
+        $own = $this->published();
+        file_put_contents($this->file, "promotion_id\nPROMO_7_2\n");
+        $this->upload(1);
+        self::assertSame([], $this->received, 'The file now belongs to another feed, so nothing is sent.');
+
+        $this->start();
+        $this->publish();
+        $this->upload(1);
+        self::assertSame([$own], $this->received[1]);
+    }
+
     public function testThePromotionsNeverReplaceAProductFileOfTheSameName(): void
     {
         $this->productFile = $this->file;

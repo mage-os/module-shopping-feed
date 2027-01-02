@@ -307,12 +307,25 @@ class Metadata
             'path' => ['label' => __('Path')], 'gzip' => $this->select(__('Gzip'), 'Yesno') + ['default' => 0]
         ]);
         if ($feed->getType() === 'google_shopping') {
+            $rules = $this->promotions->rules($feed);
+            $changed = $this->promotions->changed($feed, $rules);
+            $meta['promotions']['arguments']['data']['config']['opened'] = $changed !== [];
             $meta['promotions']['children']['counter'] = $this->field('config.promotions_provider_widget.counter', [
                 'label' => __('Submit as new promotion'),
                 'component' => 'MageOS_ShoppingFeed/js/form/promotion-counter',
-                'elementTmpl' => 'MageOS_ShoppingFeed/form/promotion-counter'
+                'elementTmpl' => 'MageOS_ShoppingFeed/form/promotion-counter',
+                'warning' => $changed === [] ? '' : __(
+                    'Changed since first published with the same ID: %1. '
+                    . 'If Google had already approved these promotions, it keeps the old values.',
+                    implode(', ', $changed)
+                ),
+                'notice' => __(
+                    'Google does not accept changes to an approved promotion in a file. To send such a change, '
+                    . 'click this button, save and run the feed, then end the old promotions in Google Merchant '
+                    . 'Center. All promotions of this feed get new IDs, so Google reviews all of them again.'
+                )
             ]);
-            foreach ($this->promotions->rules($feed) as $rule) {
+            foreach ($rules as $rule) {
                 $id = (string)$rule->getId();
                 $scope = 'config.promotions_provider_widget.promotion.' . $id . '.';
                 $couponNotice = $rule->getCode() ? __('Coupon Code: %1', $rule->getCode()) : __('No coupon code');

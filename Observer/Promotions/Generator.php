@@ -88,6 +88,9 @@ class Generator implements ObserverInterface
      */
     public function execute(EventObserver $observer)
     {
+        // Every run reads the rules and products as they are now, and so does a preview.
+        $this->provider->clearPromotionCache();
+
         /** @var \MageOS\ShoppingFeed\Model\Generator $generator */
         $generator = $observer->getEvent()->getData('generator');
         if ($generator->isTestMode()) {
@@ -109,22 +112,15 @@ class Generator implements ObserverInterface
         $config = is_array($config) ? $config : [];
         $promotion = is_array($config['promotion'] ?? null) ? $config['promotion'] : [];
         $counter = (int) ($config['counter'] ?? 0);
-        $hashString = $counter . $this->helper->jsonEncode($promotion);
-        $hash = hash('sha256', $hashString);
         $file = $this->provider->getPromotionFile();
 
-        $fileLines = [];
-        if (!isset($config['hash']) || $config['hash'] != $hash || !$this->provider->hasFileFor($hash)) {
-            $this->provider->clearPromotionCache();
-            $this->map->setProvider($this->provider);
-
-            $fileLines[] = $this->createFeedHeader();
-            foreach ($promotion as $key => $row) {
-                if (is_array($row) && !empty($row['include'])) {
-                    /** @var \Magento\SalesRule\Model\Rule $rule */
-                    $rule = $this->ruleFactory->create()->load($key);
-                    $fileLines[] = $this->createFeedLine($counter, $rule, $this->map, $row);
-                }
+        $this->map->setProvider($this->provider);
+        $fileLines = [$this->createFeedHeader()];
+        foreach ($promotion as $key => $row) {
+            if (is_array($row) && !empty($row['include'])) {
+                /** @var \Magento\SalesRule\Model\Rule $rule */
+                $rule = $this->ruleFactory->create()->load($key);
+                $fileLines[] = $this->createFeedLine($counter, $rule, $this->map, $row);
             }
         }
 
@@ -133,10 +129,13 @@ class Generator implements ObserverInterface
             $fileOutput .= implode("\t", $line) . "\n";
         }
 
-        if (!empty($fileOutput)) {
+        // A cart price rule can change while the settings of the feed stay the same, so the output counts as well.
+        $hash = hash('sha256', $counter . $this->helper->jsonEncode($promotion) . $fileOutput);
+
+        if (!isset($config['hash']) || $config['hash'] != $hash || !$this->provider->hasFileFor($hash)) {
             $this->writePromotionFile($this->provider->getStagedFile(), $fileOutput);
 
-            // A non-empty output always contains the header line, so exclude it from the count.
+            // The output always contains the header line, so exclude it from the count.
             $linesCount = count($fileLines) - 1;
             // Before the hash: a run that stops in between builds the file again.
             $this->provider->setStaged($hash, $linesCount, $fileOutput);

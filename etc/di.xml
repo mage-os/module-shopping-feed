@@ -110,9 +110,6 @@
   <type name="Magento\Catalog\Block\Product\View\Description">
     <plugin name="MageOS_ShoppingFeed::microdataRemover" type="MageOS\ShoppingFeed\Plugin\MicrodataRemoverPlugin" sortOrder="100"/>
   </type>
-  <type name="MageOS\ShoppingFeed\Model\Generator">
-    <plugin name="MageOS_ShoppingFeed::promotionCacheBatch" type="MageOS\ShoppingFeed\Plugin\PromotionCacheBatch"/>
-  </type>
   <type name="MageOS\ShoppingFeed\Model\Feed">
     <!-- Optional in PHP so a subclass written for 1.2 still constructs; injected only when configured. -->
     <arguments>

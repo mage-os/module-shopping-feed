@@ -55,6 +55,25 @@ class GeneratorTest extends TestCase
         );
     }
 
+    public function testAPreviewDoesNotReusePromotionsOfAnEarlierRun(): void
+    {
+        $generator = $this->createMock(\MageOS\ShoppingFeed\Model\Generator::class);
+        $generator->method('isTestMode')->willReturn(true);
+        $provider = $this->createMock(\MageOS\ShoppingFeed\Model\Promotions\Provider::class);
+        $provider->expects($this->once())->method('clearPromotionCache');
+        $provider->expects($this->never())->method('setStaged');
+        $observer = new Generator(
+            $this->createMock(\Magento\Framework\Json\Helper\Data::class),
+            $provider,
+            $this->createMock(Map::class),
+            $this->createMock(\MageOS\ShoppingFeed\Model\Promotions\Provider\Collection::class),
+            $this->createMock(\Magento\SalesRule\Model\RuleFactory::class),
+            $this->fileDriver
+        );
+        $event = new \Magento\Framework\Event(['generator' => $generator]);
+        self::assertSame($observer, $observer->execute(new \Magento\Framework\Event\Observer(['event' => $event])));
+    }
+
     /** @dataProvider missingPromotionConfiguration */
     #[\PHPUnit\Framework\Attributes\DataProvider('missingPromotionConfiguration')]
     public function testIncompleteConfigurationWritesAnEmptyPromotionFeed($config): void

@@ -21,7 +21,6 @@ use MageOS\ShoppingFeed\Model\Promotions\Provider\Collection;
 use MageOS\ShoppingFeed\Model\Uploader\UploaderFactory;
 use MageOS\ShoppingFeed\Model\Uploader\UploaderInterface;
 use MageOS\ShoppingFeed\Observer\Promotions;
-use MageOS\ShoppingFeed\Plugin\PromotionCacheBatch;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -129,6 +128,28 @@ class PromotionDeliveryTest extends TestCase
 
         self::assertTrue($this->generate());
         self::assertCount(5, $this->transfers, 'Unchanged promotions are not sent again.');
+    }
+
+    public function testAChangedRuleAndAChangedProductAreSentWithoutAChangeToTheFeed(): void
+    {
+        self::assertTrue($this->generate());
+        self::assertSame(['promoted-1', 'promoted-2'], $this->promotedProducts());
+
+        $this->limitRule('SAVE10', 'sale');
+        $this->renameProduct('promoted-1', 'promoted-1-sale');
+        self::assertTrue($this->generate());
+        $promotions = $this->destination['discounts_' . $this->feed->getId() . '.txt'] ?? '';
+        self::assertStringContainsString("\tspecific_products\t", $promotions);
+        self::assertStringContainsString("\tSAVE10\t", $promotions);
+        self::assertSame(['promoted-1-sale'], $this->promotedProducts());
+        self::assertCount(4, $this->transfers);
+        $feed = Bootstrap::getObjectManager()->create(Feed::class)->load($this->feed->getId());
+        self::assertSame(['PROMO_1_' . $this->ruleId], $feed->getMessages()['promotion_changed'] ?? null);
+
+        $this->renameProduct('promoted-2', 'promoted-2-sale');
+        self::assertTrue($this->generate());
+        self::assertSame(['promoted-1-sale', 'promoted-2-sale'], $this->promotedProducts());
+        self::assertCount(5, $this->transfers, 'Only the products have changed this time.');
     }
 
     /**
@@ -295,6 +316,39 @@ class PromotionDeliveryTest extends TestCase
         self::assertSame(1, substr_count($discounts, 'PROMO_'), $discounts);
     }
 
+    /** @return string[] SKUs with a promotion ID in the product file at the destination */
+    private function promotedProducts(): array
+    {
+        $offers = explode("\n", $this->destination['offers_' . $this->feed->getId() . '.txt'] ?? '');
+        preg_match_all('/promoted-[a-z0-9-]+/', implode("\n", preg_grep('/PROMO_/', $offers) ?: []), $skus);
+        return $skus[0];
+    }
+
+    /**
+     * Save the rule as its form does: with a coupon, and only for products with this text in their SKU.
+     */
+    private function limitRule(string $coupon, string $sku): void
+    {
+        $rule = Bootstrap::getObjectManager()->create(Rule::class)->load($this->ruleId);
+        $rule->loadPost([
+            'coupon_type' => Rule::COUPON_TYPE_SPECIFIC,
+            'coupon_code' => $coupon,
+            'actions' => [
+                '1' => ['type' => Rule\Condition\Product\Combine::class, 'aggregator' => 'all', 'value' => '1'],
+                '1--1' => [
+                    'type' => Rule\Condition\Product::class, 'attribute' => 'sku', 'operator' => '{}', 'value' => $sku,
+                ],
+            ],
+        ]);
+        $rule->save();
+    }
+
+    private function renameProduct(string $sku, string $newSku): void
+    {
+        $products = Bootstrap::getObjectManager()->get(ProductRepositoryInterface::class);
+        $products->save($products->get($sku, true, 0, true)->setSku($newSku));
+    }
+
     private function publishedPromotions(): string
     {
         return is_file($this->promotionFile()) ? (string)file_get_contents($this->promotionFile()) : '';
@@ -360,7 +414,7 @@ class PromotionDeliveryTest extends TestCase
     private function work(): bool
     {
         foreach ([
-            Provider::class, PromotionCacheBatch::class,
+            Provider::class,
             Promotions\Generator::class, Promotions\Publisher::class, Promotions\Uploader::class,
         ] as $class) {
             $this->sharedInstances()->removeSharedInstance($class);

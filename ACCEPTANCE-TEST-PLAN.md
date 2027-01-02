@@ -269,6 +269,7 @@ Acceptance: source rows, store codes, quantities, availability, and parent or ch
 - [ ] Generate the promotion file and confirm only eligible rules appear.
 - [ ] Confirm promotion IDs in the Shopping feed match the generated promotion IDs.
 - [ ] Use **Submit as new promotion** and confirm the intended ID changes exactly once.
+- [ ] Without editing the feed, change the coupon code and minimum subtotal of an included cart price rule and limit it to another category. Generate and confirm that the companion file and the product IDs follow. Confirm that the feed log and the **Google Promotions** section name the promotion, and that the hint is gone after **Submit as new promotion** and Save. Assign another product to the category, generate again and confirm that it has the promotion ID and that only the product file is uploaded. Repeat the rule change between two batches.
 - [ ] Confirm special-character and duplicate-word validation works in Admin.
 - [ ] Confirm store, product, coupon, date, and redemption restrictions match the source rule.
 - [ ] Test promotion date output when the store timezone is absent; 1.2.4 must use UTC rather than fail during generation.

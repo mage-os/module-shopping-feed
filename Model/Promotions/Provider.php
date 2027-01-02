@@ -59,30 +59,24 @@ class Provider
     private $feed = null;
 
     /**
-     * @var array|null
+     * IDs of the promotions that apply to each product, by product ID.
+     *
+     * @var array<int|string, array<int|string, string>>
      */
-    protected $hashCache = null;
+    private array $promotionIds = [];
 
     /**
-     * @var string|null
+     * Included rules, loaded with the first product of a generation.
+     *
+     * @var \Magento\SalesRule\Model\Rule[]|null
      */
-    protected $hashCacheKey = null;
+    private ?array $includedRules = null;
 
     /**
-     * @var bool
-     */
-    private bool $promotionCacheDirty = false;
-
-    /**
-     * @var int
-     */
-    private int $cacheBatchDepth = 0;
-
-    /**
-     * @param \Magento\Framework\Json\Helper\Data $helper
+     * @param \Magento\Framework\Json\Helper\Data $helper no longer used, kept for subclasses
      * @param \Magento\Store\Model\StoreManagerInterface $storeManager
      * @param \Magento\Quote\Model\Quote\ItemFactory $quoteItem
-     * @param \Magento\Framework\App\Filesystem\DirectoryList $directoryList
+     * @param \Magento\Framework\App\Filesystem\DirectoryList $directoryList no longer used, kept for subclasses
      * @param \Magento\Framework\ObjectManagerInterface $objectManager
      * @param \MageOS\ShoppingFeed\Model\Promotions\Provider\Map $map
      * @param \MageOS\ShoppingFeed\Model\Promotions\Provider\Collection $promotionsCollection
@@ -113,7 +107,7 @@ class Provider
     }
 
     /**
-     * Switch to another feed, flushing pending cache writes and resetting per-feed state.
+     * Switch to another feed and forget the promotions found for the previous one.
      *
      * @param \MageOS\ShoppingFeed\Model\Feed $feed
      * @return $this
@@ -123,11 +117,8 @@ class Provider
         if ($this->feed === $feed) {
             return $this;
         }
-        $this->flushPromotionCache();
         $this->feed = $feed;
-        $this->hashCache = null;
-        $this->hashCacheKey = null;
-        return $this;
+        return $this->clearPromotionCache();
     }
 
     /**
@@ -261,14 +252,16 @@ class Provider
         }
         $file = $this->getPromotionFile();
         $contents = $staged['contents'] ?? null;
+        $versions = [];
         if ($this->isProductFile()) {
             $this->fileDriver->deleteFile($this->getStagedFile());
             // Nothing is published, so the promotions are due everywhere once they have their own name.
             $file = $contents = null;
         } else {
+            $versions = $this->compareWithFirstVersion();
             $this->fileDriver->rename($this->getStagedFile(), $file);
         }
-        $this->getFeed()->saveMessages([
+        $this->getFeed()->saveMessages($versions + [
             'promotion_staged' => null,
             'promotion_published' => [
                 'hash' => $staged['hash'] ?? null,
@@ -280,6 +273,79 @@ class Provider
             'promotion_added' => (int)($staged['rows'] ?? 0),
         ]);
         return true;
+    }
+
+    /**
+     * IDs of the published promotions that differ from the first version with the same ID.
+     *
+     * Google may have approved that version, and then ignores changes until the promotion gets a new ID.
+     *
+     * @return string[]
+     */
+    public function getChangedPromotions(): array
+    {
+        $changed = ($this->getFeed()->getMessages() ?: [])['promotion_changed'] ?? null;
+        return is_array($changed) ? $changed : [];
+    }
+
+    /**
+     * Whether the published promotion of a rule differs from the first version with its current ID.
+     *
+     * @param \Magento\SalesRule\Model\Rule $rule
+     * @return bool
+     */
+    public function isPromotionChanged(\Magento\SalesRule\Model\Rule $rule): bool
+    {
+        return in_array($this->map->mapPromotionId($this->getCounter(), $rule), $this->getChangedPromotions(), true);
+    }
+
+    /**
+     * Saved counter that is part of every promotion ID of the feed.
+     *
+     * @return int
+     */
+    private function getCounter(): int
+    {
+        $config = $this->getFeed()->getConfig('promotions_provider_widget');
+        return is_array($config) ? (int)($config['counter'] ?? 0) : 0;
+    }
+
+    /**
+     * Compare the staged promotions with the first version published with the same ID, and remember new ones.
+     *
+     * @return array<string, mixed> messages to save
+     */
+    private function compareWithFirstVersion(): array
+    {
+        $counter = $this->getCounter();
+        $promotions = $this->readPromotions($this->getStagedFile());
+        $recorded = ($this->getFeed()->getMessages() ?: [])['promotion_first'] ?? null;
+        // Up to 1.3.0 nothing was recorded, but the published file is still the one Google received.
+        $first = is_array($recorded)
+            ? $recorded[$counter] ?? []
+            : array_intersect_key($this->readPromotions($this->getPromotionFile()), $promotions);
+
+        return [
+            // A new counter means new IDs, so what belongs to the previous one is not needed any more.
+            'promotion_first' => [$counter => $first + $promotions],
+            'promotion_changed' => array_keys(array_diff_assoc(array_intersect_key($promotions, $first), $first)),
+        ];
+    }
+
+    /**
+     * Short checksum of each promotion in a file, by promotion ID. The feed keeps them in a column of 64 KB.
+     *
+     * @param string $file
+     * @return array<string, string>
+     */
+    private function readPromotions(string $file): array
+    {
+        $lines = $this->fileDriver->isExists($file) ? explode("\n", $this->fileDriver->fileGetContents($file)) : [];
+        $promotions = [];
+        foreach (array_filter(array_slice($lines, 1)) as $line) {
+            $promotions[explode("\t", $line, 2)[0]] = hash('crc32b', $line);
+        }
+        return $promotions;
     }
 
     /**
@@ -390,162 +456,34 @@ class Provider
     }
 
     /**
-     * Getter method to handle cache
-     *
-     * @param int $productId
-     * @param string $hash
-     * @return array|false
-     */
-    protected function getPromotionCache($productId = 0, $hash = '')
-    {
-        $cache = $this->getHashCache($hash);
-        if (isset($cache[$productId]) && is_array($cache[$productId])) {
-            return $cache[$productId];
-        }
-        return false;
-    }
-
-    /**
-     * Retain results in memory; full generations write the file once per batch.
-     *
-     * @param int $productId
-     * @param string $hash
-     * @param array $promotionIds
-     * @return $this
-     */
-    protected function setPromotionCache($productId = 0, $hash = '', $promotionIds = [])
-    {
-        $cache = $this->getHashCache($hash);
-        $cache[$productId] = $promotionIds;
-
-        // Update current cache
-        $this->hashCache = $cache;
-        $this->hashCacheKey = $hash;
-        $this->promotionCacheDirty = true;
-        if ($this->cacheBatchDepth === 0) {
-            $this->flushPromotionCache();
-        }
-        return $this;
-    }
-
-    /**
-     * Defer promotion cache file writes until the outermost batch ends.
-     *
-     * @return void
-     */
-    public function beginCacheBatch(): void
-    {
-        $this->cacheBatchDepth++;
-    }
-
-    /**
-     * End a cache batch; the outermost end writes pending cache changes.
-     *
-     * @return void
-     */
-    public function endCacheBatch(): void
-    {
-        if ($this->cacheBatchDepth > 0) {
-            $this->cacheBatchDepth--;
-        }
-        if ($this->cacheBatchDepth === 0) {
-            $this->flushPromotionCache();
-        }
-    }
-
-    /**
-     * Write pending promotion cache changes to the cache file atomically.
-     *
-     * @return void
-     * @throws \Throwable
-     */
-    public function flushPromotionCache(): void
-    {
-        if (!$this->promotionCacheDirty) {
-            return;
-        }
-
-        // Update file cache without exposing readers to a partially-written JSON document.
-        $cacheFile = $this->getHashFile();
-        $temporaryFile = $cacheFile . '.' . getmypid() . '.tmp';
-        $fileContent = [
-            'cache' => $this->hashCache,
-            'hash' => $this->hashCacheKey
-        ];
-        // phpcs:ignore Magento2.Functions.DiscouragedFunction -- local cache path; driver getParentDirectory() is mocked away in unit tests
-        $this->fileDriver->createDirectory(dirname($cacheFile));
-        if ($this->fileDriver->isExists($temporaryFile)) {
-            $this->fileDriver->deleteFile($temporaryFile);
-        }
-
-        try {
-            $this->fileDriver->filePutContents($temporaryFile, $this->helper->jsonEncode($fileContent));
-            $this->fileDriver->rename($temporaryFile, $cacheFile);
-        } catch (\Throwable $exception) {
-            if ($this->fileDriver->isExists($temporaryFile)) {
-                $this->fileDriver->deleteFile($temporaryFile);
-            }
-            throw $exception;
-        }
-
-        $this->promotionCacheDirty = false;
-    }
-
-    /**
-     * Removes cache file
-     *
-     * Not used currently (it should be in the observer)
+     * Forget which promotions apply to which products. Rules and products can change before the next generation.
      *
      * @return $this
      */
     public function clearPromotionCache()
     {
-        $cacheFile = $this->getHashFile();
-        if ($this->fileDriver->isExists($cacheFile)) {
-            $this->fileDriver->deleteFile($cacheFile);
-        }
-        $this->hashCache = null;
-        $this->hashCacheKey = null;
-        $this->promotionCacheDirty = false;
+        $this->promotionIds = [];
+        $this->includedRules = null;
         return $this;
     }
 
     /**
-     * Gets cache from file if its not available inside the Varien_Object
+     * Included rules, loaded once for all products of a generation.
      *
-     * @param string $hash
-     * @return array
+     * @param array<int|string> $ruleIds
+     * @return \Magento\SalesRule\Model\Rule[]
      */
-    protected function getHashCache($hash = '')
+    private function getIncludedRules(array $ruleIds): array
     {
-        if ($this->hashCache === null || $this->hashCacheKey !== $hash) {
-            $cacheFile = $this->getHashFile();
-            $cache = [];
-            if ($this->fileDriver->isExists($cacheFile) && $this->fileDriver->isReadable($cacheFile)) {
-                $fileContent = $this->fileDriver->fileGetContents($cacheFile);
-                $tmpCache = $this->helper->jsonDecode($fileContent);
-                if (is_array($tmpCache)
-                    && isset($tmpCache['hash'])
-                    && $tmpCache['hash'] == $hash
-                    && isset($tmpCache['cache'])
-                ) {
-                    $cache = $tmpCache['cache'];
-                }
-            }
-            $this->hashCache = $cache;
-            $this->hashCacheKey = $hash;
+        if ($this->includedRules === null) {
+            $this->map->setProvider($this);
+            $collection = $this->promotionsCollection->getPromotionRules($this->getFeed());
+            $collection->addFieldToFilter('rule_id', ['in' => $ruleIds]);
+            /** @var \Magento\SalesRule\Model\Rule[] $rules */
+            $rules = iterator_to_array($collection, false);
+            $this->includedRules = $rules;
         }
-        return $this->hashCache;
-    }
-
-    /**
-     * Returns promotion cache file location
-     *
-     * @return string
-     */
-    protected function getHashFile()
-    {
-        return rtrim($this->directoryList->getPath('var'), '/') .'/cache/mageos_shopping_feed_promotions.cache';
+        return $this->includedRules;
     }
 
     /**
@@ -596,7 +534,7 @@ class Provider
     }
 
     /**
-     * Ids of included promotions whose actions apply to the product, using the promotion cache.
+     * Ids of included promotions whose actions apply to the product.
      *
      * @param \Magento\Catalog\Model\Product $product
      * @return array
@@ -632,17 +570,8 @@ class Provider
                 return [];
             }
 
-            $ids = $this->getPromotionCache($productId, $config['hash']);
-            if ($ids === false) {
-                $ids = [];
-                $this->map->setProvider($this);
-
-                /** @var \Magento\SalesRule\Model\ResourceModel\Rule\Quote\Collection $cartRulesCollection */
-                $cartRulesCollection = $this->promotionsCollection->getPromotionRules($this->getFeed());
-                $cartRulesCollection->addFieldToFilter('rule_id', ['in' => $activeIds]);
-
-                /** @var \Magento\SalesRule\Model\Rule $rule */
-                foreach ($cartRulesCollection as $rule) {
+            if (!isset($this->promotionIds[$productId])) {
+                foreach ($this->getIncludedRules($activeIds) as $rule) {
                     /**
                      * Because the rule->validate works on different types (quote/quote_item/...)
                      * the following manipulation is needed
@@ -654,10 +583,9 @@ class Provider
                         $ids[$rule->getId()] = $this->map->mapPromotionId($config['counter'], $rule);
                     }
                 }
-
-                // Save to cache
-                $this->setPromotionCache($productId, $config['hash'], $ids);
+                $this->promotionIds[$productId] = $ids;
             }
+            $ids = $this->promotionIds[$productId];
         }
 
         return array_filter(

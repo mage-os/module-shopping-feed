@@ -105,6 +105,8 @@ The `.github/workflows/check-extension.yaml` workflow runs on pushes to `main` a
 * A locked `composer audit` for each platform and for the extension with its development tools on PHP 8.1 and 8.5
 * The dedicated Magento 2.4.7-p10 profile described below
 
+A separate workflow checks that the pull request title is a Conventional Commits message. On `main`, Release Please reads those titles and keeps a release pull request open with the next version and its changelog.
+
 Dependabot proposes weekly Composer and GitHub Actions updates.
 
 The exact supported PHP constraint remains authoritative in `composer.json`. The current [Status and compatibility](Status-and-Compatibility) page translates that metadata for users.

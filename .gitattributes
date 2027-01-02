@@ -6,6 +6,9 @@
 # CI validators, Node harnesses, and the maintainer-reviewed 2.4.7 backport,
 # which the compatibility guide says to copy from the repository.
 /dev export-ignore
+# Release Please settings. The changelog it writes does go in the archive.
+/release-please-config.json export-ignore
+/.release-please-manifest.json export-ignore
 /ACCEPTANCE-TEST-PLAN.md export-ignore
 /CONTRIBUTING.md export-ignore
 /.gitattributes export-ignore

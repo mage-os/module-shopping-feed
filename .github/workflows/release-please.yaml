@@ -1,0 +1,24 @@
+name: Release Please
+
+# Keeps one release pull request open with the next version and its changelog.
+# Merging that pull request creates the tag and the GitHub release.
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: github.repository == 'mage-os/module-shopping-feed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          # A pull request opened with the default GITHUB_TOKEN does not start CI.
+          token: ${{ secrets.MAGE_OS_CI_TOKEN }}
